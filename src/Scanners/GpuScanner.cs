@@ -4,13 +4,15 @@ using System.Linq;
 using System.Management;
 using System.Text.RegularExpressions;
 using System.Xml;
+using Microsoft.Win32;
 using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
     /// <summary>
-    /// Carte graphique : Windows Update a rarement le dernier pilote NVIDIA/AMD,
-    /// donc on regarde l'âge du pilote installé et on donne le lien officiel.
+    /// Carte graphique : Windows Update a rarement le dernier pilote NVIDIA/AMD.
+    /// NVIDIA et AMD : on compare avec la dernière version de leur site. Intel (dont le site refuse
+    /// les requêtes automatiques), ou si le site ne répond pas : on regarde l'âge du pilote installé.
     /// </summary>
     public static class GpuScanner
     {
@@ -80,9 +82,21 @@ namespace ScanPilotes.Scanners
                 int limit = g.Vendor == "Intel" ? 12 : 6;
                 bool flag = months >= limit && (g.Vendor != "Intel" || !hasDedicated);
                 string version = g.Vendor == "NVIDIA" ? NvidiaVersion(g.Version) : g.Version;
+                string latest = null;
 
                 // NVIDIA : quand le site reconnaît la carte, on compare avec la vraie dernière version.
-                string latest = g.Vendor == "NVIDIA" ? NvidiaLatest(g.Name) : null;
+                if (g.Vendor == "NVIDIA") latest = NvidiaLatest(g.Name);
+
+                // AMD : on compare la version d'« AMD Software » installée avec celle proposée sur le site d'AMD.
+                if (g.Vendor == "AMD")
+                {
+                    string adrenalin = AmdInstalledVersion(g.Name);
+                    if (adrenalin != null)
+                    {
+                        version = adrenalin;
+                        latest = AmdLatest();
+                    }
+                }
                 if (latest != null) flag = IsNewer(latest, version);
 
                 if (flag)
@@ -90,7 +104,7 @@ namespace ScanPilotes.Scanners
                     var item = UpdateItem.Todo(
                         "Pilote de carte graphique " + g.Vendor + " à mettre à jour",
                         latest != null
-                            ? "La version " + latest + " est disponible sur le site de NVIDIA (tu as la " + version + ")."
+                            ? "La version " + latest + " est disponible sur le site de " + g.Vendor + " (tu as la " + version + ")."
                             : "Ce pilote se télécharge directement sur le site de " + g.Vendor + ".",
                         50, ActionKind.OpenLink, "Ouvrir le site " + g.Vendor, UrlFor(g.Vendor));
                     item.CurrentVersion = version;
@@ -167,6 +181,68 @@ namespace ScanPilotes.Scanners
                 Log.Error("recherche du dernier pilote NVIDIA", ex);
             }
             return null;
+        }
+
+        const string AmdDriversPage = "https://www.amd.com/en/support/download/drivers.html";
+        const string DisplayClassKey = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+
+        /// <summary>Version d'« AMD Software: Adrenalin Edition » installée pour cette carte (ex. « 26.11.2 »), sinon null.</summary>
+        static string AmdInstalledVersion(string gpuName)
+        {
+            try
+            {
+                using (RegistryKey cls = Registry.LocalMachine.OpenSubKey(DisplayClassKey))
+                {
+                    if (cls == null) return null;
+                    foreach (string sub in cls.GetSubKeyNames())
+                    {
+                        if (sub.Length != 4) continue;   // 0000, 0001… (les autres sont protégés)
+                        try
+                        {
+                            using (RegistryKey k = cls.OpenSubKey(sub))
+                            {
+                                if (k == null || !string.Equals(k.GetValue("DriverDesc") as string, gpuName, StringComparison.OrdinalIgnoreCase)) continue;
+                                string v = (k.GetValue("RadeonSoftwareVersion") as string ?? "").Trim();
+                                Version parsed;
+                                if (Version.TryParse(v, out parsed)) return v;
+                            }
+                        }
+                        catch (System.Security.SecurityException) { }
+                        catch (UnauthorizedAccessException) { }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("version d'AMD Software", ex);
+            }
+            return null;
+        }
+
+        /// <summary>Dernière version d'AMD Software proposée sur le site d'AMD (ex. « 26.11.2 »), sinon null.</summary>
+        static string AmdLatest()
+        {
+            try
+            {
+                string latest = AmdVersionFromPage(Web.Get(AmdDriversPage, 20000));
+                Log.Write(latest != null ? "AMD : dernière version d'AMD Software = " + latest
+                                         : "AMD : version introuvable sur le site, estimation par l'âge du pilote");
+                return latest;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("recherche du dernier pilote AMD", ex);
+                return null;
+            }
+        }
+
+        /// <summary>Lit la version dans le lien de l'installateur, ex. « …adrenalin-edition-26.11.2-minimalsetup-261118_web.exe ».</summary>
+        internal static string AmdVersionFromPage(string html)
+        {
+            string best = null;
+            foreach (Match m in Regex.Matches(html ?? "", @"adrenalin-edition-(\d+\.\d+\.\d+)-minimalsetup", RegexOptions.IgnoreCase))
+                if (best == null || IsNewer(m.Groups[1].Value, best)) best = m.Groups[1].Value;
+            return best;
         }
 
         /// <summary>« NVIDIA GeForce RTX 4060 (TM) » → « geforce rtx 4060 ».</summary>

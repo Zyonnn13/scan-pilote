@@ -38,6 +38,9 @@ static class Tests
         Items();
         AppVersions();
         ReminderTask();
+        Signature();
+        Job();
+        Amd();
         Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
         return _failed == 0 ? 0 : 1;
     }
@@ -170,5 +173,64 @@ static class Tests
         Check(sameDay.Contains("2026-12-05T12:00:00"), "rappel : samedi matin → le jour même à midi");
         string late = Reminder.TaskXml("x.exe", new DateTime(2026, 12, 5, 13, 0, 0));
         Check(late.Contains("2026-12-12T12:00:00"), "rappel : samedi après-midi → samedi suivant");
+    }
+
+    static void Signature()
+    {
+        byte[] exe = System.Text.Encoding.ASCII.GetBytes("MZ faux programme pour le test");
+        using (var rsa = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+        using (var other = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
+        {
+            rsa.PersistKeyInCsp = false;
+            other.PersistKeyInCsp = false;
+            byte[] sig = rsa.SignData(exe, System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256"));
+            string pub = rsa.ToXmlString(false);
+            Check(AppUpdate.IsSigned(exe, sig, pub), "signature : exe authentique accepté");
+            byte[] changed = (byte[])exe.Clone();
+            changed[5] ^= 1;
+            Check(!AppUpdate.IsSigned(changed, sig, pub), "signature : exe modifié refusé");
+            Check(!AppUpdate.IsSigned(exe, sig, other.ToXmlString(false)), "signature : autre clé refusée");
+            Check(!AppUpdate.IsSigned(exe, new byte[0], pub), "signature : signature vide refusée");
+            Check(!AppUpdate.IsSigned(exe, sig, ""), "signature : pas de clé dans l'app → refusé");
+        }
+    }
+
+    static void Job()
+    {
+        var scan = new ScanResult();
+        scan.WindowsChecked = true;
+        scan.LastWindowsUpdate = new DateTime(2026, 11, 20, 18, 30, 0, DateTimeKind.Local);
+        scan.System.Model = "TUF Gaming";
+        scan.System.BiosDate = new DateTime(2024, 3, 1, 0, 0, 0, DateTimeKind.Local);
+        var wu = new UpdateItem { Source = Source.WindowsUpdate, Category = Category.Windows, Title = "KB5070000", UpdateId = "abc-123", Payload = new object() };
+        var app = new UpdateItem { Source = Source.Winget, Category = Category.App, Title = "WinRAR", WingetId = "RARLab.WinRAR", CurrentVersion = "7.22", NewVersion = "7.23" };
+        scan.Items.Add(wu);
+        scan.Items.Add(app);
+        scan.Items.Add(UpdateItem.Todo("Redémarrer", "x", 100, ActionKind.Restart, "Redémarrer maintenant", null));
+
+        System.Drawing.Point location;
+        ScanResult back = InstallJob.Deserialize(InstallJob.Serialize(scan, new System.Drawing.Point(120, -8)), out location);
+        Equal(new System.Drawing.Point(120, -8), location, "relance admin : position de la fenêtre");
+        Equal(3, back.Items.Count, "relance admin : éléments");
+        Equal(2, back.AutoItems.Count, "relance admin : éléments à installer");
+        Equal("abc-123", back.Items[0].UpdateId, "relance admin : identifiant Windows Update");
+        Check(back.Items[0].Payload == null, "relance admin : objet COM non transmis");
+        Equal("RARLab.WinRAR", back.Items[1].WingetId, "relance admin : identifiant winget");
+        Equal("7.22  →  7.23", back.Items[1].VersionText, "relance admin : versions");
+        Equal(ActionKind.Restart, back.Items[2].Action, "relance admin : action");
+        Equal(scan.LastWindowsUpdate, back.LastWindowsUpdate, "relance admin : date de la dernière mise à jour");
+        Equal(scan.System.BiosDate, back.System.BiosDate, "relance admin : date du BIOS");
+        Equal("TUF Gaming", back.System.Model, "relance admin : modèle");
+        Check(back.WindowsChecked && !back.AppsChecked, "relance admin : étapes vérifiées");
+    }
+
+    static void Amd()
+    {
+        string page = "<a href=\"https://drivers.amd.com/drivers/installer/26.20/whql/amd-software-adrenalin-edition-26.11.2-minimalsetup-261118_web.exe\">"
+                    + "<a href=\"https://drivers.amd.com/drivers/installer/26.10/whql/amd-software-adrenalin-edition-26.9.1-minimalsetup-260920_web.exe\">";
+        Equal("26.11.2", GpuScanner.AmdVersionFromPage(page), "AMD : version la plus récente de la page");
+        Equal(null, GpuScanner.AmdVersionFromPage("<html>rien</html>"), "AMD : page sans version");
+        Check(GpuScanner.IsNewer("26.11.2", "26.9.1"), "AMD : 26.11.2 plus récent que 26.9.1");
+        Check(!GpuScanner.IsNewer("26.11.2", "26.11.2"), "AMD : même version");
     }
 }

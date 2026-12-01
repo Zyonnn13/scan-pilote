@@ -8,17 +8,17 @@ Petite app Windows qui vérifie si un PC est à jour (Windows, pilotes, applicat
 
 Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail bloque le `.exe`, mets-le dans un `.zip`.
 
-**Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée et demande les droits administrateur, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
+**Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée par un éditeur reconnu, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
 
 ## Ce que ton ami doit faire
 
 1. Double-cliquer sur `ScanPilotes.exe`.
 2. **Au premier lancement**, Windows affiche « Windows a protégé votre ordinateur » (l'app n'est pas signée, c'est normal) :
    cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**
-   (nécessaire pour installer les mises à jour).
-4. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes.
-5. Cliquer sur **Tout mettre à jour**, puis redémarrer si l'app le demande.
+3. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
+4. Cliquer sur **Tout mettre à jour**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
+   La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
+5. Redémarrer si l'app le demande.
 
 Après la première installation, **le rappel hebdomadaire s'active tout seul** : chaque samedi midi (ou dès que le PC est allumé), l'app vérifie en silence et affiche une notification seulement s'il y a des mises à jour. Un clic sur la notification ouvre l'app. Ça se désactive avec la case « Me prévenir chaque semaine… » ou dans **Voir le détail**. L'app s'ajoute aussi au menu Démarrer.
 
@@ -31,8 +31,10 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 | Mises à jour Windows (sécurité, Defender…) | Windows Update | Automatique, avec le pourcentage |
 | Pilotes proposés par les fabricants | Windows Update | Automatique |
 | Applications (Chrome, Discord, Steam…) | winget | Automatique (et nouvel essai sans droits admin pour les applis installées « pour moi seul ») |
+| Outil winget absent (vieux Windows 10) | — | Bouton « Installer l’outil » : réactivation, sinon téléchargement chez Microsoft, sinon page du Microsoft Store |
 | Pilote de carte graphique NVIDIA | dernière version sur le site de NVIDIA (sinon : âge du pilote) | Lien vers le site officiel |
-| Pilote de carte graphique AMD / Intel | âge du pilote installé | Lien vers le site officiel |
+| Pilote de carte graphique AMD | version d'AMD Software comparée à celle du site d'AMD (sinon : âge du pilote) | Lien vers le site officiel |
+| Pilote de carte graphique Intel | âge du pilote installé (le site d'Intel refuse les requêtes automatiques) | Lien vers le site officiel |
 | Périphériques sans pilote ou en erreur | Gestionnaire de périphériques | Lien de recherche |
 | Redémarrage en attente, Windows 10, disque presque plein | registre, version de Windows, espace libre | Bouton dédié |
 
@@ -47,13 +49,17 @@ Tout est noté dans `%LOCALAPPDATA%\ScanPilotes\journal.txt` (analyses, installa
 L'app peut vérifier toute seule s'il existe une nouvelle version et proposer de l'installer. Pour l'activer :
 
 1. Crée un dépôt GitHub (par exemple `scan-pilotes`) et envoie-y ce projet.
-2. Dans `src\Services\AppUpdate.cs`, mets le nom du dépôt : `GitHubRepo = "ton-pseudo/scan-pilotes";`, puis recompile.
+2. Dans `src\Services\AppUpdate.cs`, mets le nom du dépôt : `GitHubRepo = "ton-pseudo/scan-pilotes";`.
 3. Pour chaque nouvelle version :
-   - augmente le numéro dans `src\AssemblyInfo.cs` (`AssemblyVersion("1.2.0.0")`) ;
-   - lance `.\build.ps1` ;
-   - sur GitHub, crée une **release** nommée `v1.2.0` avec `dist\ScanPilotes.exe` en pièce jointe.
+   - augmente le numéro dans `src\AssemblyInfo.cs` (`AssemblyVersion` et `AssemblyFileVersion`, par exemple `1.3.0.0`) ;
+   - lance `.\tools\publish.ps1` : il compile et **signe** l'exe ;
+   - sur GitHub, crée une **release** nommée `v1.3.0` avec **les deux fichiers** `dist\ScanPilotes.exe` et `dist\ScanPilotes.exe.sig`.
 
 Au lancement suivant, ton ami voit « Une nouvelle version de Scan Pilotes est disponible » sur l'accueil.
+
+**Signature.** L'app n'installe une nouvelle version que si sa signature correspond à la clé publique qu'elle contient (`src\Services\ReleaseKey.cs`). Même quelqu'un qui piraterait ton compte GitHub ne pourrait pas faire installer un autre programme chez ton ami. La clé privée qui signe est sur ce PC, dans `%APPDATA%\ScanPilotes-signature\cle-privee.xml` :
+- **fais-en une copie de secours** (clé USB, gestionnaire de mots de passe) : sans elle, les versions suivantes ne pourront plus s'installer automatiquement ;
+- ne la mets jamais sur GitHub et ne l'envoie à personne.
 
 ## Compiler, tester, prévisualiser
 
@@ -82,7 +88,6 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--rapport [fichier]` | Analyse sans fenêtre et écrit un rapport texte (ne demande pas les droits admin, n'installe rien) |
 | `--rappel` | Ce que lance la tâche planifiée : analyse en silence, notification s'il y a des mises à jour |
 | `--installer "filtres" fichier` | Test : installe seulement les éléments dont l'ID winget ou le titre contient un des filtres (séparés par `;`) |
-| `--sans-admin` | Ne demande pas l'autorisation administrateur au démarrage |
 | `--analyser` | Lance l'analyse dès l'ouverture |
 | `--clair` / `--sombre` | Force le mode clair ou sombre (par défaut, l'app suit le thème de Windows) |
 
@@ -94,7 +99,7 @@ L'interface suit la maquette faite avec Claude Design (canvas « Scan Pilotes »
 
 ```
 src/
-├── Program.cs                    démarrage, droits administrateur, modes --rapport / --rappel / --installer
+├── Program.cs                    démarrage, relance en administrateur pour installer, modes --rapport / --rappel / --installer
 ├── UpdateItem.cs                 le format commun d'un résultat
 ├── Report.cs                     le rapport texte
 ├── Scanners/
@@ -102,7 +107,7 @@ src/
 │   ├── SystemScanner.cs          modèle du PC, Windows, redémarrage en attente, disque, BIOS
 │   ├── WindowsUpdateScanner.cs   mises à jour Windows + pilotes (API Windows Update)
 │   ├── WingetScanner.cs          applications (winget)
-│   ├── GpuScanner.cs             carte graphique + dernière version NVIDIA
+│   ├── GpuScanner.cs             carte graphique + dernière version NVIDIA / AMD
 │   └── DeviceScanner.cs          périphériques en erreur
 ├── Installers/
 │   ├── InstallEngine.cs          installe un par un et suit l'avancement
@@ -111,7 +116,10 @@ src/
 ├── Services/
 │   ├── Log.cs                    journal
 │   ├── Reminder.cs               rappel hebdomadaire (tâche planifiée) et raccourci du menu Démarrer
-│   ├── AppUpdate.cs              mise à jour de l'app depuis GitHub
+│   ├── AppUpdate.cs              mise à jour de l'app depuis GitHub (avec vérification de la signature)
+│   ├── ReleaseKey.cs             clé publique de signature (créée par tools\publish.ps1)
+│   ├── InstallJob.cs             transmet l'analyse à l'app relancée en administrateur
+│   ├── WingetSetup.cs            installe winget s'il manque
 │   ├── Unelevated.cs             lancer un programme sans les droits administrateur
 │   └── Web.cs                    requêtes web (TLS 1.2)
 └── Ui/
@@ -120,6 +128,7 @@ src/
     └── MainForm.cs               les écrans : accueil, analyse, résultat, installation, terminé, détail
 tests/Tests.cs                    tests automatiques
 tools/ui-preview/                 aperçu des écrans avec de fausses données
+tools/publish.ps1                 compile et signe une nouvelle version (avec tools/release/Sign.cs)
 ```
 
 Chaque scanner renvoie une liste de `UpdateItem` ; l'interface affiche cette liste sans savoir d'où elle vient.

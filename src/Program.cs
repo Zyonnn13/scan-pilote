@@ -19,7 +19,8 @@ namespace ScanPilotes
 {
     static class Program
     {
-        const string ArgAlreadyAsked = "--deja-demande";
+        /// <summary>Option interne : l'app relancée en administrateur installe directement le résultat de ce fichier.</summary>
+        const string ArgInstallJob = "--installer-analyse";
 
         /// <summary>
         /// Arguments :
@@ -27,7 +28,6 @@ namespace ScanPilotes
         ///   --rappel                     analyse en silence et affiche une notification s'il y a des mises à jour
         ///   --installer "filtres" fich.  (test) installe seulement les éléments dont l'ID winget ou le titre contient
         ///                                un des filtres séparés par « ; », et écrit le résultat dans le fichier
-        ///   --sans-admin                 ne demande pas l'autorisation administrateur au démarrage
         ///   --analyser                   lance l'analyse dès l'ouverture
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
         /// </summary>
@@ -56,12 +56,12 @@ namespace ScanPilotes
             if (installIndex >= 0 && installIndex + 2 < args.Length)
                 return RunInstallTest(args[installIndex + 1], args[installIndex + 2]);
 
-            // L'installation des mises à jour demande les droits administrateur :
-            // on les demande une fois, au démarrage (fenêtre « Oui / Non » de Windows).
-            if (!IsAdmin && !args.Contains("--sans-admin") && !args.Contains(ArgAlreadyAsked))
-            {
-                if (TryRelaunchElevated(args)) return 0;
-            }
+            // L'app démarre sans droits administrateur : l'analyse n'en a pas besoin.
+            // Elle se relance en administrateur seulement quand on clique sur « Tout mettre à jour ».
+            ScanResult job = null;
+            Point jobLocation = Point.Empty;
+            int jobIndex = Array.IndexOf(args, ArgInstallJob);
+            if (jobIndex >= 0 && jobIndex + 1 < args.Length) job = InstallJob.Load(args[jobIndex + 1], out jobLocation);
 
             AppUpdate.CleanupOld();
             Application.EnableVisualStyles();
@@ -75,7 +75,9 @@ namespace ScanPilotes
             bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : (bool?)null;
             Theme.Init(dark);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)"));
-            Application.Run(new MainForm(args.Contains("--analyser")));
+            Application.Run(job != null && IsAdmin
+                ? new MainForm(job, jobLocation)
+                : new MainForm(args.Contains("--analyser")));
             return 0;
         }
 
@@ -88,26 +90,29 @@ namespace ScanPilotes
             }
         }
 
-        /// <summary>Relance l'app avec les droits administrateur. Faux si l'utilisateur a refusé.</summary>
-        public static bool TryRelaunchElevated()
+        /// <summary>
+        /// Relance l'app en administrateur pour installer le résultat de cette analyse.
+        /// Faux si l'utilisateur a refusé (ou si Windows n'a pas pu la relancer).
+        /// </summary>
+        public static bool RelaunchElevatedToInstall(ScanResult scan, Point location)
         {
-            return TryRelaunchElevated(Environment.GetCommandLineArgs().Skip(1).ToArray());
-        }
-
-        static bool TryRelaunchElevated(string[] args)
-        {
+            string job = null;
             try
             {
-                // On garde les options d'affichage en relançant.
-                string extra = string.Join(" ", args.Where(a => a == "--clair" || a == "--sombre" || a == "--analyser"));
-                var psi = new ProcessStartInfo(Application.ExecutablePath, (ArgAlreadyAsked + " " + extra).Trim());
+                job = InstallJob.Save(scan, location);
+                string extra = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a == "--clair" || a == "--sombre"));
+                var psi = new ProcessStartInfo(Application.ExecutablePath, (ArgInstallJob + " \"" + job + "\" " + extra).Trim());
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
                 Process.Start(psi);
+                Log.Write("Relance en administrateur pour l'installation");
                 return true;
             }
-            catch (Win32Exception)
+            catch (Exception ex)
             {
+                if (ex is Win32Exception) Log.Write("Autorisation administrateur refusée");
+                else Log.Error("relance en administrateur", ex);
+                if (job != null) try { File.Delete(job); } catch { }
                 return false;
             }
         }

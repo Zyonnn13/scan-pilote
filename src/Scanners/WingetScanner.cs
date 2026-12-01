@@ -256,14 +256,14 @@ namespace ScanPilotes.Scanners
                     "Installe l’outil de mise à jour des applications",
                     "Les applications n’ont pas pu être vérifiées : l’outil winget de Windows est absent.",
                     null);
-                missing.Subtitle = "Installe « Programme d’installation d’application » depuis le Microsoft Store, puis relance l’analyse.";
+                missing.Subtitle = "Il sert à mettre à jour Chrome, Discord, Steam… Scan Pilotes peut l’installer pour toi.";
                 missing.Priority = 30;
-                missing.Action = ActionKind.OpenLink;
-                missing.ActionText = "Ouvrir le Microsoft Store";
-                missing.Link = "ms-windows-store://pdp/?productid=9NBLGGH4NNS1";
+                missing.Action = ActionKind.InstallWinget;
+                missing.ActionText = "Installer l’outil";
+                missing.Link = ScanPilotes.Services.WingetSetup.StoreLink;
                 missing.ShortTitle = "Outil winget";
                 missing.ShortText = "Absent de ce PC";
-                missing.ShortAction = "Microsoft Store";
+                missing.ShortAction = "Installer";
                 return missing;
             }
             string reason = ex is TimeoutException ? "winget ne répond pas" : "winget a rencontré un problème";

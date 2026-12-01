@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -54,6 +55,40 @@ namespace ScanPilotes.Scanners
             return items;
         }
 
+        /// <summary>
+        /// Retrouve les objets Windows Update des éléments venus d'une autre instance de l'app
+        /// (l'analyse se fait sans droits admin, l'installation dans l'app relancée en administrateur).
+        /// Les éléments introuvables gardent Payload = null.
+        /// </summary>
+        public static void Resolve(List<UpdateItem> items)
+        {
+            var missing = new Dictionary<string, UpdateItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (UpdateItem i in items)
+                if (i.Source == Source.WindowsUpdate && i.Payload == null && !string.IsNullOrEmpty(i.UpdateId))
+                    missing[i.UpdateId] = i;
+            if (missing.Count == 0) return;
+
+            dynamic searcher = Session.CreateUpdateSearcher();
+            dynamic result;
+            try
+            {
+                // Recherche ciblée (plus rapide qu'une analyse complète).
+                result = searcher.Search(string.Join(" or ", missing.Keys.Select(id => "UpdateID='" + id + "'")));
+            }
+            catch
+            {
+                result = searcher.Search("IsInstalled=0 and IsHidden=0");
+            }
+            foreach (dynamic u in ToList(result.Updates))
+            {
+                string id = null;
+                try { id = (string)u.Identity.UpdateID; }
+                catch { }
+                UpdateItem item;
+                if (id != null && missing.TryGetValue(id, out item)) item.Payload = u;
+            }
+        }
+
         static UpdateItem ToItem(dynamic u)
         {
             int type = Convert.ToInt32(u.Type);           // 1 = logiciel, 2 = pilote
@@ -67,6 +102,8 @@ namespace ScanPilotes.Scanners
             item.Source = Source.WindowsUpdate;
             item.Payload = u;
             item.Title = title;
+            try { item.UpdateId = (string)u.Identity.UpdateID; }
+            catch { }
 
             if (type == 2)
             {

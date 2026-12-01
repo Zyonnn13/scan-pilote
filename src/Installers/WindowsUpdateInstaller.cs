@@ -48,6 +48,12 @@ namespace ScanPilotes.Installers
             reboot = false;
             dynamic session = WindowsUpdateScanner.Session;
             dynamic update = item.Payload;
+            if (update == null)
+            {
+                message = "Windows Update ne la propose plus. Relance l’analyse.";
+                item.ErrorCode = "UpdateID " + item.UpdateId + " introuvable";
+                return false;
+            }
             try
             {
                 dynamic collection = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.UpdateColl"));

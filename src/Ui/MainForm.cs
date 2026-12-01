@@ -31,6 +31,7 @@ namespace ScanPilotes.Ui
         readonly Panel _bodyHost;
         readonly ThinScrollBar _scrollBar;
         readonly bool _autoScan;
+        bool _installOnShow;
         ScanResult _scan;
         InstallSummary _install;
         bool _installing;
@@ -40,6 +41,19 @@ namespace ScanPilotes.Ui
 
         /// <summary>Redessine l'écran affiché (après un changement d'agrandissement). Null pendant l'analyse et l'installation.</summary>
         Action _redraw;
+
+        /// <summary>App relancée en administrateur : reprend l'analyse faite sans droits et installe tout de suite.</summary>
+        public MainForm(ScanResult scan, Point location) : this(false)
+        {
+            _scan = scan;
+            _installOnShow = true;
+            Rectangle area = Screen.FromPoint(location).WorkingArea;
+            if (area.Contains(location))
+            {
+                StartPosition = FormStartPosition.Manual;
+                Location = location;
+            }
+        }
 
         public MainForm(bool autoScan)
         {
@@ -126,8 +140,12 @@ namespace ScanPilotes.Ui
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (_autoScan) StartScan();
-            CheckForUpdateInBackground();
+            if (_installOnShow) StartInstall();
+            else
+            {
+                if (_autoScan) StartScan();
+                CheckForUpdateInBackground();
+            }
         }
 
         // ───────────────────────────── Écran 1 : accueil ─────────────────────────────
@@ -497,13 +515,19 @@ namespace ScanPilotes.Ui
 
         void StartInstall()
         {
+            // Windows ne permet d'installer qu'avec l'autorisation administrateur : l'app se relance avec,
+            // en gardant le résultat de l'analyse (la fenêtre « Oui / Non » de Windows apparaît ici).
             if (!Program.IsAdmin)
             {
-                DialogResult answer = MessageBox.Show(this,
-                    "Pour installer les mises à jour, Scan Pilotes a besoin de l’autorisation administrateur.\n\n" +
-                    "Relancer l’app avec cette autorisation" + Nbsp + "? (l’analyse sera refaite)",
-                    AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
-                if (answer == DialogResult.Yes && Program.TryRelaunchElevated()) Close();
+                if (Program.RelaunchElevatedToInstall(_scan, Location))
+                {
+                    Close();
+                    return;
+                }
+                MessageBox.Show(this,
+                    "Pour installer les mises à jour, Windows demande ton accord." +
+                    "\n\nClique sur « Tout mettre à jour », puis sur « Oui » dans la fenêtre de Windows.",
+                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -522,6 +546,10 @@ namespace ScanPilotes.Ui
             int total = items.Count;
             var thread = new Thread(() =>
             {
+                // App relancée en administrateur : on retrouve les mises à jour Windows à partir de leur identifiant.
+                try { WindowsUpdateScanner.Resolve(items); }
+                catch (Exception ex) { Log.Error("recherche des mises à jour Windows à installer", ex); }
+
                 InstallSummary summary = InstallEngine.Run(items, changed => Ui(() =>
                 {
                     InstallRow row;
@@ -669,6 +697,46 @@ namespace ScanPilotes.Ui
         {
             if (item.Action == ActionKind.Restart) AskRestart();
             else if (item.Action == ActionKind.OpenLink) OpenLink(item.Link);
+            else if (item.Action == ActionKind.InstallWinget) InstallWinget(item);
+        }
+
+        /// <summary>Installe winget, puis relance l'analyse. En cas d'échec, ouvre la page du Microsoft Store.</summary>
+        void InstallWinget(UpdateItem item)
+        {
+            _redraw = null;
+            _installing = true;
+            TextBlock status = Txt("Préparation…", Theme.Intro, Theme.TextSecondary, true);
+            SetScreen(null, Padding.Empty,
+                new Control[]
+                {
+                    new AnalyseIcon(),
+                    Gap(Txt("Installation de l’outil des applications…", Theme.Title, Theme.Text, true), 20),
+                    Gap(status, 8),
+                },
+                Theme.Px(24), true, null);
+
+            string link = item.Link;
+            var thread = new Thread(() =>
+            {
+                bool ok = WingetSetup.TryInstall(text => Ui(() => status.Text = text));
+                Ui(() =>
+                {
+                    _installing = false;
+                    if (ok)
+                    {
+                        StartScan();
+                        return;
+                    }
+                    MessageBox.Show(this,
+                        "L’outil n’a pas pu s’installer tout seul.\n\nLe Microsoft Store va s’ouvrir : clique sur « Obtenir » " +
+                        "(ou « Mettre à jour »), puis relance l’analyse.",
+                        AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    OpenLink(link);
+                    ShowResult();
+                });
+            });
+            thread.IsBackground = true;
+            thread.Start();
         }
 
         void OpenLink(string target)

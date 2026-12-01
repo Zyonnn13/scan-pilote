@@ -10,7 +10,7 @@ namespace ScanPilotes
     public enum Source { None, WindowsUpdate, Winget }
 
     /// <summary>Ce que fait le bouton d'un élément « à faire toi-même ».</summary>
-    public enum ActionKind { None, OpenLink, Restart }
+    public enum ActionKind { None, OpenLink, Restart, InstallWinget }
 
     public enum ItemState { Waiting, Running, Done, Failed }
 
@@ -54,7 +54,10 @@ namespace ScanPilotes
         public string ErrorCode;
 
         /// <summary>Objet Windows Update (IUpdate) pour l'installation.</summary>
+        [System.Web.Script.Serialization.ScriptIgnore]
         public object Payload;
+        /// <summary>Identifiant Windows Update, pour retrouver la mise à jour dans l'app relancée en administrateur.</summary>
+        public string UpdateId;
         public string WingetId;
 
         public ItemState State = ItemState.Waiting;

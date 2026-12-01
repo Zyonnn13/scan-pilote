@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -13,12 +14,16 @@ namespace ScanPilotes.Services
     {
         public Version Version;
         public string DownloadUrl;
+        /// <summary>Signature de l'exe (fichier « ScanPilotes.exe.sig » de la release).</summary>
+        public string SignatureUrl;
     }
 
     /// <summary>
     /// Mise à jour de l'app elle-même, à partir des « releases » d'un dépôt GitHub.
     /// Pour publier une version : changer AssemblyVersion, compiler, puis créer sur GitHub une release
-    /// nommée « v1.2.0 » (par exemple) avec le fichier ScanPilotes.exe en pièce jointe.
+    /// nommée « v1.2.0 » (par exemple) avec les fichiers ScanPilotes.exe et ScanPilotes.exe.sig (créés par tools\publish.ps1).
+    /// L'exe téléchargé n'est installé que si sa signature correspond à la clé publique contenue dans l'app :
+    /// même avec un accès au dépôt GitHub, personne ne peut faire installer un autre programme sans la clé privée.
     /// </summary>
     public static class AppUpdate
     {
@@ -32,7 +37,7 @@ namespace ScanPilotes.Services
 
         public static bool Configured
         {
-            get { return GitHubRepo.Length > 0; }
+            get { return GitHubRepo.Length > 0 && ReleaseKey.PublicKeyXml.Length > 0; }
         }
 
         /// <summary>Renvoie la nouvelle version si elle existe, sinon null. Ne lève jamais d'exception.</summary>
@@ -48,18 +53,24 @@ namespace ScanPilotes.Services
 
                 var assets = data.ContainsKey("assets") ? data["assets"] as IEnumerable : null;
                 if (assets == null) return null;
+                var info = new AppUpdateInfo();
+                info.Version = version;
                 foreach (object a in assets)
                 {
                     var asset = a as Dictionary<string, object>;
                     if (asset == null) continue;
                     string name = asset["name"] as string ?? "";
-                    if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
-                    var info = new AppUpdateInfo();
-                    info.Version = version;
-                    info.DownloadUrl = asset["browser_download_url"] as string;
-                    Log.Write("Nouvelle version de Scan Pilotes disponible : " + version);
-                    return info.DownloadUrl != null ? info : null;
+                    string url = asset["browser_download_url"] as string;
+                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) info.DownloadUrl = url;
+                    else if (name.EndsWith(".exe.sig", StringComparison.OrdinalIgnoreCase)) info.SignatureUrl = url;
                 }
+                if (info.DownloadUrl == null || info.SignatureUrl == null)
+                {
+                    Log.Write("Version " + version + " sur GitHub ignorée : l'exe ou sa signature (.sig) manque");
+                    return null;
+                }
+                Log.Write("Nouvelle version de Scan Pilotes disponible : " + version);
+                return info;
             }
             catch (Exception ex)
             {
@@ -98,13 +109,15 @@ namespace ScanPilotes.Services
             string old = exe + ".ancien";
             Web.Download(info.DownloadUrl, downloaded, 120000);
 
-            // Vérification minimale : un vrai exe Windows commence par « MZ ».
-            byte[] head = new byte[2];
-            using (FileStream f = File.OpenRead(downloaded)) f.Read(head, 0, 2);
-            if (head[0] != 'M' || head[1] != 'Z' || new FileInfo(downloaded).Length < 20 * 1024)
+            // L'exe doit être signé avec la clé privée de l'auteur de l'app.
+            byte[] signature;
+            try { signature = Convert.FromBase64String(Web.Get(info.SignatureUrl, 30000).Trim()); }
+            catch (FormatException) { signature = new byte[0]; }
+            if (!IsSigned(File.ReadAllBytes(downloaded), signature, ReleaseKey.PublicKeyXml))
             {
                 File.Delete(downloaded);
-                throw new InvalidDataException("Le fichier téléchargé n'est pas un programme valide.");
+                Log.Write("Mise à jour de l'app refusée : signature invalide");
+                throw new InvalidDataException("Le fichier téléchargé n'est pas authentique, il n'a pas été installé.");
             }
 
             if (File.Exists(old)) File.Delete(old);
@@ -125,6 +138,25 @@ namespace ScanPilotes.Services
 
             Log.Write("Mise à jour de l'app installée : " + info.Version);
             Process.Start(exe);
+        }
+
+        /// <summary>Vrai si « signature » est une signature RSA-SHA256 de « data » faite avec la clé privée correspondante.</summary>
+        internal static bool IsSigned(byte[] data, byte[] signature, string publicKeyXml)
+        {
+            if (data == null || signature == null || signature.Length == 0 || string.IsNullOrEmpty(publicKeyXml)) return false;
+            try
+            {
+                using (var rsa = new RSACryptoServiceProvider())
+                {
+                    rsa.PersistKeyInCsp = false;
+                    rsa.FromXmlString(publicKeyXml);
+                    return rsa.VerifyData(data, CryptoConfig.MapNameToOID("SHA256"), signature);
+                }
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
         }
 
         public static void CleanupOld()
