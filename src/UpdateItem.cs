@@ -10,7 +10,7 @@ namespace ScanPilotes
     public enum Source { None, WindowsUpdate, Winget }
 
     /// <summary>Ce que fait le bouton d'un élément « à faire toi-même ».</summary>
-    public enum ActionKind { None, OpenLink, Restart, InstallWinget }
+    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk }
 
     public enum ItemState { Waiting, Running, Done, Failed }
 
@@ -48,6 +48,10 @@ namespace ScanPilotes
 
         /// <summary>Une vérification n'a pas pu se faire (pas d'Internet…) : affiché en note sous le résumé.</summary>
         public bool IsCheckError;
+        /// <summary>Problème de sécurité (antivirus, pare-feu…) : compté dans la tuile « Sécurité ».</summary>
+        public bool Security;
+        /// <summary>Coché pour l'installation (écran « Choisir »).</summary>
+        public bool Selected = true;
         /// <summary>Phrase complète de la note, ex. « Les applications n’ont pas pu être vérifiées : … ».</summary>
         public string Reason;
         /// <summary>Code d'erreur technique, écrit seulement dans le rapport.</summary>

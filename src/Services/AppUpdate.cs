@@ -28,7 +28,7 @@ namespace ScanPilotes.Services
     public static class AppUpdate
     {
         /// <summary>Dépôt GitHub « propriétaire/nom ». Vide = pas de vérification des mises à jour.</summary>
-        public const string GitHubRepo = "";
+        public const string GitHubRepo = "Zyonnn13/scan-pilote";
 
         public static Version Current
         {
@@ -104,6 +104,12 @@ namespace ScanPilotes.Services
         /// </summary>
         public static void Apply(AppUpdateInfo info)
         {
+            Apply(info, true);
+        }
+
+        /// <param name="restart">Relancer l'app après (faux pour le mode « tout seul », qui tourne en arrière-plan).</param>
+        public static void Apply(AppUpdateInfo info, bool restart)
+        {
             string exe = Application.ExecutablePath;
             string downloaded = exe + ".nouveau";
             string old = exe + ".ancien";
@@ -137,7 +143,7 @@ namespace ScanPilotes.Services
             }
 
             Log.Write("Mise à jour de l'app installée : " + info.Version);
-            Process.Start(exe);
+            if (restart) Process.Start(exe);
         }
 
         /// <summary>Vrai si « signature » est une signature RSA-SHA256 de « data » faite avec la clé privée correspondante.</summary>

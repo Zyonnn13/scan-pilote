@@ -164,6 +164,12 @@ namespace ScanPilotes.Scanners
             uint code = unchecked((uint)r.ExitCode);
             if (items.Count == 0 && code != 0 && code != NoApplicableUpgrade && code != NoApplicationsFound)
                 throw new InvalidOperationException("winget a renvoyé l'erreur 0x" + code.ToString("X8"));
+
+            // Applis que l'utilisateur a demandé de ne plus proposer.
+            List<string> ignored = ScanPilotes.Services.IgnoredApps.All();
+            int before = items.Count;
+            items.RemoveAll(i => ignored.Any(id => string.Equals(id, i.WingetId, StringComparison.OrdinalIgnoreCase)));
+            if (items.Count < before) ScanPilotes.Services.Log.Write("winget : " + (before - items.Count) + " appli(s) ignorée(s) à la demande");
             return items;
         }
 

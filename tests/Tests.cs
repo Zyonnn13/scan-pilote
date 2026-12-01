@@ -42,8 +42,37 @@ static class Tests
         Job();
         Amd();
         UninstallEntry();
+        NewChecks();
         Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
         return _failed == 0 ? 0 : 1;
+    }
+
+    // ── sécurité, mode automatique, fabricant, choix ────────────────────────
+
+    static void NewChecks()
+    {
+        // productState du Centre de sécurité (valeurs réelles de Microsoft Defender)
+        Check(SecurityScanner.IsEnabled(397568) && SecurityScanner.IsUpToDate(397568), "antivirus : 0x061100 actif et à jour");
+        Check(!SecurityScanner.IsEnabled(393472), "antivirus : 0x060100 désactivé");
+        Check(SecurityScanner.IsEnabled(397584) && !SecurityScanner.IsUpToDate(397584), "antivirus : 0x061110 actif mais pas à jour");
+
+        string auto = Reminder.TaskXml(@"C:\Program Files\Scan Pilotes\ScanPilotes.exe", new DateTime(2026, 12, 1, 15, 0, 0), "--auto", true, 12, 30);
+        Check(auto.Contains("<RunLevel>HighestAvailable</RunLevel>"), "mode auto : avec les droits administrateur");
+        Check(auto.Contains("<Arguments>--auto</Arguments>"), "mode auto : argument");
+        Check(auto.Contains("2026-12-05T12:30:00"), "mode auto : samedi 12 h 30");
+        Check(auto.Contains("PT4H"), "mode auto : jusqu'à 4 h d'installation");
+        Check(Reminder.TaskXml("x.exe", new DateTime(2026, 12, 1)).Contains("<RunLevel>LeastPrivilege</RunLevel>"), "rappel : toujours sans droits");
+
+        Equal("Lenovo Vantage", SystemScanner.ManufacturerTool("LENOVO")[0], "fabricant : Lenovo");
+        Equal("HP Support Assistant", SystemScanner.ManufacturerTool("HP")[0], "fabricant : HP");
+        Equal("MyASUS", SystemScanner.ManufacturerTool("ASUSTeK COMPUTER INC.")[0], "fabricant : ASUS");
+        Check(SystemScanner.ManufacturerTool("Microsoft Corporation") == null, "fabricant : inconnu → pas d'outil");
+
+        var scan = new ScanResult();
+        scan.Items.Add(new UpdateItem { Source = Source.Winget, Title = "Parsec", WingetId = "Parsec.Parsec", Selected = false });
+        System.Drawing.Point p;
+        ScanResult back = InstallJob.Deserialize(InstallJob.Serialize(scan, System.Drawing.Point.Empty), out p);
+        Check(!back.Items[0].Selected, "relance admin : case décochée conservée");
     }
 
     // ── installation ────────────────────────────────────────────────────────

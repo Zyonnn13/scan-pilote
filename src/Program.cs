@@ -30,6 +30,8 @@ namespace ScanPilotes
         ///                                un des filtres séparés par « ; », et écrit le résultat dans le fichier
         ///   --analyser                   lance l'analyse dès l'ouverture
         ///   --sans-lancement             n'affiche pas l'écran de lancement
+        ///   --auto                       mode « tout seul » (tâche du samedi) : installe et affiche un bilan
+        ///   --mode-auto oui|non          (administrateur) active ou désactive le mode « tout seul »
         ///   --portable                   utilise ce fichier sans proposer de l'installer
         ///   --desinstaller [--silencieux] désinstalle l'app (bouton « Désinstaller » de Windows)
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
@@ -54,6 +56,13 @@ namespace ScanPilotes
             }
 
             if (args.Contains("--rappel")) return RunReminder();
+            if (args.Contains("--auto")) return RunAuto();
+            int modeIndex = Array.IndexOf(args, AutoMode.ArgSet);
+            if (modeIndex >= 0 && modeIndex + 1 < args.Length)
+            {
+                if (!IsAdmin) return 1;
+                return (args[modeIndex + 1] == "oui" ? AutoMode.Enable() : AutoMode.Disable()) ? 0 : 1;
+            }
 
             int installIndex = Array.IndexOf(args, "--installer");
             if (installIndex >= 0 && installIndex + 2 < args.Length)
@@ -86,6 +95,7 @@ namespace ScanPilotes
             }
             if (args.Contains(Installation.ArgUninstall)) return RunUninstall(args.Contains("--silencieux"));
             Installation.CleanupOld();
+            Installation.RefreshEntry();
 
             // Le fichier reçu n'est pas la version installée : on l'ouvre si c'est la même, sinon l'installateur.
             bool portable = args.Contains("--portable");
@@ -205,6 +215,70 @@ namespace ScanPilotes
                 return 0;
             }
 
+            string title = updates > 0
+                ? (updates > 1 ? updates + " mises à jour à faire" : "1 mise à jour à faire")
+                : "Il reste des choses à faire sur ton PC";
+            Log.Write("Rappel : notification (" + updates + " mises à jour, " + todos + " à faire)");
+            Notify(title, "Clique ici pour mettre ton PC à jour avec Scan Pilotes.", ToolTipIcon.Info,
+                   () => Process.Start(Application.ExecutablePath, "--analyser"));
+            return 0;
+        }
+
+        /// <summary>
+        /// Mode « tout seul » (tâche du samedi, avec les droits administrateur) : met à jour la copie protégée
+        /// si une version signée existe, analyse, installe tout ce qui est coché par défaut, puis affiche un bilan.
+        /// </summary>
+        static int RunAuto()
+        {
+            Log.Write("Mode automatique : début" + (IsAdmin ? "" : " (sans droits admin : simple rappel)"));
+            if (!IsAdmin) return RunReminder();
+
+            try
+            {
+                AppUpdateInfo update = AppUpdate.Check();
+                if (update != null) AppUpdate.Apply(update, false);   // servira au prochain samedi
+            }
+            catch (Exception ex)
+            {
+                Log.Error("mode automatique : mise à jour de l'app", ex);
+            }
+
+            ScanResult result = ScanEngine.Run(null);
+            List<UpdateItem> items = result.AutoItems
+                .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2).ToList();
+            int todos = result.Todos.Count;
+            InstallSummary summary = new InstallSummary();
+            if (items.Count > 0)
+            {
+                bool ok;
+                Log.Write("Mode automatique : point de restauration — " + SafetySteps.CreateRestorePoint(out ok));
+                summary = InstallEngine.Run(items, i => { });
+                SafetySteps.UpdateStoreApps(out ok);
+            }
+            Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), redémarrage {2}, {3} à faire",
+                summary.Succeeded, summary.Failed, summary.RebootRequired ? "nécessaire" : "non", todos));
+            if (items.Count == 0 && todos == 0) return 0;
+
+            string title, text;
+            ToolTipIcon kind = ToolTipIcon.Info;
+            if (summary.Succeeded > 0)
+                title = summary.Succeeded == 1 ? "1 mise à jour installée" : summary.Succeeded + " mises à jour installées";
+            else
+                title = items.Count > 0 ? "Les mises à jour n’ont pas pu s’installer" : "Il reste des choses à faire sur ton PC";
+            if (summary.RebootRequired) text = "Redémarre ton PC pour terminer.";
+            else if (summary.Failed > 0) { text = (summary.Failed == 1 ? "1 n’a" : summary.Failed + " n’ont") + " pas pu s’installer. Clique pour voir."; kind = ToolTipIcon.Warning; }
+            else if (todos > 0) text = "Il reste des choses à faire toi-même. Clique pour voir.";
+            else text = "Ton PC est à jour.";
+
+            // Le clic ouvre l'app installée sans les droits administrateur (via l'Explorateur).
+            string app = Installation.IsInstalled ? Installation.InstalledExe : Reminder.InstalledExe;
+            Notify(title, text, kind, () => Process.Start("explorer.exe", "\"" + app + "\""));
+            return 0;
+        }
+
+        /// <summary>Notification Windows (bulle + icône dans la zone de notification pendant 2 heures).</summary>
+        static void Notify(string title, string text, ToolTipIcon kind, Action onClick)
+        {
             Application.EnableVisualStyles();
             using (var icon = new NotifyIcon())
             {
@@ -218,14 +292,12 @@ namespace ScanPilotes
                     icon.Icon = SystemIcons.Information;
                 }
                 icon.Text = "Scan Pilotes";
-                icon.BalloonTipTitle = updates > 0
-                    ? (updates > 1 ? updates + " mises à jour à faire" : "1 mise à jour à faire")
-                    : "Il reste des choses à faire sur ton PC";
-                icon.BalloonTipText = "Clique ici pour mettre ton PC à jour avec Scan Pilotes.";
-                icon.BalloonTipIcon = ToolTipIcon.Info;
+                icon.BalloonTipTitle = title;
+                icon.BalloonTipText = text;
+                icon.BalloonTipIcon = kind;
                 EventHandler open = (s, e) =>
                 {
-                    try { Process.Start(Application.ExecutablePath, "--analyser"); }
+                    try { onClick(); }
                     catch (Exception ex) { Log.Error("ouverture depuis la notification", ex); }
                     Application.Exit();
                 };
@@ -233,7 +305,6 @@ namespace ScanPilotes
                 icon.Click += open;
                 icon.Visible = true;
                 icon.ShowBalloonTip(30000);
-                Log.Write("Rappel : notification affichée (" + updates + " mises à jour, " + todos + " à faire)");
 
                 // L'icône reste 2 heures dans la zone de notification, au cas où la notification a été manquée.
                 var timer = new System.Windows.Forms.Timer();
@@ -243,7 +314,6 @@ namespace ScanPilotes
                 Application.Run();
                 icon.Visible = false;
             }
-            return 0;
         }
 
         /// <summary>Mode test : installe seulement quelques éléments choisis et écrit le résultat.</summary>

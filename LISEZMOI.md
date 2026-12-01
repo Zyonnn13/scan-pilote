@@ -48,7 +48,17 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 | Pilote de carte graphique AMD | version d'AMD Software comparée à celle du site d'AMD (sinon : âge du pilote) | Lien vers le site officiel |
 | Pilote de carte graphique Intel | âge du pilote installé (le site d'Intel refuse les requêtes automatiques) | Lien vers le site officiel |
 | Périphériques sans pilote ou en erreur | Gestionnaire de périphériques | Lien de recherche |
-| Redémarrage en attente, Windows 10, disque presque plein | registre, version de Windows, espace libre | Bouton dédié |
+| Applications du Microsoft Store | — | À la fin de chaque installation, l'app demande au Store de les mettre à jour (il le fait en arrière-plan) |
+| Sécurité : antivirus actif et à jour, pare-feu, mises à jour automatiques de Windows | Centre de sécurité de Windows, registre | Tuile « Sécurité » + bouton qui ouvre le bon réglage |
+| Redémarrage en attente, Windows 10 | registre, version de Windows | Bouton dédié |
+| Disque presque plein | espace libre | Bouton « Nettoyer » : vide les fichiers temporaires, puis ouvre le Nettoyage de disque de Windows (ni corbeille ni Téléchargements touchés) |
+| BIOS et pilotes du fabricant | marque du PC | Lien vers l'outil officiel (Lenovo Vantage, MyASUS, HP Support Assistant, Dell SupportAssist, Acer, MSI) dans « Voir le détail » |
+
+**Avant d'installer**, l'app crée un **point de restauration** Windows (Windows n'en garde qu'un par 24 h : le plus récent sert alors). Si une mise à jour pose problème : Démarrer → « Créer un point de restauration » → **Restauration du système**.
+
+**Choisir ce qu'on installe** : sur l'écran de résultat, « Choisir » affiche une case par mise à jour (toutes cochées par défaut). « Ne plus proposer » cache une appli pour les prochaines fois ; on la fait revenir dans **Voir le détail → Applis ignorées → Réafficher**.
+
+**Mode « tout seul »** (Voir le détail → *Installer tout seul le samedi* → Activer, Windows demande l'accord une fois) : chaque samedi à 12 h 30, l'app installe tout sans rien demander (point de restauration compris) et affiche un bilan. Par sécurité, la tâche lance une copie placée dans `Program Files` (modifiable seulement par un administrateur), qui ne se met à jour qu'avec une version signée venant de GitHub.
 
 Chaque vérification a un temps maximum (8 min pour Windows Update) : passé ce délai, elle est notée « Non vérifié » au lieu de bloquer l'écran.
 
@@ -58,9 +68,11 @@ Tout est noté dans `%LOCALAPPDATA%\ScanPilotes\journal.txt` (analyses, installa
 
 ## Mises à jour de l'app (GitHub)
 
-L'app peut vérifier toute seule s'il existe une nouvelle version et proposer de l'installer. Pour l'activer :
+L'app vérifie toute seule s'il existe une nouvelle version sur le dépôt **[Zyonnn13/scan-pilote](https://github.com/Zyonnn13/scan-pilote)** et propose de l'installer. À chaque envoi de code, GitHub compile l'app et lance les tests (`.github/workflows/build.yml`).
 
-1. Crée un dépôt GitHub (par exemple `scan-pilotes`) et envoie-y ce projet.
+Si tu changes un jour de dépôt :
+
+1. Crée le nouveau dépôt GitHub et envoie-y ce projet.
 2. Dans `src\Services\AppUpdate.cs`, mets le nom du dépôt : `GitHubRepo = "ton-pseudo/scan-pilotes";`.
 3. Pour chaque nouvelle version :
    - augmente le numéro dans `src\AssemblyInfo.cs` (`AssemblyVersion` et `AssemblyFileVersion`, par exemple `1.3.0.0`) ;
@@ -128,11 +140,13 @@ src/
 │   ├── WindowsUpdateScanner.cs   mises à jour Windows + pilotes (API Windows Update)
 │   ├── WingetScanner.cs          applications (winget)
 │   ├── GpuScanner.cs             carte graphique + dernière version NVIDIA / AMD
-│   └── DeviceScanner.cs          périphériques en erreur
+│   ├── DeviceScanner.cs          périphériques en erreur
+│   └── SecurityScanner.cs        antivirus, pare-feu, mises à jour automatiques
 ├── Installers/
 │   ├── InstallEngine.cs          installe un par un et suit l'avancement
 │   ├── WindowsUpdateInstaller.cs téléchargement / installation avec pourcentage
-│   └── WingetInstaller.cs        winget, avec nouvel essai sans droits admin
+│   ├── WingetInstaller.cs        winget, avec nouvel essai sans droits admin
+│   └── SafetySteps.cs            point de restauration, applis du Microsoft Store
 ├── Services/
 │   ├── Log.cs                    journal
 │   ├── Reminder.cs               rappel hebdomadaire (tâche planifiée) et raccourci du menu Démarrer
@@ -141,12 +155,16 @@ src/
 │   ├── InstallJob.cs             transmet l'analyse à l'app relancée en administrateur
 │   ├── WingetSetup.cs            installe winget s'il manque
 │   ├── Installation.cs           installation / mise à jour / désinstallation de l'app sur le PC
+│   ├── AutoMode.cs               mode « tout seul » du samedi
+│   ├── IgnoredApps.cs            applis « ne plus proposer »
+│   ├── DiskCleanup.cs            bouton « Nettoyer »
 │   ├── Unelevated.cs             lancer un programme sans les droits administrateur
 │   └── Web.cs                    requêtes web (TLS 1.2)
 └── Ui/
     ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette
     ├── Controls.cs               boutons, liens, cartes, tuiles, case à cocher, barre de défilement fine…
-    ├── MainForm.cs               les écrans : accueil, analyse, résultat, installation, terminé, détail, tutoriel
+    ├── MainForm.cs               la fenêtre (barre des étapes, défilement, agrandissement)
+    ├── MainForm.*.cs             un fichier par écran : Accueil, Resultat, Detail, Installation, Actions
     ├── InstallerForm.cs          l'installateur (Bienvenue → Installation → Terminé)
     └── SplashForm.cs             l'écran de lancement bleu
 tests/Tests.cs                    tests automatiques

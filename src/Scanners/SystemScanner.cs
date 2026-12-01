@@ -217,16 +217,34 @@ namespace ScanPilotes.Scanners
                 string version = info.BiosVersion.Length > 0
                     ? "Version " + info.BiosVersion + (info.BiosDate.HasValue ? " (" + info.BiosDate.Value.Year + ")" : "")
                     : "Version inconnue";
-                string link = pc != "PC"
-                    ? "https://www.google.com/search?q=" + Uri.EscapeDataString(pc + " BIOS pilotes support")
+                string[] tool = ManufacturerTool(info.Manufacturer);
+                string link = tool != null ? tool[1]
+                    : pc != "PC" ? "https://www.google.com/search?q=" + Uri.EscapeDataString(pc + " BIOS pilotes support")
                     : null;
-                UpdateItem bios = UpdateItem.Tip("BIOS", version, "Site du fabricant", link);
-                if (pc != "PC")
+                UpdateItem bios = UpdateItem.Tip(tool != null ? "BIOS et pilotes " + tool[2] : "BIOS", version,
+                                                 tool != null ? "Ouvrir " + tool[0] : "Site du fabricant", link);
+                if (tool != null)
+                    bios.Subtitle = version + ". " + tool[0] + ", l’outil officiel de " + tool[2] + ", met à jour le BIOS et les pilotes prévus pour ton " + pc + ".";
+                else if (pc != "PC")
                     bios.Subtitle = version + ". Le site du fabricant de ton " + pc + " propose aussi le BIOS et des pilotes prévus pour ce modèle.";
                 bios.ShortText = version;
+                if (tool != null) bios.ShortAction = tool[0];
                 items.Add(bios);
             }
             return items;
+        }
+
+        /// <summary>Outil officiel du fabricant pour le BIOS et les pilotes : { nom, lien, marque }, ou null.</summary>
+        internal static string[] ManufacturerTool(string manufacturer)
+        {
+            string m = (manufacturer ?? "").ToLowerInvariant();
+            if (m.Contains("lenovo")) return new[] { "Lenovo Vantage", "https://www.lenovo.com/fr/fr/software/vantage", "Lenovo" };
+            if (m.Contains("asus")) return new[] { "MyASUS", "https://www.asus.com/fr/content/myasus/", "ASUS" };
+            if (m.Contains("hewlett") || m == "hp" || m.StartsWith("hp ")) return new[] { "HP Support Assistant", "https://support.hp.com/fr-fr/help/hp-support-assistant", "HP" };
+            if (m.Contains("dell")) return new[] { "Dell SupportAssist", "https://www.dell.com/fr-fr/lp/supportassist", "Dell" };
+            if (m.Contains("acer")) return new[] { "Acer Care Center", "https://www.acer.com/fr-fr/support", "Acer" };
+            if (m.Contains("micro-star") || m.Contains("msi")) return new[] { "MSI Center", "https://fr.msi.com/Landing/MSI-Center", "MSI" };
+            return null;
         }
 
         static void AddDiskSpace(List<UpdateItem> items)
@@ -243,16 +261,17 @@ namespace ScanPilotes.Scanners
                 {
                     UpdateItem full = UpdateItem.Todo(
                         "Ton disque est presque plein",
-                        "Il ne reste que " + free + " Go : les mises à jour risquent d’échouer. Fais un peu de ménage.",
-                        90, ActionKind.OpenLink, "Libérer de l’espace", link);
+                        "Il ne reste que " + free + " Go : les mises à jour risquent d’échouer. Scan Pilotes peut faire un peu de ménage.",
+                        90, ActionKind.CleanDisk, "Nettoyer", link);
                     full.ShortTitle = "Disque presque plein";
                     full.ShortText = text;
-                    full.ShortAction = "Libérer";
+                    full.ShortAction = "Nettoyer";
                     items.Add(full);
                 }
                 else
                 {
-                    UpdateItem disk = UpdateItem.Tip("Espace disque", text, "Libérer", link);
+                    UpdateItem disk = UpdateItem.Tip("Espace disque", text, "Nettoyer", link);
+                    disk.Action = ActionKind.CleanDisk;
                     items.Add(disk);
                 }
             }

@@ -169,6 +169,16 @@ namespace ScanPilotes.Services
             Log.Write("Désinstallation de Scan Pilotes");
             try { Reminder.Disable(); }
             catch { }
+            // Le mode « tout seul » a une tâche et une copie dans Program Files : il faut les droits pour les enlever.
+            if (AutoMode.IsEnabled)
+            {
+                try
+                {
+                    if (Program.IsAdmin) AutoMode.Disable();
+                    else AutoMode.SetElevated(false);
+                }
+                catch { }
+            }
             DeleteFile(StartMenuShortcut);
             DeleteFile(DesktopShortcut);
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); }
@@ -232,6 +242,31 @@ namespace ScanPilotes.Services
         public static void CleanupOld()
         {
             DeleteFile(InstalledExe + ".ancien");
+        }
+
+        /// <summary>
+        /// Version installée lancée : remet à jour le numéro affiché dans Paramètres → Applications
+        /// (après une mise à jour automatique depuis GitHub, l'exe change mais pas l'entrée de Windows).
+        /// </summary>
+        public static void RefreshEntry()
+        {
+            if (!IsRunningInstalled) return;
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(UninstallKey, true))
+                {
+                    if (k == null) return;
+                    string current = AppUpdate.Current.ToString(3);
+                    if (k.GetValue("DisplayVersion") as string == current) return;
+                    k.SetValue("DisplayVersion", current);
+                    k.SetValue("EstimatedSize", ExeSizeKb(), RegistryValueKind.DWord);
+                    Log.Write("Entrée de Windows mise à jour : version " + current);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("mise à jour de l'entrée de Windows", ex);
+            }
         }
     }
 }

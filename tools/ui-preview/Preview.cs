@@ -69,6 +69,14 @@ static class Preview
                     typeof(MainForm).GetMethod("ShowDone", F).Invoke(form, null);
                     break;
                 }
+                case "choix":
+                    typeof(MainForm).GetField("_choosing", F).SetValue(form, true);
+                    r.Items.First(i => i.Title == "Spotify").Selected = false;
+                    r.Items.Add(new UpdateItem { Category = Category.Manual, Security = true, Title = "Le pare-feu de Windows est désactivé",
+                        Subtitle = "Le pare-feu bloque les connexions dangereuses venant d’Internet. Réactive-le.", Priority = 85,
+                        Action = ActionKind.OpenLink, ActionText = "Ouvrir le pare-feu" });
+                    typeof(MainForm).GetMethod("ShowResult", F).Invoke(form, null);
+                    break;
                 case "detail":
                     typeof(MainForm).GetMethod("ShowDetail", F).Invoke(form, new object[] { (Action)delegate { } });
                     break;

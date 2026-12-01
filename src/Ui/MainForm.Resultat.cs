@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using ScanPilotes.Installers;
+using ScanPilotes.Scanners;
+using ScanPilotes.Services;
+
+namespace ScanPilotes.Ui
+{
+    /// <summary>Écran « résultat » : résumé, choix des mises à jour, choses à faire, rappel.</summary>
+    public partial class MainForm
+    {
+        // ───────────────────────────── Écran 3 : résultat ─────────────────────────────
+
+        void ShowResult()
+        {
+            _redraw = ShowResult;
+            List<UpdateItem> auto = _scan.AutoItems;
+            List<UpdateItem> todos = _scan.Todos;
+            List<UpdateItem> errors = _scan.CheckErrors;
+            bool clean = auto.Count == 0 && todos.Count == 0 && errors.Count == 0;
+            bool scrolls = todos.Count > 0;
+
+            HeaderBadge badge;
+            string title, sub;
+            if (auto.Count > 0)
+            {
+                badge = HeaderBadge.Updates;
+                title = Plural(auto.Count, "mise à jour à faire", "mises à jour à faire");
+                sub = LastUpdateText();
+            }
+            else if (todos.Count > 0)
+            {
+                badge = HeaderBadge.Almost;
+                title = "Presque à jour";
+                sub = "Il reste " + Plural(todos.Count, "chose", "choses") + " à faire toi-même.";
+            }
+            else if (errors.Count > 0)
+            {
+                badge = HeaderBadge.Almost;
+                title = "Vérification incomplète";
+                sub = "Certaines vérifications n’ont pas pu se faire.";
+            }
+            else
+            {
+                badge = HeaderBadge.Success;
+                title = "Ton PC est à jour";
+                sub = "Windows, les pilotes et tes applications sont à jour. Rien à faire" + Nbsp + "!";
+            }
+
+            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
+            subBlock.MaxTextWidth = Theme.Px(480);
+
+            Nav(1, new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false));
+            var body = new List<Control>
+            {
+                new BadgeIcon(badge, 48),
+                Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
+                string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 6),
+                Gap(new TileRow(
+                    Tile("Windows", OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked),
+                    Tile("Pilotes", OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked),
+                    Tile("Applis", OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked),
+                    Problems(Tile("Sécurité", OutlineIcon.Shield, _scan.Items.Count(i => i.Security), true))),
+                    20),
+            };
+            foreach (UpdateItem error in errors)
+                body.Add(Gap(new NoteRow(error.Reason, "Réessayer", StartScan), 12));
+
+            // Choix des mises à jour : toutes cochées par défaut, « Choisir » montre la liste.
+            int selected = auto.Count(i => i.Selected);
+            if (auto.Count > 0)
+            {
+                body.Add(Gap(new NoteRow(
+                    selected == auto.Count ? Plural(auto.Count, "mise à jour sera installée.", "mises à jour seront installées.")
+                                           : "Mises à jour choisies" + Nbsp + ": " + selected + " sur " + auto.Count + ".",
+                    _choosing ? "Masquer" : "Choisir", () => { _choosing = !_choosing; RedrawKeepingScroll(ShowResult); }), 16));
+                if (_choosing) body.Add(Gap(ChoiceCard(auto), 8));
+            }
+            if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+            if (clean) body.Add(Gap(ReminderToggle(), 20));
+
+            RoundButton primary;
+            if (auto.Count == 0) primary = Primary("Fermer", Close);
+            else if (selected == auto.Count) primary = Primary("Tout mettre à jour", StartInstall);
+            else primary = Primary("Mettre à jour (" + selected + ")", StartInstall);
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,
+                Bar(primary, new LinkButton("Relancer l’analyse", StartScan, false)));
+        }
+
+        static TileInfo Problems(TileInfo t)
+        {
+            t.Problems = true;
+            return t;
+        }
+
+        /// <summary>Redessine l'écran sans revenir en haut (après avoir coché une case…).</summary>
+        void RedrawKeepingScroll(Action screen)
+        {
+            int y = _body.ScrollY;
+            screen();
+            _body.ScrollY = y;
+        }
+
+        /// <summary>Liste des mises à jour avec une case chacune, et « Ne plus proposer » pour les applis.</summary>
+        Control ChoiceCard(List<UpdateItem> items)
+        {
+            var card = new CardBox();
+            bool first = true;
+            foreach (UpdateItem item in items)
+            {
+                UpdateItem it = item;
+                var row = new HBox(Theme.Px(16));
+                row.LeftAligned = true;
+                string version = item.VersionText.Length > 0 ? "  ·  " + item.VersionText : "";
+                var toggle = new ToggleRow(item.Title + version, item.Selected, on =>
+                {
+                    it.Selected = on;
+                    RedrawKeepingScroll(ShowResult);
+                });
+                toggle.Font = Theme.Body;
+                toggle.Height = Theme.Px(26);
+                row.Controls.Add(toggle);
+                if (item.Source == Source.Winget && item.WingetId != null)
+                    row.Controls.Add(new LinkButton("Ne plus proposer", () => IgnoreApp(it), false));
+                row.Height = Theme.Px(32);
+
+                var block = new VBox();
+                block.TopLine = !first;
+                block.Padding = new Padding(Theme.Px(14), Theme.Px(6), Theme.Px(14), Theme.Px(6));
+                block.Controls.Add(row);
+                card.Controls.Add(block);
+                first = false;
+            }
+            return card;
+        }
+
+        void IgnoreApp(UpdateItem item)
+        {
+            DialogResult answer = MessageBox.Show(this,
+                "Ne plus proposer de mettre à jour « " + item.Title + " »" + Nbsp + "?\n\n" +
+                "Tu pourras changer d’avis dans « Voir le détail ».",
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes) return;
+            IgnoredApps.Add(item.WingetId);
+            _scan.Items.Remove(item);
+            RedrawKeepingScroll(ShowResult);
+        }
+
+        static TileInfo Tile(string label, OutlineIcon icon, int count, bool isChecked)
+        {
+            var t = new TileInfo();
+            t.Label = label;
+            t.Icon = icon;
+            t.Count = count;
+            t.Checked = isChecked;
+            return t;
+        }
+
+        string LastUpdateText()
+        {
+            if (_scan == null || !_scan.LastWindowsUpdate.HasValue) return "";
+            int days = (DateTime.Today - _scan.LastWindowsUpdate.Value.Date).Days;
+            string when = days <= 0 ? "aujourd’hui" : days == 1 ? "hier" : "il y a " + days + " jours";
+            return "Dernière mise à jour de Windows installée" + Nbsp + ": " + when + ".";
+        }
+
+        /// <summary>Carte « N choses à faire toi-même », avec un bouton par chose.</summary>
+        Control TodoCard(List<UpdateItem> items)
+        {
+            var card = new CardBox();
+            card.Controls.Add(new TodoHeader(
+                Plural(items.Count, "chose à faire toi-même", "choses à faire toi-même"),
+                "Scan Pilotes ne peut pas s’en occuper à ta place."));
+            foreach (UpdateItem item in items)
+            {
+                UpdateItem it = item;
+                var block = new VBox();
+                block.TopLine = true;
+                block.Padding = new Padding(Theme.Px(48), Theme.Px(14), Theme.Px(16), Theme.Px(16));
+                block.Controls.Add(Txt(item.Title, Theme.ItemTitle, Theme.Text, false));
+                if (!string.IsNullOrEmpty(item.Subtitle))
+                    block.Controls.Add(Gap(Txt(item.Subtitle, Theme.Caption, Theme.TextSecondary, false), 2));
+                if (item.Action != ActionKind.None)
+                {
+                    var button = new RoundButton(item.ActionText, ButtonKind.Secondary);
+                    button.LeftAligned = true;
+                    button.Click += delegate { RunAction(it); };
+                    block.Controls.Add(Gap(button, 10));
+                }
+                card.Controls.Add(block);
+            }
+            return card;
+        }
+
+        // ───────────────────────────── Rappel hebdomadaire ─────────────────────────────
+
+        bool ReminderOn
+        {
+            get
+            {
+                if (!_reminderOn.HasValue) _reminderOn = Reminder.IsEnabled();
+                return _reminderOn.Value;
+            }
+        }
+
+        Control ReminderToggle()
+        {
+            return new ToggleRow(ReminderText, ReminderOn, SetReminder);
+        }
+
+        void SetReminder(bool on)
+        {
+            Cursor = Cursors.WaitCursor;
+            bool ok = true;
+            if (on) ok = Reminder.Enable();
+            else Reminder.Disable();
+            _reminderOn = Reminder.IsEnabled();
+            Cursor = Cursors.Default;
+            if (on && !ok)
+                MessageBox.Show(this, "Le rappel n’a pas pu être activé. Le détail est dans le journal.",
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+}

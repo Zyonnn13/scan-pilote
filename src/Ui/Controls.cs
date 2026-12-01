@@ -1167,11 +1167,19 @@ namespace ScanPilotes.Ui
         public OutlineIcon Icon;
         public int Count;
         public bool Checked;
+        /// <summary>Compte des problèmes (rouge, « N problème(s) ») au lieu de choses à faire (orange).</summary>
+        public bool Problems;
     }
 
-    /// <summary>Les 3 tuiles du résumé : Windows / Pilotes / Applications.</summary>
+    /// <summary>Les tuiles du résumé : Windows / Pilotes / Applications / Sécurité.</summary>
     class TileRow : Part, IMeasurable
     {
+        static string ValueText(TileInfo t)
+        {
+            if (!t.Problems) return t.Count + " à faire";
+            return t.Count == 1 ? "1 problème" : t.Count + " problèmes";
+        }
+
         readonly TileInfo[] _tiles;
 
         public TileRow(params TileInfo[] tiles)
@@ -1180,7 +1188,7 @@ namespace ScanPilotes.Ui
             AccessibleRole = AccessibleRole.StaticText;
             var parts = new List<string>();
             foreach (TileInfo t in tiles)
-                parts.Add(t.Label + " : " + (!t.Checked ? "non vérifié" : t.Count == 0 ? "à jour" : t.Count + " à faire"));
+                parts.Add(t.Label + " : " + (!t.Checked ? "non vérifié" : t.Count == 0 ? (t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
             AccessibleName = string.Join(" ; ", parts);
         }
 
@@ -1216,8 +1224,9 @@ namespace ScanPilotes.Ui
                 Color color;
                 StatusIcon status;
                 if (!t.Checked) { value = "Non vérifié"; color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
-                else if (t.Count == 0) { value = "À jour"; color = Theme.GreenText; status = StatusIcon.Done; }
-                else { value = t.Count + " à faire"; color = Theme.OrangeText; status = StatusIcon.Todo; }
+                else if (t.Count == 0) { value = t.Problems ? "OK" : "À jour"; color = Theme.GreenText; status = StatusIcon.Done; }
+                else if (t.Problems) { value = ValueText(t); color = Theme.RedText; status = StatusIcon.Failed; }
+                else { value = ValueText(t); color = Theme.OrangeText; status = StatusIcon.Todo; }
 
                 int lineY = (int)(pad + icon + Px(10));
                 int lineH = Math.Max(Px(16), Theme.ButtonFont.Height);

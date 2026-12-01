@@ -209,6 +209,7 @@ namespace ScanPilotes.Scanners
             Collect(list, "système", () => SystemScanner.Check(info));
             Collect(list, "carte graphique", GpuScanner.Scan);
             Collect(list, "périphériques", DeviceScanner.Scan);
+            Collect(list, "sécurité", SecurityScanner.Check);
             return list;
         }
 
