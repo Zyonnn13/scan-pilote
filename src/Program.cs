@@ -29,6 +29,7 @@ namespace ScanPilotes
         ///   --installer "filtres" fich.  (test) installe seulement les éléments dont l'ID winget ou le titre contient
         ///                                un des filtres séparés par « ; », et écrit le résultat dans le fichier
         ///   --analyser                   lance l'analyse dès l'ouverture
+        ///   --sans-lancement             n'affiche pas l'écran de lancement
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
         /// </summary>
         [STAThread]
@@ -75,9 +76,15 @@ namespace ScanPilotes
             bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : (bool?)null;
             Theme.Init(dark);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)"));
-            Application.Run(job != null && IsAdmin
-                ? new MainForm(job, jobLocation)
-                : new MainForm(args.Contains("--analyser")));
+            if (job != null && IsAdmin)
+            {
+                // Relance pour installer : pas d'écran de lancement, l'installation démarre tout de suite.
+                Application.Run(new MainForm(job, jobLocation));
+                return 0;
+            }
+            if (!args.Contains("--sans-lancement"))
+                using (var splash = new SplashForm(AppUpdate.Current)) Application.Run(splash);
+            Application.Run(new MainForm(args.Contains("--analyser")));
             return 0;
         }
 

@@ -364,5 +364,15 @@ namespace ScanPilotes.Ui
             using (Pen check = MakePen(Color.White, 17)) Lines(g, check, 83, 112, 102, 131, 138, 93);
             g.Restore(state);
         }
+
+        /// <summary>Loupe et coche de l'icône, sans le carré bleu (pour l'écran de lancement).</summary>
+        public static void AppGlyph(Graphics g, RectangleF box, Color color)
+        {
+            GraphicsState state = Begin(g, box, 256);
+            using (Pen ring = MakePen(color, 20)) g.DrawEllipse(ring, 52, 52, 116, 116);
+            using (Pen handle = MakePen(color, 28)) g.DrawLine(handle, 153, 153, 198, 198);
+            using (Pen check = MakePen(color, 17)) Lines(g, check, 83, 112, 102, 131, 138, 93);
+            g.Restore(state);
+        }
     }
 }

@@ -93,6 +93,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--rappel` | Ce que lance la tâche planifiée : analyse en silence, notification s'il y a des mises à jour |
 | `--installer "filtres" fichier` | Test : installe seulement les éléments dont l'ID winget ou le titre contient un des filtres (séparés par `;`) |
 | `--analyser` | Lance l'analyse dès l'ouverture |
+| `--sans-lancement` | N'affiche pas l'écran de lancement bleu (environ 1 seconde ; un clic ou une touche le passe) |
 | `--clair` / `--sombre` | Force le mode clair ou sombre (par défaut, l'app suit le thème de Windows) |
 
 ## Design
