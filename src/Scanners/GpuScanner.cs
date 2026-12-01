@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Management;
+using System.Text.RegularExpressions;
+using System.Xml;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
@@ -78,19 +81,26 @@ namespace ScanPilotes.Scanners
                 bool flag = months >= limit && (g.Vendor != "Intel" || !hasDedicated);
                 string version = g.Vendor == "NVIDIA" ? NvidiaVersion(g.Version) : g.Version;
 
+                // NVIDIA : quand le site reconnaît la carte, on compare avec la vraie dernière version.
+                string latest = g.Vendor == "NVIDIA" ? NvidiaLatest(g.Name) : null;
+                if (latest != null) flag = IsNewer(latest, version);
+
                 if (flag)
                 {
                     var item = UpdateItem.Todo(
                         "Pilote de carte graphique " + g.Vendor + " à mettre à jour",
-                        "Ce pilote se télécharge directement sur le site de " + g.Vendor + ".",
+                        latest != null
+                            ? "La version " + latest + " est disponible sur le site de NVIDIA (tu as la " + version + ")."
+                            : "Ce pilote se télécharge directement sur le site de " + g.Vendor + ".",
                         50, ActionKind.OpenLink, "Ouvrir le site " + g.Vendor, UrlFor(g.Vendor));
                     item.CurrentVersion = version;
+                    item.NewVersion = latest;
                     item.TechInfo = g.Name + ", pilote de " + Age(months) + " (version " + version + ")";
                     item.ShortTitle = "Pilote " + g.Vendor;
                     item.ShortText = "Mise à jour à télécharger soi-même";
                     item.ShortAction = "Ouvrir le site";
                     item.DriverRowTitle = g.Name;
-                    item.DriverRowText = version + " · à faire toi-même";
+                    item.DriverRowText = (latest != null ? version + " → " + latest : version) + " · à faire toi-même";
                     items.Add(item);
                 }
                 else
@@ -100,7 +110,7 @@ namespace ScanPilotes.Scanners
                     info.Title = g.Name;
                     info.CurrentVersion = version;
                     info.Subtitle = "Pilote récent" + (g.Date.HasValue ? " (du " + g.Date.Value.ToString("dd/MM/yyyy") + ")" : "");
-                    info.ShortText = version + " · à jour";
+                    info.ShortText = version + (latest != null ? " · dernière version" : " · à jour");
                     items.Add(info);
                 }
             }
@@ -116,6 +126,61 @@ namespace ScanPilotes.Scanners
                 case "Intel": return IntelUrl;
                 default: return null;
             }
+        }
+
+        const string NvidiaProducts = "https://www.nvidia.com/Download/API/lookupValueSearch.aspx?TypeID=3";
+        const string NvidiaLookup = "https://gfwsl.geforce.com/services_toolkit/services/com/nvidia/services/AjaxDriverService.php"
+            + "?func=DriverManualLookup&psid={0}&pfid={1}&osID=57&languageCode=1036&beta=0&isWHQL=1&dltype=-1&dch=1&upCRD=0&qnf=0&sort1=0&numberOfResults=1";
+
+        /// <summary>
+        /// Dernière version du pilote NVIDIA pour cette carte, d'après le site de NVIDIA.
+        /// null si la carte n'est pas dans sa liste (souvent le cas des cartes de portables) ou sans Internet.
+        /// </summary>
+        static string NvidiaLatest(string gpuName)
+        {
+            try
+            {
+                var doc = new XmlDocument();
+                doc.LoadXml(Web.Get(NvidiaProducts, 15000));
+                string target = NormalizeGpuName(gpuName);
+                foreach (XmlNode node in doc.SelectNodes("//LookupValue"))
+                {
+                    XmlNode name = node.SelectSingleNode("Name");
+                    XmlNode value = node.SelectSingleNode("Value");
+                    XmlAttribute parent = node.Attributes != null ? node.Attributes["ParentID"] : null;
+                    if (name == null || value == null || parent == null) continue;
+                    if (NormalizeGpuName(name.InnerText) != target) continue;
+
+                    string json = Web.Get(string.Format(NvidiaLookup, parent.Value, value.InnerText), 15000);
+                    Match m = Regex.Match(json, "\"Version\"\\s*:\\s*\"([0-9.]+)\"");
+                    if (m.Success)
+                    {
+                        Log.Write("NVIDIA : dernière version pour « " + gpuName + " » = " + m.Groups[1].Value);
+                        return m.Groups[1].Value;
+                    }
+                    return null;
+                }
+                Log.Write("NVIDIA : « " + gpuName + " » absente de la liste du site, estimation par l'âge du pilote");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("recherche du dernier pilote NVIDIA", ex);
+            }
+            return null;
+        }
+
+        /// <summary>« NVIDIA GeForce RTX 4060 (TM) » → « geforce rtx 4060 ».</summary>
+        internal static string NormalizeGpuName(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant().Replace("(tm)", " ").Replace("(r)", " ").Replace("nvidia", " ");
+            return Regex.Replace(n, @"\s+", " ").Trim();
+        }
+
+        /// <summary>Vrai si « latest » est une version plus récente que « current » (ex. 566.14 &gt; 546.33).</summary>
+        internal static bool IsNewer(string latest, string current)
+        {
+            Version a, b;
+            return Version.TryParse(latest, out a) && Version.TryParse(current, out b) && a > b;
         }
 
         /// <summary>« 32.0.15.6094 » (version Windows) → « 560.94 » (version affichée par NVIDIA).</summary>

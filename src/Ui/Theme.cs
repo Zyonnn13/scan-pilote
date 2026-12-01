@@ -24,23 +24,43 @@ namespace ScanPilotes.Ui
 
         public static Font Title, Section, Intro, ButtonFont, Body, ItemTitle, Caption;
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern uint GetDpiForSystem();
+
         /// <param name="forceDark">true/false pour forcer un mode, null pour suivre Windows.</param>
         public static void Init(bool? forceDark)
         {
+            float scale;
             try
             {
-                using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
-                    Scale = g.DpiX / 96f;
+                scale = GetDpiForSystem() / 96f;
             }
             catch
             {
-                Scale = 1f;
+                try
+                {
+                    using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                        scale = g.DpiX / 96f;
+                }
+                catch
+                {
+                    scale = 1f;
+                }
             }
 
             Dark = forceDark ?? SystemUsesDarkTheme();
             if (Dark) DarkPalette();
             else LightPalette();
+            SetScale(scale);
+        }
 
+        /// <summary>
+        /// Change l'agrandissement (fenêtre déplacée sur un écran à 150 %…) et recrée les polices.
+        /// Les polices sont créées en pixels pour suivre l'écran où se trouve la fenêtre.
+        /// </summary>
+        public static void SetScale(float scale)
+        {
+            Scale = scale <= 0 ? 1f : scale;
             Title = Pt("Segoe UI Semibold", 20f);
             Section = Pt("Segoe UI Semibold", 12f);
             Intro = Pt("Segoe UI", 11f);
@@ -85,9 +105,10 @@ namespace ScanPilotes.Ui
             return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
         }
 
+        /// <summary>Police de « size » points, convertie en pixels pour l'agrandissement courant.</summary>
         static Font Pt(string family, float size)
         {
-            return new Font(family, size, FontStyle.Regular, GraphicsUnit.Point);
+            return new Font(family, size * 96f / 72f * Scale, FontStyle.Regular, GraphicsUnit.Pixel);
         }
 
         static bool SystemUsesDarkTheme()

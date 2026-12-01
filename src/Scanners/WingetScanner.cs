@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
@@ -24,10 +25,21 @@ namespace ScanPilotes.Scanners
     /// <summary>Lance winget (l'outil de Windows qui gère les mises à jour d'applications).</summary>
     public static class Winget
     {
+        static readonly List<Process> Running = new List<Process>();
+
+        static string WindowsAppsPath
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                    @"Microsoft\WindowsApps\winget.exe");
+            }
+        }
+
         public static WingetResult Run(string args, TimeSpan timeout)
         {
             Process process = null;
-            foreach (string exe in Candidates())
+            foreach (string exe in new[] { "winget", WindowsAppsPath })
             {
                 try
                 {
@@ -39,7 +51,8 @@ namespace ScanPilotes.Scanners
             }
             if (process == null) throw new WingetMissingException();
 
-            using (process)
+            lock (Running) Running.Add(process);
+            try
             {
                 var output = new StringBuilder();
                 Process p = process;
@@ -65,13 +78,51 @@ namespace ScanPilotes.Scanners
                 result.Output = output.ToString();
                 return result;
             }
+            finally
+            {
+                lock (Running) Running.Remove(process);
+                process.Dispose();
+            }
         }
 
-        static IEnumerable<string> Candidates()
+        /// <summary>
+        /// Même chose, mais sans les droits administrateur (pour les applis installées « pour moi seul »).
+        /// La sortie passe par un fichier temporaire.
+        /// </summary>
+        public static WingetResult RunUnelevated(string args, TimeSpan timeout)
         {
-            yield return "winget";
-            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                      @"Microsoft\WindowsApps\winget.exe");
+            string output = Path.Combine(Path.GetTempPath(), "scanpilotes-winget-" + Guid.NewGuid().ToString("N") + ".txt");
+            string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            string line = "\"" + cmd + "\" /d /c \"\"" + WindowsAppsPath + "\" " + args + " > \"" + output + "\" 2>&1\"";
+            try
+            {
+                bool timedOut;
+                int? code = Unelevated.Run(line, timeout, out timedOut);
+                var result = new WingetResult();
+                result.TimedOut = timedOut;
+                result.ExitCode = code ?? -1;
+                if (File.Exists(output)) result.Output = File.ReadAllText(output, Encoding.UTF8);
+                if (!code.HasValue && !timedOut) return null;
+                return result;
+            }
+            finally
+            {
+                try { File.Delete(output); }
+                catch { }
+            }
+        }
+
+        /// <summary>Arrête les winget en cours (bouton « Annuler »).</summary>
+        public static void KillAll()
+        {
+            lock (Running)
+            {
+                foreach (Process p in Running)
+                {
+                    try { p.Kill(); }
+                    catch { }
+                }
+            }
         }
 
         static Process Start(string exe, string args)
@@ -121,10 +172,14 @@ namespace ScanPilotes.Scanners
         /// Nom   ID   Version   Disponible   [Source]
         /// -----------------------------------------
         /// Google Chrome   Google.Chrome.EXE   158.0.1   158.0.2
+        /// Les colonnes ID, Version, Disponible et Source ne contiennent jamais d'espace
+        /// (sauf « &lt; 1.2 ») : on lit donc chaque ligne en partant de la droite.
         /// </summary>
         internal static List<UpdateItem> Parse(string output)
         {
             var items = new List<UpdateItem>();
+            if (string.IsNullOrEmpty(output)) return items;
+
             var lines = new List<string>();
             foreach (string raw in output.Split('\n'))
             {
@@ -152,12 +207,12 @@ namespace ScanPilotes.Scanners
                 if (head[i] != ' ' && (i == 0 || head[i - 1] == ' ')) columns.Add(i);
             if (columns.Count < 4) return items;
             bool hasSource = columns.Count >= 5;
-            int availableColumn = columns[3];
+            int idColumn = columns[1];
 
             for (int i = header + 2; i < lines.Count; i++)
             {
                 string line = lines[i];
-                if (line.Trim().Length == 0 || line.Length < availableColumn) break;   // fin du tableau
+                if (line.Trim().Length == 0 || line.Length <= idColumn) break;   // fin du tableau
 
                 List<string> tokens = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                 int k = tokens.Count - 1;
@@ -169,6 +224,7 @@ namespace ScanPilotes.Scanners
                 if (k >= 0 && (tokens[k] == "<" || tokens[k] == ">")) version = tokens[k--] + " " + version;
                 if (k < 1) continue;
                 string id = tokens[k--];
+                if (!LooksLikeId(id)) continue;
                 string name = string.Join(" ", tokens.Take(k + 1));
 
                 var item = new UpdateItem();
@@ -181,6 +237,15 @@ namespace ScanPilotes.Scanners
                 items.Add(item);
             }
             return items;
+        }
+
+        /// <summary>Un identifiant winget ressemble à « Editeur.Appli » (au moins un point, pas d'accent).</summary>
+        static bool LooksLikeId(string id)
+        {
+            if (id.IndexOf('.') <= 0) return false;
+            foreach (char c in id)
+                if (c > 127) return false;
+            return true;
         }
 
         public static UpdateItem ErrorItem(Exception ex)

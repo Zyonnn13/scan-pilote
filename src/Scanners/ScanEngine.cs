@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
@@ -40,6 +41,7 @@ namespace ScanPilotes.Scanners
 
     /// <summary>
     /// Lance les 3 étapes d'analyse en parallèle et rassemble les résultats.
+    /// Chaque étape a un temps maximum : passé ce délai, elle est notée « non vérifiée ».
     /// </summary>
     public static class ScanEngine
     {
@@ -48,67 +50,150 @@ namespace ScanPilotes.Scanners
         public const int StepApps = 2;
         public static readonly string[] StepNames = { "Windows Update", "Pilotes et matériel", "Applications" };
 
+        /// <summary>Temps maximum de chaque étape (Windows Update peut être lent la première fois).</summary>
+        static readonly TimeSpan[] Timeouts = { TimeSpan.FromMinutes(8), TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(9) };
+
         /// <param name="onStep">Appelé (depuis un autre thread) quand une étape démarre ou se termine. Peut être null.</param>
         public static ScanResult Run(Action<int, ItemState> onStep)
         {
+            Log.Write("Analyse : début");
             var result = new ScanResult();
             try { result.System = SystemScanner.GetInfo(); }
-            catch { }
+            catch (Exception ex) { Log.Error("infos système", ex); }
 
             SystemInfo info = result.System;
-            var parts = new List<UpdateItem>[3];
-            var ok = new bool[3];
+            var step = new StepState[3];
+            for (int i = 0; i < step.Length; i++) step[i] = new StepState();
             DateTime? last = null;
 
-            Thread[] threads =
+            Func<List<UpdateItem>>[] work =
             {
-                Step(StepWindows, onStep, parts, ok, () =>
+                () =>
                 {
                     DateTime? l;
                     List<UpdateItem> list = WindowsUpdateScanner.Scan(out l);
                     last = l;
                     return list;
-                }, WindowsUpdateScanner.ErrorItem),
-                Step(StepHardware, onStep, parts, ok, () => HardwareChecks(info), null),
-                Step(StepApps, onStep, parts, ok, WingetScanner.Scan, WingetScanner.ErrorItem),
+                },
+                () => HardwareChecks(info),
+                WingetScanner.Scan,
             };
-            foreach (Thread t in threads) t.Join();
+            Func<Exception, UpdateItem>[] onError =
+            {
+                WindowsUpdateScanner.ErrorItem,
+                null,
+                WingetScanner.ErrorItem,
+            };
+
+            DateTime start = DateTime.UtcNow;
+            var threads = new Thread[3];
+            for (int i = 0; i < 3; i++) threads[i] = Start(i, onStep, step[i], work[i], onError[i]);
+
+            for (int i = 0; i < 3; i++)
+            {
+                TimeSpan left = start + Timeouts[i] - DateTime.UtcNow;
+                if (threads[i].Join(left > TimeSpan.Zero ? left : TimeSpan.Zero)) continue;
+
+                // Étape trop longue : on l'abandonne.
+                bool abandoned = false;
+                lock (step[i])
+                {
+                    if (!step[i].Finished)
+                    {
+                        step[i].Finished = true;
+                        step[i].Items = new List<UpdateItem> { TimeoutItem(i) };
+                        abandoned = true;
+                    }
+                }
+                if (abandoned)
+                {
+                    Log.Write("Analyse : « " + StepNames[i] + " » abandonné après " + Timeouts[i].TotalMinutes + " min");
+                    if (i == StepApps) Winget.KillAll();
+                    Notify(onStep, i, ItemState.Failed);
+                }
+            }
 
             result.LastWindowsUpdate = last;
-            result.WindowsChecked = ok[StepWindows];
-            result.AppsChecked = ok[StepApps];
+            result.WindowsChecked = step[StepWindows].Ok;
+            result.AppsChecked = step[StepApps].Ok;
 
             var all = new List<UpdateItem>();
-            foreach (List<UpdateItem> part in parts)
-                if (part != null) all.AddRange(part);
+            foreach (StepState s in step)
+                lock (s)
+                    if (s.Items != null) all.AddRange(s.Items);
             result.Items = all.OrderBy(i => (int)i.Category).ThenByDescending(i => i.Priority).ToList();
+
+            Log.Write(string.Format("Analyse : fin — Windows {0}, pilotes {1}, applis {2}, à faire {3}, vérifications impossibles {4}",
+                result.Of(Category.Windows).Count, result.Of(Category.Driver).Count, result.Of(Category.App).Count,
+                result.Todos.Count, result.CheckErrors.Count));
             return result;
         }
 
-        static Thread Step(int index, Action<int, ItemState> onStep, List<UpdateItem>[] parts, bool[] ok,
-                           Func<List<UpdateItem>> work, Func<Exception, UpdateItem> onError)
+        /// <summary>Arrête ce qui peut l'être (winget) quand l'utilisateur annule.</summary>
+        public static void Cancel()
+        {
+            Log.Write("Analyse : annulée");
+            Winget.KillAll();
+        }
+
+        class StepState
+        {
+            public bool Finished, Ok;
+            public List<UpdateItem> Items;
+        }
+
+        static Thread Start(int index, Action<int, ItemState> onStep, StepState state,
+                            Func<List<UpdateItem>> work, Func<Exception, UpdateItem> onError)
         {
             var thread = new Thread(() =>
             {
                 Notify(onStep, index, ItemState.Running);
+                List<UpdateItem> items;
+                bool ok;
                 try
                 {
-                    parts[index] = work() ?? new List<UpdateItem>();
-                    ok[index] = true;
+                    items = work() ?? new List<UpdateItem>();
+                    ok = true;
                 }
                 catch (Exception ex)
                 {
+                    Log.Error("analyse « " + StepNames[index] + " »", ex);
                     UpdateItem error = onError != null
                         ? onError(ex)
                         : UpdateItem.CheckError(StepNames[index] + " : vérification impossible",
                                                 StepNames[index] + " n’a pas pu être vérifié.", ex.Message);
-                    parts[index] = new List<UpdateItem> { error };
+                    items = new List<UpdateItem> { error };
+                    ok = false;
                 }
-                Notify(onStep, index, ok[index] ? ItemState.Done : ItemState.Failed);
+                lock (state)
+                {
+                    if (state.Finished) return;   // déjà abandonnée pour cause de délai
+                    state.Finished = true;
+                    state.Items = items;
+                    state.Ok = ok;
+                }
+                Notify(onStep, index, ok ? ItemState.Done : ItemState.Failed);
             });
             thread.IsBackground = true;
             thread.Start();
             return thread;
+        }
+
+        static UpdateItem TimeoutItem(int index)
+        {
+            if (index == StepApps) return WingetScanner.ErrorItem(new TimeoutException());
+            if (index == StepWindows)
+            {
+                UpdateItem item = UpdateItem.CheckError(
+                    "Windows Update n’a pas répondu",
+                    "Windows et les pilotes n’ont pas pu être vérifiés : Windows Update ne répond pas.",
+                    "délai dépassé");
+                item.ShortTitle = "Windows Update";
+                item.ShortText = "Ne répond pas";
+                return item;
+            }
+            return UpdateItem.CheckError(StepNames[index] + " : vérification impossible",
+                                         StepNames[index] + " n’a pas pu être vérifié (trop long).", "délai dépassé");
         }
 
         static void Notify(Action<int, ItemState> onStep, int index, ItemState state)
@@ -121,16 +206,16 @@ namespace ScanPilotes.Scanners
         static List<UpdateItem> HardwareChecks(SystemInfo info)
         {
             var list = new List<UpdateItem>();
-            Collect(list, () => SystemScanner.Check(info));
-            Collect(list, GpuScanner.Scan);
-            Collect(list, DeviceScanner.Scan);
+            Collect(list, "système", () => SystemScanner.Check(info));
+            Collect(list, "carte graphique", GpuScanner.Scan);
+            Collect(list, "périphériques", DeviceScanner.Scan);
             return list;
         }
 
-        static void Collect(List<UpdateItem> list, Func<List<UpdateItem>> scanner)
+        static void Collect(List<UpdateItem> list, string what, Func<List<UpdateItem>> scanner)
         {
             try { list.AddRange(scanner()); }
-            catch { }
+            catch (Exception ex) { Log.Error("analyse " + what, ex); }
         }
     }
 }

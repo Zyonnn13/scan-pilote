@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ScanPilotes;
+using ScanPilotes.Installers;
+using ScanPilotes.Scanners;
+using ScanPilotes.Services;
+
+// Tests automatiques des parties « logiques » (sans fenêtre, sans Internet, sans rien installer).
+// Lancer avec : .\test.ps1
+static class Tests
+{
+    static int _passed, _failed;
+
+    static void Check(bool condition, string name)
+    {
+        if (condition) _passed++;
+        else
+        {
+            _failed++;
+            Console.WriteLine("ÉCHEC : " + name);
+        }
+    }
+
+    static void Equal<T>(T expected, T actual, string name)
+    {
+        bool ok = Equals(expected, actual);
+        Check(ok, name + " (attendu « " + expected + " », obtenu « " + actual + " »)");
+    }
+
+    static int Main()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        WingetParser();
+        WingetCodes();
+        Gpu();
+        Devices();
+        Items();
+        AppVersions();
+        ReminderTask();
+        Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    // ── winget ──────────────────────────────────────────────────────────────
+
+    const string FrenchOutput =
+        "Nom                                                          ID                               Version          Disponible\r\n" +
+        "-------------------------------------------------------------------------------------------------------------------------------\r\n" +
+        "Cloudflare One Client                                        Cloudflare.Warp                  26.7.1376.0      26.8.2115.0\r\n" +
+        "Google Chrome                                                Google.Chrome.EXE                158.0.8127.38    158.0.8127.89\r\n" +
+        "Microsoft Visual C++ v14 Redistributable (x86) - 14.51.36247 Microsoft.VCRedist.2015+.x86     14.51.36247.0    14.52.37029.0\r\n" +
+        "Parsec                                                       Parsec.Parsec                    < 150.104.1.0    150.104.1.0\r\n" +
+        "Sous-système Windows pour Linux                              Microsoft.WSL                    2.7.3.0          3.0.5\r\n" +
+        "WinLibs (POSIX threads, UCRT runtime)                        BrechtSanders.WinLibs.POSIX.UCRT 16.1.0-14.0.0-r2 16.2.0-14.0.0-r3\r\n" +
+        "6 mises à niveau disponibles.\r\n" +
+        "2 package(s) a(ont) des numéros de version qui ne peuvent pas être déterminés.\r\n";
+
+    const string EnglishOutputWithSource =
+        "   - \r   \\ \r   | \r" +
+        "Name           Id                Version  Available Source\r\n" +
+        "------------------------------------------------------------\r\n" +
+        "Mozilla Firefox Mozilla.Firefox  132.0.2  133.0     winget\r\n" +
+        "7-Zip 23.01    7zip.7zip         23.01    24.08     winget\r\n" +
+        "2 upgrades available.\r\n";
+
+    static void WingetParser()
+    {
+        List<UpdateItem> fr = WingetScanner.Parse(FrenchOutput);
+        Equal(6, fr.Count, "winget FR : nombre d'applis");
+        UpdateItem chrome = fr.FirstOrDefault(i => i.WingetId == "Google.Chrome.EXE");
+        Check(chrome != null, "winget FR : Chrome trouvé");
+        if (chrome != null)
+        {
+            Equal("Google Chrome", chrome.Title, "winget FR : nom de Chrome");
+            Equal("158.0.8127.38", chrome.CurrentVersion, "winget FR : version actuelle");
+            Equal("158.0.8127.89", chrome.NewVersion, "winget FR : nouvelle version");
+        }
+        UpdateItem parsec = fr.FirstOrDefault(i => i.WingetId == "Parsec.Parsec");
+        Equal("< 150.104.1.0", parsec != null ? parsec.CurrentVersion : null, "winget FR : version « < x »");
+        UpdateItem vc = fr.FirstOrDefault(i => i.WingetId == "Microsoft.VCRedist.2015+.x86");
+        Equal("Microsoft Visual C++ v14 Redistributable (x86) - 14.51.36247", vc != null ? vc.Title : null, "winget FR : nom long avec tirets");
+        UpdateItem wsl = fr.FirstOrDefault(i => i.WingetId == "Microsoft.WSL");
+        Equal("Sous-système Windows pour Linux", wsl != null ? wsl.Title : null, "winget FR : nom accentué");
+        Check(fr.All(i => i.Source == Source.Winget && i.Category == Category.App), "winget FR : catégorie et source");
+
+        List<UpdateItem> en = WingetScanner.Parse(EnglishOutputWithSource);
+        Equal(2, en.Count, "winget EN avec colonne Source et animation : nombre");
+        Equal("7zip.7zip", en.Count > 1 ? en[1].WingetId : null, "winget EN : ID");
+        Equal("7-Zip 23.01", en.Count > 1 ? en[1].Title : null, "winget EN : nom");
+        Equal("24.08", en.Count > 1 ? en[1].NewVersion : null, "winget EN : nouvelle version (sans la source)");
+
+        Equal(0, WingetScanner.Parse("").Count, "winget : sortie vide");
+        Equal(0, WingetScanner.Parse("Aucun package installé ne correspond aux critères.\r\n").Count, "winget : rien à mettre à jour");
+    }
+
+    static void WingetCodes()
+    {
+        var item = new UpdateItem { Title = "Spotify" };
+        string message;
+        bool reboot;
+        Check(WingetInstaller.Interpret(item, 0, out message, out reboot) && message == "Installé", "winget : code 0");
+        Check(!WingetInstaller.Interpret(item, 0x8A150101, out message, out reboot) && message.StartsWith("Spotify était ouvert"), "winget : appli ouverte");
+        Check(WingetInstaller.Interpret(item, 0x8A150109, out message, out reboot) && reboot, "winget : redémarrage nécessaire");
+        Check(!WingetInstaller.Interpret(item, 0x8A150011, out message, out reboot) && item.ErrorCode == "0x8A150011", "winget : code inconnu gardé pour le rapport");
+    }
+
+    // ── matériel ────────────────────────────────────────────────────────────
+
+    static void Gpu()
+    {
+        Equal("560.94", GpuScanner.NvidiaVersion("32.0.15.6094"), "NVIDIA : 32.0.15.6094");
+        Equal("621.40", GpuScanner.NvidiaVersion("32.0.16.2140"), "NVIDIA : 32.0.16.2140");
+        Equal("546.33", GpuScanner.NvidiaVersion("31.0.15.4633"), "NVIDIA : 31.0.15.4633");
+        Equal("abc", GpuScanner.NvidiaVersion("abc"), "NVIDIA : version illisible");
+        Equal("geforce rtx 4060", GpuScanner.NormalizeGpuName("NVIDIA GeForce  RTX 4060"), "NVIDIA : nom normalisé");
+        Equal(GpuScanner.NormalizeGpuName("GeForce RTX 3060 Laptop GPU"), GpuScanner.NormalizeGpuName("NVIDIA GeForce RTX 3060 Laptop GPU"), "NVIDIA : avec ou sans « NVIDIA »");
+        Check(GpuScanner.IsNewer("566.14", "546.33"), "NVIDIA : 566.14 plus récent que 546.33");
+        Check(!GpuScanner.IsNewer("621.40", "621.40"), "NVIDIA : même version");
+        Check(!GpuScanner.IsNewer("x", "621.40"), "NVIDIA : version illisible");
+    }
+
+    static void Devices()
+    {
+        Equal(@"PCI\VEN_8086&DEV_A0E8", DeviceScanner.ShortId(@"PCI\VEN_8086&DEV_A0E8&SUBSYS_12345678&REV_20"), "ID PCI");
+        Equal(@"USB\VID_046D&PID_C52B", DeviceScanner.ShortId(@"USB\VID_046D&PID_C52B&REV_1211"), "ID USB");
+        Equal(@"ACPI\INT33A1", DeviceScanner.ShortId(@"ACPI\INT33A1\0"), "ID ACPI");
+        Equal("", DeviceScanner.ShortId(null), "ID vide");
+    }
+
+    // ── format commun ───────────────────────────────────────────────────────
+
+    static void Items()
+    {
+        var app = new UpdateItem { CurrentVersion = "1.0", NewVersion = "2.0" };
+        Equal("1.0  →  2.0", app.VersionText, "VersionText");
+        Equal("1.0 → 2.0", app.DetailText, "DetailText");
+        var defender = new UpdateItem { Subtitle = "Définitions", NewVersion = "1.4" };
+        Equal("Définitions", defender.DetailText, "DetailText sans version actuelle");
+        Check(!new UpdateItem().IsAuto && new UpdateItem { Source = Source.Winget }.IsAuto, "IsAuto");
+        UpdateItem error = UpdateItem.CheckError("t", "raison", "0x1");
+        Check(error.IsCheckError && error.Category == Category.Manual && error.Action == ActionKind.None, "CheckError");
+
+        var result = new ScanResult();
+        result.Items.Add(error);
+        result.Items.Add(UpdateItem.Todo("a", "b", 1, ActionKind.OpenLink, "x", "y"));
+        Equal(1, result.Todos.Count, "Todos ignore les simples notes d'erreur");
+        Equal(1, result.CheckErrors.Count, "CheckErrors");
+    }
+
+    // ── services ────────────────────────────────────────────────────────────
+
+    static void AppVersions()
+    {
+        Equal(new Version(1, 2, 0), AppUpdate.ParseTag("v1.2.0"), "tag v1.2.0");
+        Equal(null, AppUpdate.ParseTag("nouvelle-version"), "tag illisible");
+        Check(AppUpdate.IsNewer(new Version(1, 2), new Version(1, 1, 0, 0)), "1.2 > 1.1.0.0");
+        Check(!AppUpdate.IsNewer(new Version(1, 1, 0), new Version(1, 1, 0, 0)), "1.1.0 = 1.1.0.0");
+        Check(!AppUpdate.IsNewer(new Version(1, 0, 9), new Version(1, 1, 0, 0)), "1.0.9 < 1.1");
+    }
+
+    static void ReminderTask()
+    {
+        string xml = Reminder.TaskXml(@"C:\Users\Jo & Co\AppData\Local\ScanPilotes\ScanPilotes.exe", new DateTime(2026, 12, 1, 15, 0, 0));
+        Check(xml.Contains("<StartBoundary>2026-12-05T12:00:00</StartBoundary>"), "rappel : samedi suivant à midi");
+        Check(xml.Contains("Jo &amp; Co"), "rappel : chemin échappé");
+        Check(xml.Contains("<Arguments>--rappel</Arguments>"), "rappel : argument");
+        Check(xml.Contains("<RunLevel>LeastPrivilege</RunLevel>"), "rappel : sans droits admin");
+        string sameDay = Reminder.TaskXml("x.exe", new DateTime(2026, 12, 5, 9, 0, 0));
+        Check(sameDay.Contains("2026-12-05T12:00:00"), "rappel : samedi matin → le jour même à midi");
+        string late = Reminder.TaskXml("x.exe", new DateTime(2026, 12, 5, 13, 0, 0));
+        Check(late.Contains("2026-12-12T12:00:00"), "rappel : samedi après-midi → samedi suivant");
+    }
+}

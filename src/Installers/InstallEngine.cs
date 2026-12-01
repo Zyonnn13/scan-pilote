@@ -49,6 +49,8 @@ namespace ScanPilotes.Installers
                     message = "L’installation a échoué. Tu pourras réessayer plus tard.";
                 }
 
+                ScanPilotes.Services.Log.Write("Installation « " + item.Title + " » : " + message
+                    + (string.IsNullOrEmpty(item.ErrorCode) ? "" : " (" + item.ErrorCode + ")"));
                 item.State = ok ? ItemState.Done : ItemState.Failed;
                 item.StateText = message;
                 if (ok) summary.Succeeded++;

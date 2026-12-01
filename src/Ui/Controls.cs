@@ -56,6 +56,57 @@ namespace ScanPilotes.Ui
             if (TopLine) CardBox.PaintTopLine(e.Graphics, this);
         }
 
+        /// <summary>Au clavier (Tab), fait défiler l'écran pour que le contrôle qui reçoit le focus soit visible.</summary>
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            for (Control p = Parent; p != null; p = p.Parent)
+            {
+                var box = p as VBox;
+                if (box != null && box.Scrollable)
+                {
+                    box.ScrollIntoView(this);
+                    break;
+                }
+            }
+            Invalidate();
+        }
+
+        protected override void OnLostFocus(EventArgs e)
+        {
+            base.OnLostFocus(e);
+            Invalidate();
+        }
+
+        /// <summary>Contour de focus clavier (2 px), visible seulement quand on navigue au clavier.</summary>
+        protected void DrawFocus(Graphics g, RectangleF r, float radius)
+        {
+            if (!Focused || !ShowFocusCues) return;
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = Theme.RoundRect(r, radius))
+            using (var p = new Pen(Theme.Focus, Px(2)))
+                g.DrawPath(p, path);
+            g.SmoothingMode = old;
+        }
+
+        /// <summary>Rend le contrôle utilisable au clavier (Tab, puis Entrée ou Espace).</summary>
+        protected void MakeFocusable()
+        {
+            SetStyle(ControlStyles.Selectable | ControlStyles.StandardClick, true);
+            TabStop = true;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (TabStop && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space))
+            {
+                OnClick(EventArgs.Empty);
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
         protected static void DrawText(Graphics g, string text, Font font, Rectangle r, Color color, TextFormatFlags flags)
         {
             TextRenderer.DrawText(g, text, font, r, color, flags | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
@@ -152,10 +203,11 @@ namespace ScanPilotes.Ui
             _scroll = 0;
         }
 
-        /// <summary>Fait défiler pour que le contrôle soit visible.</summary>
+        /// <summary>Fait défiler pour que le contrôle (même placé dans une carte) soit visible.</summary>
         public void ScrollIntoView(Control c)
         {
-            int top = c.Top + _scroll;
+            if (!IsHandleCreated || !c.IsHandleCreated) return;
+            int top = PointToClient(c.PointToScreen(Point.Empty)).Y + _scroll;
             int bottom = top + c.Height;
             if (top < _scroll) ScrollY = top - Theme.Px(8);
             else if (bottom > _scroll + ClientSize.Height) ScrollY = bottom - ClientSize.Height + Theme.Px(8);
@@ -263,6 +315,17 @@ namespace ScanPilotes.Ui
             Font = font;
             ForeColor = color;
             Text = text ?? "";
+            AccessibleRole = AccessibleRole.StaticText;
+        }
+
+        public override string Text
+        {
+            get { return base.Text; }
+            set
+            {
+                base.Text = value;
+                AccessibleName = value;
+            }
         }
 
         public int PreferredWidth(int available)
@@ -309,6 +372,8 @@ namespace ScanPilotes.Ui
             Cursor = Cursors.Hand;
             Font = kind == ButtonKind.Primary ? Theme.ButtonFont : Theme.Body;
             Height = Px(kind == ButtonKind.Primary ? 48 : kind == ButtonKind.SecondaryWide ? 40 : 32);
+            AccessibleRole = AccessibleRole.PushButton;
+            AccessibleName = text;
         }
 
         public int PreferredWidth(int available)
@@ -324,15 +389,7 @@ namespace ScanPilotes.Ui
         protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
-        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
-        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) OnClick(EventArgs.Empty);
-            base.OnKeyDown(e);
-        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -374,106 +431,215 @@ namespace ScanPilotes.Ui
         }
     }
 
-    /// <summary>Un ou plusieurs liens bleus sur une ligne (« Plus tard   Voir le détail », « ← Retour »).</summary>
-    class LinkRow : Part, IMeasurable
+    /// <summary>Lien bleu (« Voir le détail », « ← Retour »), utilisable à la souris et au clavier.</summary>
+    class LinkButton : Part, IFixedWidth
     {
-        readonly List<string> _texts = new List<string>();
-        readonly List<Action> _actions = new List<Action>();
-        Rectangle[] _rects = new Rectangle[0];
-        int _hover = -1, _down = -1;
-        public bool LeftAligned, BackArrow;
+        readonly Action _action;
+        readonly bool _backArrow;
+        bool _hover, _down;
 
-        public LinkRow()
+        public LinkButton(string text, Action action, bool backArrow)
         {
+            MakeFocusable();
+            Cursor = Cursors.Hand;
+            Text = text;
             Font = Theme.Body;
+            _action = action;
+            _backArrow = backArrow;
             Height = Px(32);
+            AccessibleRole = AccessibleRole.Link;
+            AccessibleName = text;
         }
 
-        public LinkRow Add(string text, Action action)
+        int ArrowWidth { get { return _backArrow ? Px(16) + Px(6) : 0; } }
+
+        public int PreferredWidth(int available)
         {
-            _texts.Add(text);
-            _actions.Add(action);
-            return this;
+            return Math.Min(available, Measure(Text, Font).Width + ArrowWidth + Px(8));
         }
 
-        public int MeasureHeight(int width) { return Px(32); }
+        public bool AlignLeft { get { return _backArrow; } }
 
-        void ComputeRects()
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnClick(EventArgs e)
         {
-            int gap = Px(32);
-            int arrow = BackArrow ? Px(16) + Px(6) : 0;
-            var widths = new int[_texts.Count];
-            int total = arrow;
-            for (int i = 0; i < widths.Length; i++)
-            {
-                widths[i] = Measure(_texts[i], Font).Width;
-                total += widths[i] + (i > 0 ? gap : 0);
-            }
-            int x = LeftAligned ? 0 : (Width - total) / 2;
-            _rects = new Rectangle[widths.Length];
-            for (int i = 0; i < widths.Length; i++)
-            {
-                int extra = i == 0 ? arrow : 0;
-                _rects[i] = new Rectangle(x, 0, widths[i] + extra, Height);
-                x += widths[i] + extra + gap;
-            }
-        }
-
-        int HitTest(Point p)
-        {
-            for (int i = 0; i < _rects.Length; i++)
-                if (_rects[i].Contains(p)) return i;
-            return -1;
-        }
-
-        protected override void OnResize(EventArgs e) { base.OnResize(e); ComputeRects(); }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            int h = HitTest(e.Location);
-            if (h != _hover)
-            {
-                _hover = h;
-                Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
-                Invalidate();
-            }
-            base.OnMouseMove(e);
-        }
-
-        protected override void OnMouseLeave(EventArgs e) { _hover = -1; _down = -1; Invalidate(); base.OnMouseLeave(e); }
-        protected override void OnMouseDown(MouseEventArgs e) { _down = HitTest(e.Location); Invalidate(); base.OnMouseDown(e); }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            int h = HitTest(e.Location);
-            int down = _down;
-            _down = -1;
-            Invalidate();
-            base.OnMouseUp(e);
-            if (h >= 0 && h == down && e.Button == MouseButtons.Left) _actions[h]();
+            base.OnClick(e);
+            if (_action != null) _action();
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (_rects.Length != _texts.Count) ComputeRects();
             Graphics g = e.Graphics;
-            for (int i = 0; i < _rects.Length; i++)
+            Color color = _down ? Theme.LinkPressed : _hover ? Theme.LinkHover : Theme.Link;
+            int x = Px(4);
+            if (_backArrow)
             {
-                Color color = i == _down ? Theme.LinkPressed : i == _hover ? Theme.LinkHover : Theme.Link;
-                Rectangle r = _rects[i];
-                if (i == 0 && BackArrow)
+                float s = Px(16);
+                Icons.Outline(g, new RectangleF(x, (Height - s) / 2f, s, s), OutlineIcon.Back, color, 2.25f);
+                x += ArrowWidth;
+            }
+            int w = Measure(Text, Font).Width;
+            DrawText(g, Text, Font, new Rectangle(x, 0, w + 1, Height), color, OneLine);
+            if (_hover)
+            {
+                int y = Height / 2 + Font.Height / 2 - 1;
+                using (var pen = new Pen(color)) g.DrawLine(pen, x, y, x + w, y);
+            }
+            DrawFocus(g, new RectangleF(1, 1, Width - 2, Height - 2), Px(4));
+        }
+    }
+
+    /// <summary>Range ses enfants côte à côte (liens « Plus tard   Voir le détail »).</summary>
+    class HBox : Panel, IMeasurable
+    {
+        readonly int _gap;
+        public bool LeftAligned;
+
+        public HBox(int gap)
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            Margin = Padding.Empty;
+            _gap = gap;
+        }
+
+        public int MeasureHeight(int width)
+        {
+            int h = 0;
+            foreach (Control c in Controls) h = Math.Max(h, c.Height);
+            return h;
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            var widths = new List<int>();
+            int total = 0;
+            foreach (Control c in Controls)
+            {
+                var f = c as IFixedWidth;
+                int w = f != null ? f.PreferredWidth(Width) : c.Width;
+                widths.Add(w);
+                total += w;
+            }
+            total += _gap * Math.Max(0, widths.Count - 1);
+            int x = LeftAligned ? 0 : Math.Max(0, (Width - total) / 2);
+            int i = 0;
+            foreach (Control c in Controls)
+            {
+                c.SetBounds(x, (Height - c.Height) / 2, widths[i], c.Height);
+                x += widths[i] + _gap;
+                i++;
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            e.Graphics.Clear(BackColor);
+        }
+    }
+
+    /// <summary>Case à cocher (« Me prévenir chaque semaine… »), utilisable au clavier.</summary>
+    class ToggleRow : Part, IMeasurable, IFixedWidth
+    {
+        readonly Action<bool> _changed;
+        bool _checked, _hover;
+
+        public ToggleRow(string text, bool isChecked, Action<bool> changed)
+        {
+            MakeFocusable();
+            Cursor = Cursors.Hand;
+            Text = text;
+            Font = Theme.Caption;
+            _checked = isChecked;
+            _changed = changed;
+            AccessibleRole = AccessibleRole.CheckButton;
+            AccessibleName = text;
+        }
+
+        public bool Checked { get { return _checked; } }
+
+        int Box { get { return Px(18); } }
+        int TextX { get { return Box + Px(10); } }
+
+        public int PreferredWidth(int available)
+        {
+            return Math.Min(available, TextX + Measure(Text, Font).Width + Px(6));
+        }
+
+        public bool AlignLeft { get { return false; } }
+
+        public int MeasureHeight(int width)
+        {
+            return Math.Max(Box, MeasureWrapped(Text, Font, width - TextX)) + Px(8);
+        }
+
+        protected override AccessibleObject CreateAccessibilityInstance()
+        {
+            return new ToggleAccessible(this);
+        }
+
+        class ToggleAccessible : ControlAccessibleObject
+        {
+            readonly ToggleRow _owner;
+            public ToggleAccessible(ToggleRow owner) : base(owner) { _owner = owner; }
+            public override AccessibleStates State
+            {
+                get { return base.State | (_owner._checked ? AccessibleStates.Checked : AccessibleStates.None); }
+            }
+            public override string DefaultAction { get { return _owner._checked ? "Décocher" : "Cocher"; } }
+            public override void DoDefaultAction() { _owner.Toggle(); }
+        }
+
+        void Toggle()
+        {
+            _checked = !_checked;
+            Invalidate();
+            if (_changed != null) _changed(_checked);
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            Toggle();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var box = new RectangleF(0.5f, Px(4) + 0.5f, Box - 1, Box - 1);
+            using (GraphicsPath path = Theme.RoundRect(box, Px(4)))
+            {
+                if (_checked)
                 {
-                    float s = Px(16);
-                    Icons.Outline(g, new RectangleF(r.X, (Height - s) / 2f, s, s), OutlineIcon.Back, color, 2.25f);
-                    r = new Rectangle(r.X + Px(22), r.Y, r.Width - Px(22), r.Height);
+                    using (var b = new SolidBrush(_hover ? Theme.AccentHover : Theme.Accent)) g.FillPath(b, path);
+                    GraphicsState state = g.Save();
+                    g.TranslateTransform(box.X, box.Y);
+                    float k = box.Width / 24f;
+                    g.ScaleTransform(k, k);
+                    using (var pen = new Pen(Theme.OnAccent, 2.6f))
+                    {
+                        pen.StartCap = LineCap.Round;
+                        pen.EndCap = LineCap.Round;
+                        pen.LineJoin = LineJoin.Round;
+                        g.DrawLines(pen, new[] { new PointF(6, 12.5f), new PointF(10.2f, 16.7f), new PointF(18.5f, 8) });
+                    }
+                    g.Restore(state);
                 }
-                DrawText(g, _texts[i], Font, r, color, OneLine);
-                if (i == _hover)
+                else
                 {
-                    int y = Height / 2 + Font.Height / 2 - 1;
-                    using (var pen = new Pen(color)) g.DrawLine(pen, r.X, y, r.Right - 1, y);
+                    using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, path);
+                    using (var p = new Pen(_hover ? Theme.TextSecondary : Theme.ControlBorder)) g.DrawPath(p, path);
                 }
             }
+            DrawText(g, Text, Font, new Rectangle(TextX, Px(4) + (Box - Font.Height) / 2, Width - TextX, Height), Theme.TextSecondary, Wrapped);
+            DrawFocus(g, RectangleF.Inflate(box, Px(2), Px(2)), Px(6));
         }
     }
 
@@ -492,6 +658,8 @@ namespace ScanPilotes.Ui
             _kind = kind;
             _size = Px(size);
             Height = _size;
+            AccessibleRole = AccessibleRole.Graphic;
+            AccessibleName = kind == HeaderBadge.Success ? "À jour" : kind == HeaderBadge.Failure ? "Échec" : "Mises à jour à faire";
         }
 
         public int PreferredWidth(int available) { return _size; }
@@ -631,6 +799,8 @@ namespace ScanPilotes.Ui
         {
             Text = text;
             Font = Theme.Caption;
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = text;
         }
 
         int TextWidth(int width) { return width - Px(12) - Px(20) - Px(10) - Px(12); }
@@ -669,6 +839,24 @@ namespace ScanPilotes.Ui
             Font = Theme.Caption;
             _link = link;
             _action = action;
+            AccessibleRole = action != null ? AccessibleRole.Link : AccessibleRole.StaticText;
+            AccessibleName = text + (link != null ? " " + link : "");
+            if (action != null)
+            {
+                SetStyle(ControlStyles.Selectable, true);
+                TabStop = true;
+            }
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (_action != null && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space))
+            {
+                _action();
+                e.Handled = true;
+                return;
+            }
+            base.OnKeyDown(e);
         }
 
         int LinkWidth { get { return _link == null ? 0 : Measure(_link, Font).Width; } }
@@ -714,6 +902,7 @@ namespace ScanPilotes.Ui
                 DrawText(g, _link, Font, _linkRect, color, TextFormatFlags.SingleLine | TextFormatFlags.Top);
                 if (_hover)
                     using (var pen = new Pen(color)) g.DrawLine(pen, _linkRect.X, size.Height - 1, _linkRect.Right, size.Height - 1);
+                DrawFocus(g, RectangleF.Inflate(_linkRect, Px(2), 0), Px(3));
             }
         }
     }
@@ -736,6 +925,11 @@ namespace ScanPilotes.Ui
         public TileRow(params TileInfo[] tiles)
         {
             _tiles = tiles;
+            AccessibleRole = AccessibleRole.StaticText;
+            var parts = new List<string>();
+            foreach (TileInfo t in tiles)
+                parts.Add(t.Label + " : " + (!t.Checked ? "non vérifié" : t.Count == 0 ? "à jour" : t.Count + " à faire"));
+            AccessibleName = string.Join(" ; ", parts);
         }
 
         public int MeasureHeight(int width)
@@ -797,6 +991,8 @@ namespace ScanPilotes.Ui
         {
             _label = label;
             Height = Px(48);
+            AccessibleRole = AccessibleRole.ListItem;
+            AccessibleName = label + " : en attente";
             _timer = new Timer();
             _timer.Interval = 30;
             _timer.Tick += delegate { _angle = (_angle + 9.8f) % 360; Invalidate(); };
@@ -809,6 +1005,8 @@ namespace ScanPilotes.Ui
                 _state = value;
                 if (value == ItemState.Running) _timer.Start();
                 else _timer.Stop();
+                AccessibleName = _label + " : " + (value == ItemState.Running ? "en cours" : value == ItemState.Done ? "terminé"
+                                                 : value == ItemState.Failed ? "non vérifié" : "en attente");
                 Invalidate();
             }
         }
@@ -864,6 +1062,8 @@ namespace ScanPilotes.Ui
         {
             _state = state;
             _status = status;
+            AccessibleRole = AccessibleRole.ListItem;
+            AccessibleName = _title + " : " + status;
             if (state == ItemState.Running) _timer.Start();
             else _timer.Stop();
             Invalidate();
@@ -915,7 +1115,19 @@ namespace ScanPilotes.Ui
             _link = link;
             _action = action;
             Height = Px(36);
-            if (action != null) Cursor = Cursors.Hand;
+            AccessibleName = _name + (_text.Length > 0 ? ", " + _text : "") + (link != null ? ", " + link : "");
+            AccessibleRole = action != null ? AccessibleRole.Link : AccessibleRole.ListItem;
+            if (action != null)
+            {
+                Cursor = Cursors.Hand;
+                MakeFocusable();
+            }
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            if (_action != null) _action();
         }
 
         protected override void OnMouseEnter(EventArgs e)
@@ -932,18 +1144,13 @@ namespace ScanPilotes.Ui
             base.OnMouseLeave(e);
         }
 
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            base.OnMouseUp(e);
-            if (_action != null && e.Button == MouseButtons.Left && ClientRectangle.Contains(e.Location)) _action();
-        }
-
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             int pad = Px(14);
             int gap = Px(10);
             int right = Width - pad;
+            DrawFocus(g, new RectangleF(Px(3), Px(3), Width - Px(6), Height - Px(6)), Px(4));
 
             if (!string.IsNullOrEmpty(_link))
             {
@@ -979,6 +1186,8 @@ namespace ScanPilotes.Ui
             _key = key;
             _value = value ?? "";
             Height = Px(36);
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = key + " : " + _value;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1000,6 +1209,8 @@ namespace ScanPilotes.Ui
             _title = title;
             _count = count;
             Height = Theme.Section.Height + Px(2);
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = title + (string.IsNullOrEmpty(count) ? "" : ", " + count);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1026,6 +1237,8 @@ namespace ScanPilotes.Ui
             _title = title;
             _subtitle = subtitle;
             Fill = Theme.OrangeLight;
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = title + ". " + subtitle;
         }
 
         int TextX { get { return Px(16) + Px(20) + Px(12); } }

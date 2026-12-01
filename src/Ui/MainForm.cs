@@ -12,6 +12,7 @@ using System.Threading;
 using System.Windows.Forms;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Ui
 {
@@ -24,6 +25,7 @@ namespace ScanPilotes.Ui
     {
         const string AppTitle = "Scan Pilotes";
         const char Nbsp = ' ';
+        const string ReminderText = "Me prévenir chaque semaine s’il y a des mises à jour";
 
         readonly VBox _header, _body, _footer;
         readonly Panel _bodyHost;
@@ -33,18 +35,22 @@ namespace ScanPilotes.Ui
         InstallSummary _install;
         bool _installing;
         int _scanToken;
+        AppUpdateInfo _update;
+        bool? _reminderOn;
+
+        /// <summary>Redessine l'écran affiché (après un changement d'agrandissement). Null pendant l'analyse et l'installation.</summary>
+        Action _redraw;
 
         public MainForm(bool autoScan)
         {
             _autoScan = autoScan;
             Text = AppTitle;
+            AccessibleName = AppTitle;
             BackColor = Theme.WindowBg;
             ForeColor = Theme.Text;
             Font = Theme.Body;
             StartPosition = FormStartPosition.CenterScreen;
-            int height = Math.Min(Theme.Px(680), Screen.PrimaryScreen.WorkingArea.Height - Theme.Px(60));
-            ClientSize = new Size(Theme.Px(500), height);
-            MinimumSize = new Size(Theme.Px(420), Theme.Px(560));
+            ApplySizes();
             LoadIcon();
 
             _bodyHost = new Panel();
@@ -55,7 +61,6 @@ namespace ScanPilotes.Ui
             _body.Dock = DockStyle.Fill;
             _body.Scrollable = true;
             _body.BackColor = Theme.WindowBg;
-            _body.MaxContentWidth = Theme.Px(440);
 
             _scrollBar = new ThinScrollBar(_body);
             _bodyHost.Controls.Add(_body);
@@ -66,18 +71,16 @@ namespace ScanPilotes.Ui
             _header = new VBox();
             _header.Dock = DockStyle.Top;
             _header.BackColor = Theme.WindowBg;
-            _header.MaxContentWidth = Theme.Px(440);
 
             _footer = new VBox();
             _footer.Dock = DockStyle.Bottom;
             _footer.BackColor = Theme.WindowBg;
-            _footer.MaxContentWidth = Theme.Px(440);
-            _footer.Padding = new Padding(Theme.Px(30), Theme.Px(16), Theme.Px(30), Theme.Px(24));
 
             // Ordre d'ajout : le corps (Fill) d'abord, pour qu'il prenne la place laissée par l'en-tête et le pied.
             Controls.Add(_bodyHost);
             Controls.Add(_header);
             Controls.Add(_footer);
+            ApplyContentWidths();
 
             _body.ScrollChanged += delegate
             {
@@ -94,6 +97,22 @@ namespace ScanPilotes.Ui
             ShowHome();
         }
 
+        void ApplySizes()
+        {
+            int height = Math.Min(Theme.Px(680), Screen.FromControl(this).WorkingArea.Height - Theme.Px(60));
+            MinimumSize = Size.Empty;
+            ClientSize = new Size(Theme.Px(500), height);
+            MinimumSize = new Size(Theme.Px(420), Theme.Px(560));
+        }
+
+        void ApplyContentWidths()
+        {
+            _body.MaxContentWidth = Theme.Px(440);
+            _header.MaxContentWidth = Theme.Px(440);
+            _footer.MaxContentWidth = Theme.Px(440);
+            _footer.Padding = new Padding(Theme.Px(30), Theme.Px(16), Theme.Px(30), Theme.Px(24));
+        }
+
         void LoadIcon()
         {
             try
@@ -108,12 +127,14 @@ namespace ScanPilotes.Ui
         {
             base.OnShown(e);
             if (_autoScan) StartScan();
+            CheckForUpdateInBackground();
         }
 
         // ───────────────────────────── Écran 1 : accueil ─────────────────────────────
 
         void ShowHome()
         {
+            _redraw = ShowHome;
             TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque.",
                                   Theme.Intro, Theme.TextSecondary, true);
             intro.MaxTextWidth = Theme.Px(380);
@@ -124,6 +145,9 @@ namespace ScanPilotes.Ui
                     new AppIconControl(),
                     Gap(Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, true), 28),
                     Gap(intro, 10),
+                    _update == null ? null : Gap(new NoteRow(
+                        "Une nouvelle version de Scan Pilotes est disponible (" + _update.Version + ").",
+                        "Installer", ApplyUpdate), 24),
                 },
                 Theme.Px(24), true,
                 new Control[]
@@ -133,10 +157,50 @@ namespace ScanPilotes.Ui
                 });
         }
 
+        void CheckForUpdateInBackground()
+        {
+            if (!AppUpdate.Configured) return;
+            var thread = new Thread(() =>
+            {
+                AppUpdateInfo info = AppUpdate.Check();
+                if (info == null) return;
+                Ui(() =>
+                {
+                    _update = info;
+                    if (_redraw == ShowHome) ShowHome();
+                });
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        void ApplyUpdate()
+        {
+            if (_update == null) return;
+            DialogResult answer = MessageBox.Show(this,
+                "Télécharger et installer la version " + _update.Version + " de Scan Pilotes" + Nbsp + "?\n\nL’app va redémarrer toute seule.",
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes) return;
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                AppUpdate.Apply(_update);
+                Close();
+            }
+            catch (Exception ex)
+            {
+                Cursor = Cursors.Default;
+                Log.Error("mise à jour de l'app", ex);
+                MessageBox.Show(this, "La mise à jour n’a pas pu être installée" + Nbsp + ": " + ex.Message,
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         // ───────────────────────────── Écran 2 : analyse ─────────────────────────────
 
         void StartScan()
         {
+            _redraw = null;
             int token = ++_scanToken;
             _scan = null;
             _install = null;
@@ -161,7 +225,7 @@ namespace ScanPilotes.Ui
                     Gap(card, 20),
                 },
                 Theme.Px(24), true,
-                new Control[] { new LinkRow().Add("Annuler", CancelScan) });
+                new Control[] { Links(new LinkButton("Annuler", CancelScan, false)) });
             progress.Value = 0.05f;
 
             int finished = 0;
@@ -191,6 +255,7 @@ namespace ScanPilotes.Ui
         void CancelScan()
         {
             _scanToken++;   // le résultat de l'analyse en cours sera ignoré
+            ScanEngine.Cancel();
             ShowHome();
         }
 
@@ -198,6 +263,7 @@ namespace ScanPilotes.Ui
 
         void ShowResult()
         {
+            _redraw = ShowResult;
             List<UpdateItem> auto = _scan.AutoItems;
             List<UpdateItem> todos = _scan.Todos;
             List<UpdateItem> errors = _scan.CheckErrors;
@@ -248,12 +314,13 @@ namespace ScanPilotes.Ui
             foreach (UpdateItem error in errors)
                 body.Add(Gap(new NoteRow(error.Reason, "Réessayer", StartScan), 12));
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+            if (clean) body.Add(Gap(ReminderToggle(), 24));
 
             SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), !scrolls,
                 new Control[]
                 {
                     auto.Count > 0 ? Primary("Tout mettre à jour", StartInstall) : Primary("Fermer", Close),
-                    Gap(new LinkRow().Add("Voir le détail", () => ShowDetail(ShowResult)), 12),
+                    Gap(Links(new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false)), 12),
                 });
         }
 
@@ -303,13 +370,43 @@ namespace ScanPilotes.Ui
             return card;
         }
 
+        // ───────────────────────────── Rappel hebdomadaire ─────────────────────────────
+
+        bool ReminderOn
+        {
+            get
+            {
+                if (!_reminderOn.HasValue) _reminderOn = Reminder.IsEnabled();
+                return _reminderOn.Value;
+            }
+        }
+
+        Control ReminderToggle()
+        {
+            return new ToggleRow(ReminderText, ReminderOn, SetReminder);
+        }
+
+        void SetReminder(bool on)
+        {
+            Cursor = Cursors.WaitCursor;
+            bool ok = true;
+            if (on) ok = Reminder.Enable();
+            else Reminder.Disable();
+            _reminderOn = Reminder.IsEnabled();
+            Cursor = Cursors.Default;
+            if (on && !ok)
+                MessageBox.Show(this, "Le rappel n’a pas pu être activé. Le détail est dans le journal.",
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
         // ───────────────────────────── Écran « détail » ─────────────────────────────
 
         void ShowDetail(Action back)
         {
+            _redraw = () => ShowDetail(back);
             var header = new Control[]
             {
-                BackLink(back),
+                Links(new LinkButton("Retour", back, true), true),
                 Gap(Txt("Détail de l’analyse", Theme.Title, Theme.Text, false), 4),
             };
 
@@ -325,11 +422,11 @@ namespace ScanPilotes.Ui
             List<UpdateItem> windows = _scan.Of(Category.Windows);
             AddSection(body, "Windows",
                 !_scan.WindowsChecked ? "non vérifié" : windows.Count > 0 ? windows.Count + " à installer" : "à jour",
-                windows.Select(AutoRow));
+                windows.Select(i => AutoRow(i)));
 
             // Pilotes : ceux de Windows Update, les problèmes de pilotes, et ce qui a été vérifié
             List<UpdateItem> drivers = _scan.Of(Category.Driver);
-            var driverRows = new List<Control>(drivers.Select(AutoRow));
+            var driverRows = new List<Control>(drivers.Select(i => AutoRow(i)));
             foreach (UpdateItem item in _scan.Items.Where(i => i.DriverRowText != null))
                 driverRows.Add(new DetailRow(item.DriverRowTitle, item.DriverRowText, Theme.OrangeText, null, null));
             foreach (UpdateItem item in _scan.Of(Category.Info))
@@ -342,15 +439,19 @@ namespace ScanPilotes.Ui
             List<UpdateItem> apps = _scan.Of(Category.App);
             AddSection(body, "Applications",
                 !_scan.AppsChecked ? "non vérifié" : apps.Count > 0 ? apps.Count + " à mettre à jour" : "toutes à jour",
-                apps.Select(AutoRow));
+                apps.Select(i => AutoRow(i)));
 
-            // À faire toi-même, puis conseils
+            // À faire toi-même, puis conseils (dont le rappel hebdomadaire)
             List<UpdateItem> manual = _scan.Of(Category.Manual);
             if (manual.Count > 0)
-                AddSection(body, "À faire toi-même", manual.Count.ToString(), manual.Select(ActionRow));
-            List<UpdateItem> tips = _scan.Of(Category.Tip);
-            if (tips.Count > 0)
-                AddSection(body, "Pour aller plus loin", null, tips.Select(ActionRow));
+                AddSection(body, "À faire toi-même", manual.Count.ToString(), manual.Select(i => ActionRow(i)));
+            var tips = new List<Control>(_scan.Of(Category.Tip).Select(i => ActionRow(i)));
+            tips.Add(new DetailRow("Rappel chaque semaine", ReminderOn ? "Activé" : "Désactivé", Theme.TextSecondary,
+                ReminderOn ? "Désactiver" : "Activer", () => { SetReminder(!ReminderOn); ShowDetail(back); }));
+            tips.Add(new DetailRow("Journal", "Pour dépanner en cas de problème", Theme.TextSecondary,
+                "Ouvrir", () => OpenLink(Log.FilePath)));
+            tips.Add(new DetailRow("Version de Scan Pilotes", AppUpdate.Current.ToString(3), Theme.TextSecondary, null, null));
+            AddSection(body, "Pour aller plus loin", null, tips);
 
             SetScreen(header, new Padding(Theme.Px(30), Theme.Px(12), Theme.Px(30), Theme.Px(16)),
                 body.ToArray(), 0, false,
@@ -411,6 +512,8 @@ namespace ScanPilotes.Ui
                 .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2)
                 .ToList();
             _installing = true;
+            _redraw = null;
+            Log.Write("Installation : début (" + items.Count + " éléments)");
 
             SlimProgress progress;
             TextBlock current;
@@ -432,10 +535,18 @@ namespace ScanPilotes.Ui
                         _body.ScrollIntoView(row);
                     }
                 }));
+
+                // Première installation : on active le rappel hebdomadaire (désactivable sur l'écran suivant),
+                // puisque tout l'intérêt est que ton ami n'ait plus à y penser.
+                if (!Reminder.WasChosen() && !Reminder.IsEnabled()) Reminder.Enable();
+
+                Log.Write(string.Format("Installation : fin — {0} réussie(s), {1} échec(s), redémarrage {2}",
+                    summary.Succeeded, summary.Failed, summary.RebootRequired ? "nécessaire" : "non"));
                 Ui(() =>
                 {
                     _installing = false;
                     _install = summary;
+                    _reminderOn = null;
                     ShowDone();
                 });
             });
@@ -489,6 +600,7 @@ namespace ScanPilotes.Ui
 
         void ShowDone()
         {
+            _redraw = ShowDone;
             InstallSummary s = _install;
             bool reboot = s.RebootRequired;
             List<UpdateItem> failed = _scan.AutoItems.Where(i => i.State == ItemState.Failed).ToList();
@@ -536,17 +648,18 @@ namespace ScanPilotes.Ui
                                  Theme.Caption, Theme.TextSecondary, true), 12));
             }
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+            body.Add(Gap(ReminderToggle(), 24));
 
-            LinkRow links = new LinkRow();
-            if (reboot) links.Add("Plus tard", Close);
-            else links.Add("Relancer l’analyse", StartScan);
-            links.Add("Voir le détail", () => ShowDetail(ShowDone));
+            var links = new List<LinkButton>();
+            if (reboot) links.Add(new LinkButton("Plus tard", Close, false));
+            else links.Add(new LinkButton("Relancer l’analyse", StartScan, false));
+            links.Add(new LinkButton("Voir le détail", () => ShowDetail(ShowDone), false));
 
             SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), !scrolls,
                 new Control[]
                 {
                     reboot ? Primary("Redémarrer maintenant", AskRestart) : Primary("Fermer", Close),
-                    Gap(links, 12),
+                    Gap(Links(links.ToArray()), 12),
                 });
         }
 
@@ -571,6 +684,7 @@ namespace ScanPilotes.Ui
                 try { Process.Start(target); }
                 catch (Exception ex)
                 {
+                    Log.Error("ouverture de " + target, ex);
                     MessageBox.Show(this, "Impossible d’ouvrir le lien" + Nbsp + ":\n" + target + "\n\n" + ex.Message,
                                     AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
@@ -585,6 +699,7 @@ namespace ScanPilotes.Ui
             if (answer != DialogResult.Yes) return;
             try
             {
+                Log.Write("Redémarrage demandé");
                 var psi = new ProcessStartInfo("shutdown.exe", "/r /t 0");
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
@@ -593,6 +708,7 @@ namespace ScanPilotes.Ui
             }
             catch (Exception ex)
             {
+                Log.Error("redémarrage", ex);
                 MessageBox.Show(this, "Le redémarrage n’a pas pu être lancé" + Nbsp + ": " + ex.Message,
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -603,7 +719,10 @@ namespace ScanPilotes.Ui
             try
             {
                 string path = Report.DefaultPath();
-                File.WriteAllText(path, Report.Build(_scan), new UTF8Encoding(true));
+                string text = Report.Build(_scan)
+                    + Environment.NewLine + "Journal (dernières lignes)" + Environment.NewLine
+                    + "--------------------------" + Environment.NewLine + Log.Tail(6000);
+                File.WriteAllText(path, text, new UTF8Encoding(true));
                 MessageBox.Show(this,
                     "Rapport enregistré sur le Bureau" + Nbsp + ": " + Path.GetFileName(path) +
                     "\n\nTu peux l’envoyer à quelqu’un si tu as besoin d’aide.",
@@ -612,6 +731,7 @@ namespace ScanPilotes.Ui
             }
             catch (Exception ex)
             {
+                Log.Error("enregistrement du rapport", ex);
                 MessageBox.Show(this, "Impossible d’enregistrer le rapport" + Nbsp + ": " + ex.Message,
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -629,6 +749,7 @@ namespace ScanPilotes.Ui
                     e.Cancel = true;
                     return;
                 }
+                Log.Write("Fenêtre fermée pendant une installation");
             }
             base.OnFormClosing(e);
         }
@@ -639,10 +760,19 @@ namespace ScanPilotes.Ui
             base.Dispose(disposing);
         }
 
-        // ───────────────────────────── Fenêtre : barre de titre, molette, tailles ─────────────────────────────
+        // ───────────────────────────── Fenêtre : barre de titre, écrans, molette ─────────────────────────────
 
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        [DllImport("user32.dll")]
+        static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Rect
+        {
+            public int Left, Top, Right, Bottom;
+        }
 
         protected override void OnHandleCreated(EventArgs e)
         {
@@ -658,6 +788,49 @@ namespace ScanPilotes.Ui
                 DwmSetWindowAttribute(Handle, 36, ref text, 4);
             }
             catch { }
+
+            // La fenêtre s'ouvre peut-être sur un écran plus (ou moins) agrandi que l'écran principal.
+            try
+            {
+                float scale = GetDpiForWindow(Handle) / 96f;
+                if (scale > 0 && Math.Abs(scale - Theme.Scale) > 0.01f) Rescale(scale, null);
+            }
+            catch { }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_DPICHANGED = 0x02E0;
+            if (m.Msg == WM_DPICHANGED)
+            {
+                int dpi = m.WParam.ToInt32() & 0xFFFF;
+                var r = (Rect)Marshal.PtrToStructure(m.LParam, typeof(Rect));
+                Rescale(dpi / 96f, new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top));
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        /// <summary>Fenêtre passée sur un écran d'agrandissement différent : on redessine tout à la bonne taille.</summary>
+        void Rescale(float scale, Rectangle? suggested)
+        {
+            Log.Write("Agrandissement de l'écran : " + Math.Round(scale * 100) + " %");
+            Theme.SetScale(scale);
+            Font = Theme.Body;
+            if (suggested.HasValue)
+            {
+                MinimumSize = Size.Empty;
+                Bounds = suggested.Value;
+                MinimumSize = new Size(Theme.Px(420), Theme.Px(560));
+            }
+            else
+            {
+                ApplySizes();
+            }
+            ApplyContentWidths();
+            if (_redraw != null) _redraw();   // pendant l'analyse ou l'installation, l'écran suivant sera à la bonne taille
+            else FitBars();
         }
 
         /// <summary>Molette de la souris : fait défiler le corps de l'écran, où que soit le focus.</summary>
@@ -717,6 +890,10 @@ namespace ScanPilotes.Ui
             _body.PerformLayout();
             PlaceScrollBar();
             Invalidate(true);
+
+            // Au clavier, le premier Tab arrive sur le bouton principal.
+            foreach (Control c in _footer.Controls)
+                if (c is RoundButton) { ActiveControl = c; break; }
         }
 
         static void Fill(VBox box, Control[] controls)
@@ -775,12 +952,22 @@ namespace ScanPilotes.Ui
             return b;
         }
 
-        static LinkRow BackLink(Action back)
+        static HBox Links(params LinkButton[] links)
         {
-            var row = new LinkRow();
-            row.LeftAligned = true;
-            row.BackArrow = true;
-            row.Add("Retour", back);
+            return Links(links, false);
+        }
+
+        static HBox Links(LinkButton link, bool leftAligned)
+        {
+            return Links(new[] { link }, leftAligned);
+        }
+
+        static HBox Links(LinkButton[] links, bool leftAligned)
+        {
+            var row = new HBox(Theme.Px(32));
+            row.LeftAligned = leftAligned;
+            row.Height = Theme.Px(32);
+            foreach (LinkButton l in links) row.Controls.Add(l);
             return row;
         }
 

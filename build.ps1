@@ -20,6 +20,7 @@ $sources = Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach
     "/out:$out" "/win32manifest:$(Join-Path $root 'app.manifest')" "/win32icon:$icon" "/resource:$icon,ScanPilotes.app.ico" `
     /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll `
     /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:Microsoft.CSharp.dll `
+    /reference:System.Xml.dll /reference:System.Web.Extensions.dll `
     $sources
 
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
