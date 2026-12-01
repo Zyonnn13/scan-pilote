@@ -1,0 +1,471 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+using System.IO;
+
+// Dessine le tutoriel illustré (une image par étape + une image complète) à envoyer avec l'app.
+// Usage : .\tools\tutorial\tutoriel.ps1   → dossier tutoriel\
+static class Tutoriel
+{
+    const int S = 1080;                                   // images carrées
+    static readonly Color Bg = Hex(0xEEF4FB), Ink = Hex(0x1A1A1A), Gray = Hex(0x5C5C5C), Light = Hex(0xD9D9D9);
+    static readonly Color Accent = Hex(0x0F6CBD), Orange = Hex(0xF7630C), Green = Hex(0x107C10), Win = Hex(0xF3F3F3);
+    static readonly Color Ring = Hex(0xFF8A00);
+    static Image _appIcon;
+
+    /// <summary>La plus grande image d'un .ico (la version 256 px y est stockée en PNG).</summary>
+    static Image LargestIconImage(string path)
+    {
+        byte[] data = File.ReadAllBytes(path);
+        int count = BitConverter.ToUInt16(data, 4), best = -1, bestSize = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int size = data[6 + i * 16] == 0 ? 256 : data[6 + i * 16];
+            if (size > bestSize) { bestSize = size; best = i; }
+        }
+        int length = BitConverter.ToInt32(data, 6 + best * 16 + 8), offset = BitConverter.ToInt32(data, 6 + best * 16 + 12);
+        var bytes = new byte[length];
+        Array.Copy(data, offset, bytes, 0, length);
+        bool png = bytes[0] == 0x89 && bytes[1] == 'P';
+        return png ? Image.FromStream(new MemoryStream(bytes)) : new Icon(path, bestSize, bestSize).ToBitmap();
+    }
+
+    static int Main(string[] args)
+    {
+        string outDir = args.Length > 0 ? args[0] : "tutoriel";
+        if (args.Length > 1) _appIcon = LargestIconImage(args[1]);
+        Directory.CreateDirectory(outDir);
+
+        var steps = new List<Action<Graphics>>
+        {
+            Step1, Step2, Step3, Step4, Step5, Step6, Step7, Step8,
+        };
+        var images = new List<Bitmap>();
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var bmp = new Bitmap(S, S);
+            using (Graphics g = Prepare(bmp)) steps[i](g);
+            bmp.Save(Path.Combine(outDir, "etape-" + (i + 1) + ".png"), ImageFormat.Png);
+            images.Add(bmp);
+        }
+        SaveOverview(images, Path.Combine(outDir, "tutoriel-complet.png"));
+        Console.WriteLine(steps.Count + " images dans " + Path.GetFullPath(outDir));
+        return 0;
+    }
+
+    static Graphics Prepare(Bitmap bmp)
+    {
+        Graphics g = Graphics.FromImage(bmp);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.Clear(Bg);
+        return g;
+    }
+
+    // ───────────────────────────── Les étapes ─────────────────────────────
+
+    static void Step1(Graphics g)
+    {
+        Header(g, 1, "Double-clique sur Scan Pilotes", "Le fichier que je t’ai envoyé (dans Téléchargements, par exemple).");
+        Rectangle screen = Monitor(g);
+        using (var b = new LinearGradientBrush(screen, Hex(0x3A7BD5), Hex(0x6FB1FC), 60f)) g.FillRectangle(b, screen);
+        // Quelques icônes de bureau grisées
+        for (int i = 0; i < 3; i++)
+        {
+            var r = new Rectangle(screen.X + 40, screen.Y + 36 + i * 120, 72, 72);
+            Fill(g, Color.FromArgb(90, 255, 255, 255), Round(r, 14));
+        }
+        // L'icône de l'app au centre
+        var icon = new Rectangle(screen.X + screen.Width / 2 - 70, screen.Y + 110, 140, 140);
+        Fill(g, Color.FromArgb(70, 255, 255, 255), Round(Rectangle.Inflate(icon, 22, 22), 22));
+        AppIcon(g, icon);
+        Text(g, "ScanPilotes.exe", 22, Color.White, new Rectangle(icon.X - 100, icon.Bottom + 28, icon.Width + 200, 40), true, true);
+        Cursor(g, new Point(icon.Right - 24, icon.Bottom - 20));
+        Bubble(g, "×2", new Point(icon.Right + 90, icon.Y + 10), Orange);
+    }
+
+    static void Step2(Graphics g)
+    {
+        Header(g, 2, "Windows t’avertit : c’est normal", "Clique sur « Informations complémentaires », puis « Exécuter quand même ».");
+        Rectangle screen = Monitor(g);
+        g.FillRectangle(new SolidBrush(Hex(0x1C5FA8)), screen);
+        int x = screen.X + 50, y = screen.Y + 40;
+        Text(g, "Windows a protégé votre ordinateur", 26, Color.White, new Rectangle(x, y, screen.Width - 100, 44), false, true);
+        Bars(g, x, y + 66, new[] { 560, 500, 380 }, Color.FromArgb(130, 255, 255, 255), 14, 26);
+        var link = new Rectangle(x, y + 160, 420, 34);
+        Text(g, "Informations complémentaires", 18, Color.White, link, false, false, true);
+        Highlight(g, Rectangle.Inflate(link, 14, 10), "1");
+        var run = new Rectangle(screen.Right - 350, screen.Bottom - 90, 280, 56);
+        Fill(g, Hex(0x1C5FA8), Round(run, 4));
+        using (var p = new Pen(Color.White, 2)) g.DrawPath(p, Round(run, 4));
+        Text(g, "Exécuter quand même", 17, Color.White, run, true);
+        Highlight(g, Rectangle.Inflate(run, 12, 12), "2");
+        Cursor(g, Corner(run));
+        Note(g, "ça n’arrive qu’au premier lancement.");
+    }
+
+    static void Step3(Graphics g)
+    {
+        Header(g, 3, "Clique sur « Analyser mon PC »", "Rien n’est installé à ce moment-là, l’app regarde seulement.");
+        Rectangle w = AppWindow(g);
+        var icon = new Rectangle(w.X + w.Width / 2 - 55, w.Y + 90, 110, 110);
+        AppIcon(g, icon);
+        Text(g, "Ton PC est-il à jour ?", 28, Ink, new Rectangle(w.X, icon.Bottom + 30, w.Width, 46), true, true);
+        Bars(g, w.X + w.Width / 2 - 200, icon.Bottom + 96, new[] { 400, 300 }, Light, 12, 24, true, w.Width);
+        Rectangle button = PrimaryButton(g, w, "Analyser mon PC");
+        Highlight(g, Rectangle.Inflate(button, 12, 12), null);
+        Cursor(g, Corner(button));
+    }
+
+    static void Step4(Graphics g)
+    {
+        Header(g, 4, "Attends 1 à 3 minutes", "L’app vérifie Windows, les pilotes et les applications.");
+        Rectangle w = AppWindow(g);
+        var glass = new Rectangle(w.X + w.Width / 2 - 50, w.Y + 70, 100, 100);
+        using (var p = new Pen(Accent, 12)) g.DrawEllipse(p, glass.X, glass.Y, 70, 70);
+        using (var p = new Pen(Accent, 16) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            g.DrawLine(p, glass.X + 62, glass.Y + 62, glass.X + 96, glass.Y + 96);
+        Text(g, "Analyse en cours…", 26, Ink, new Rectangle(w.X, glass.Bottom + 24, w.Width, 44), true, true);
+        var track = new Rectangle(w.X + 70, glass.Bottom + 96, w.Width - 140, 10);
+        Fill(g, Light, Round(track, 5));
+        Fill(g, Accent, Round(new Rectangle(track.X, track.Y, track.Width * 2 / 3, track.Height), 5));
+        string[] rows = { "Windows Update", "Pilotes et matériel", "Applications" };
+        var card = new Rectangle(w.X + 70, track.Bottom + 34, w.Width - 140, 3 * 58);
+        Card(g, card);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            int ry = card.Y + i * 58;
+            if (i > 0) g.DrawLine(new Pen(Light), card.X + 16, ry, card.Right - 16, ry);
+            Text(g, rows[i], 17, Ink, new Rectangle(card.X + 64, ry, 300, 58), false);
+            var dot = new Rectangle(card.X + 22, ry + 17, 24, 24);
+            if (i < 2) Check(g, dot, Green);
+            else using (var p = new Pen(Accent, 4)) g.DrawArc(p, dot, -90, 270);
+        }
+        Clock(g, new Point(w.Right + 10, w.Y + 70));
+    }
+
+    static void Step5(Graphics g)
+    {
+        Header(g, 5, "Clique sur « Tout mettre à jour »", "L’app liste ce qui manque sur ton PC.");
+        Rectangle w = AppWindow(g);
+        var badge = new Rectangle(w.X + w.Width / 2 - 38, w.Y + 56, 76, 76);
+        g.FillEllipse(new SolidBrush(Orange), badge);
+        using (var p = new Pen(Color.White, 8) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            int cx = badge.X + badge.Width / 2;
+            g.DrawLine(p, cx, badge.Y + 20, cx, badge.Y + 46);
+            g.DrawLine(p, cx, badge.Y + 58, cx, badge.Y + 58.5f);
+        }
+        Text(g, "27 mises à jour à faire", 26, Ink, new Rectangle(w.X, badge.Bottom + 18, w.Width, 44), true, true);
+        string[] tiles = { "Windows", "Pilotes", "Applis" };
+        string[] values = { "2 à faire", "À jour", "25 à faire" };
+        int tw = (w.Width - 140 - 2 * 16) / 3;
+        for (int i = 0; i < 3; i++)
+        {
+            var t = new Rectangle(w.X + 70 + i * (tw + 16), badge.Bottom + 86, tw, 96);
+            Card(g, t);
+            Text(g, tiles[i], 15, Gray, new Rectangle(t.X + 16, t.Y + 12, t.Width - 20, 28), false);
+            var dot = new Rectangle(t.X + 16, t.Y + 54, 22, 22);
+            if (i == 1) Check(g, dot, Ink);
+            else g.FillEllipse(new SolidBrush(Ink), dot);
+            Text(g, values[i], 16, Ink, new Rectangle(t.X + 46, t.Y + 48, t.Width - 50, 34), false, true);
+        }
+        Rectangle button = PrimaryButton(g, w, "Tout mettre à jour");
+        Highlight(g, Rectangle.Inflate(button, 12, 12), null);
+        Cursor(g, Corner(button));
+    }
+
+    static void Step6(Graphics g)
+    {
+        Header(g, 6, "Clique sur « Oui »", "Windows demande ton accord : c’est nécessaire pour installer les mises à jour.");
+        Rectangle screen = Monitor(g);
+        g.FillRectangle(new SolidBrush(Hex(0x2A2A2A)), screen);
+        var d = new Rectangle(screen.X + screen.Width / 2 - 260, screen.Y + 34, 520, screen.Height - 68);
+        Fill(g, Hex(0xF9F9F9), Round(d, 10));
+        Text(g, "Contrôle de compte d’utilisateur", 14, Gray, new Rectangle(d.X + 26, d.Y + 16, d.Width - 40, 26), false);
+        Text(g, "Voulez-vous autoriser cette application à apporter des modifications à votre appareil ?",
+             18, Ink, new Rectangle(d.X + 26, d.Y + 46, d.Width - 52, 92), false, true);
+        var ic = new Rectangle(d.X + 26, d.Y + 150, 56, 56);
+        AppIcon(g, ic);
+        Text(g, "Scan Pilotes", 20, Ink, new Rectangle(ic.Right + 16, ic.Y, 300, ic.Height), false, true);
+        int bw = (d.Width - 26 * 2 - 12) / 2;
+        var yes = new Rectangle(d.X + 26, d.Bottom - 70, bw, 46);
+        var no = new Rectangle(yes.Right + 12, yes.Y, bw, 46);
+        Fill(g, Accent, Round(yes, 6));
+        Text(g, "Oui", 18, Color.White, yes, true, true);
+        Fill(g, Hex(0xFFFFFF), Round(no, 6));
+        using (var p = new Pen(Light, 2)) g.DrawPath(p, Round(no, 6));
+        Text(g, "Non", 18, Ink, no, true);
+        Highlight(g, Rectangle.Inflate(yes, 12, 12), null);
+        Cursor(g, Corner(yes));
+    }
+
+    static void Step7(Graphics g)
+    {
+        Header(g, 7, "L’installation se fait toute seule", "Tu peux utiliser ton PC, mais ne l’éteins pas.");
+        Rectangle w = AppWindow(g);
+        Text(g, "Installation en cours…", 26, Ink, new Rectangle(w.X + 60, w.Y + 50, w.Width - 120, 44), false, true);
+        var track = new Rectangle(w.X + 60, w.Y + 116, w.Width - 120, 10);
+        Fill(g, Light, Round(track, 5));
+        Fill(g, Accent, Round(new Rectangle(track.X, track.Y, track.Width * 2 / 5, track.Height), 5));
+        string[] apps = { "Google Chrome", "Discord", "Steam", "Mise à jour Windows" };
+        var card = new Rectangle(w.X + 60, track.Bottom + 34, w.Width - 120, 4 * 54);
+        Card(g, card);
+        for (int i = 0; i < apps.Length; i++)
+        {
+            int ry = card.Y + i * 54;
+            if (i > 0) g.DrawLine(new Pen(Light), card.X + 16, ry, card.Right - 16, ry);
+            Text(g, apps[i], 17, Ink, new Rectangle(card.X + 62, ry, 330, 54), false);
+            var dot = new Rectangle(card.X + 22, ry + 15, 24, 24);
+            if (i < 2) Check(g, dot, Green);
+            else if (i == 2) using (var p = new Pen(Accent, 4)) g.DrawArc(p, dot, -90, 270);
+            else using (var p = new Pen(Light, 3)) g.DrawEllipse(p, dot);
+        }
+        // « Ne l'éteins pas »
+        var power = new Rectangle(w.Right - 40, w.Bottom - 230, 120, 120);
+        g.FillEllipse(new SolidBrush(Color.White), power);
+        using (var p = new Pen(Ink, 9) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            var r = Rectangle.Inflate(power, -32, -32);
+            g.DrawArc(p, r, -60, 300);
+            g.DrawLine(p, power.X + 60, power.Y + 24, power.X + 60, power.Y + 58);
+        }
+        using (var p = new Pen(Hex(0xC42B1C), 10) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            g.DrawLine(p, power.X + 18, power.Bottom - 18, power.Right - 18, power.Y + 18);
+        var tag = new Rectangle(power.X - 40, power.Bottom + 8, power.Width + 80, 40);
+        Fill(g, Hex(0xC42B1C), Round(tag, 20));
+        Text(g, "Ne l’éteins pas", 16, Color.White, tag, true, true);
+    }
+
+    static void Step8(Graphics g)
+    {
+        Header(g, 8, "C’est fini !", "Redémarre le PC si l’app te le demande. Ensuite, elle te prévient toute seule chaque semaine.");
+        Rectangle w = AppWindow(g);
+        var badge = new Rectangle(w.X + w.Width / 2 - 48, w.Y + 70, 96, 96);
+        g.FillEllipse(new SolidBrush(Green), badge);
+        Check(g, Rectangle.Inflate(badge, -18, -18), Color.White, true);
+        Text(g, "Ton PC est à jour", 30, Ink, new Rectangle(w.X, badge.Bottom + 26, w.Width, 48), true, true);
+        Bars(g, w.X + w.Width / 2 - 170, badge.Bottom + 98, new[] { 340 }, Light, 12, 24, true, w.Width);
+        Rectangle button = PrimaryButton(g, w, "Redémarrer maintenant");
+        Highlight(g, Rectangle.Inflate(button, 12, 12), null);
+        Cursor(g, Corner(button));
+        Note(g, "enregistre ce qui est ouvert avant de redémarrer.");
+    }
+
+    // ───────────────────────────── Éléments de dessin ─────────────────────────────
+
+    static void Header(Graphics g, int n, string title, string sub)
+    {
+        var circle = new Rectangle(70, 66, 92, 92);
+        g.FillEllipse(new SolidBrush(Accent), circle);
+        Text(g, n.ToString(), 40, Color.White, circle, true, true);
+        Text(g, title, 34, Ink, new Rectangle(190, 56, S - 250, 64), false, true);
+        Text(g, sub, 21, Gray, new Rectangle(190, 120, S - 250, 70), false);
+    }
+
+    static void Note(Graphics g, string text)
+    {
+        var r = new Rectangle(140, S - 96, S - 280, 56);
+        Fill(g, Hex(0xFFF4CE), Round(r, 28));
+        Text(g, "À savoir : " + text, 18, Ink, r, true);
+    }
+
+    /// <summary>Écran d'ordinateur (bord, pied) ; renvoie la zone d'affichage.</summary>
+    static Rectangle Monitor(Graphics g)
+    {
+        var frame = new Rectangle(150, 230, S - 300, 560);
+        Fill(g, Hex(0x2B2B2B), Round(frame, 26));
+        var stand = new Point[] { new Point(S / 2 - 60, frame.Bottom), new Point(S / 2 + 60, frame.Bottom),
+                                  new Point(S / 2 + 90, frame.Bottom + 90), new Point(S / 2 - 90, frame.Bottom + 90) };
+        g.FillPolygon(new SolidBrush(Hex(0x3C3C3C)), stand);
+        Fill(g, Hex(0x2B2B2B), Round(new Rectangle(S / 2 - 160, frame.Bottom + 86, 320, 22), 11));
+        var screen = Rectangle.Inflate(frame, -22, -22);
+        g.FillRectangle(new SolidBrush(Hex(0x101010)), screen);
+        return screen;
+    }
+
+    /// <summary>Fenêtre de l'app (avec ombre et barre de titre) ; renvoie la zone de contenu.</summary>
+    static Rectangle AppWindow(Graphics g)
+    {
+        var win = new Rectangle(220, 220, S - 440, 760);
+        for (int i = 6; i >= 1; i--)
+            Fill(g, Color.FromArgb(10, 0, 0, 0), Round(new Rectangle(win.X - i * 2, win.Y + 10 - i, win.Width + i * 4, win.Height + i * 3), 18 + i));
+        Fill(g, Win, Round(win, 16));
+        var title = new Rectangle(win.X, win.Y, win.Width, 46);
+        AppIcon(g, new Rectangle(win.X + 18, win.Y + 12, 22, 22));
+        Text(g, "Scan Pilotes", 13, Ink, new Rectangle(win.X + 50, win.Y, 200, 46), false);
+        using (var p = new Pen(Gray, 2))
+        {
+            int bx = win.Right - 120;
+            g.DrawLine(p, bx, win.Y + 23, bx + 14, win.Y + 23);
+            g.DrawRectangle(p, bx + 40, win.Y + 16, 13, 13);
+            g.DrawLine(p, bx + 80, win.Y + 16, bx + 93, win.Y + 29);
+            g.DrawLine(p, bx + 93, win.Y + 16, bx + 80, win.Y + 29);
+        }
+        return new Rectangle(win.X, title.Bottom, win.Width, win.Height - title.Height);
+    }
+
+    static Rectangle PrimaryButton(Graphics g, Rectangle w, string label)
+    {
+        var b = new Rectangle(w.X + 60, w.Bottom - 120, w.Width - 120, 70);
+        Fill(g, Accent, Round(b, 10));
+        Text(g, label, 22, Color.White, b, true, true);
+        return b;
+    }
+
+    static void Card(Graphics g, Rectangle r)
+    {
+        Fill(g, Color.White, Round(r, 12));
+        using (var p = new Pen(Hex(0xE5E5E5), 2)) g.DrawPath(p, Round(r, 12));
+    }
+
+    static void Highlight(Graphics g, Rectangle r, string number)
+    {
+        using (var p = new Pen(Ring, 7)) g.DrawPath(p, Round(r, 16));
+        if (number == null) return;
+        var c = new Rectangle(r.X - 26, r.Y - 26, 48, 48);
+        g.FillEllipse(new SolidBrush(Ring), c);
+        Text(g, number, 22, Color.White, c, true, true);
+    }
+
+    /// <summary>Position de la souris : coin en bas à droite du bouton, pour ne pas cacher son texte.</summary>
+    static Point Corner(Rectangle button) { return new Point(button.Right - 26, button.Bottom - 12); }
+
+    /// <summary>Flèche de souris avec des petits traits de clic.</summary>
+    static void Cursor(Graphics g, Point tip)
+    {
+        using (var p = new Pen(Ring, 5) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            for (int a = 0; a < 3; a++)
+            {
+                double ang = Math.PI * (1.05 + a * 0.25);
+                g.DrawLine(p, (float)(tip.X + Math.Cos(ang) * 14), (float)(tip.Y + Math.Sin(ang) * 14),
+                              (float)(tip.X + Math.Cos(ang) * 34), (float)(tip.Y + Math.Sin(ang) * 34));
+            }
+        float k = 2.6f;
+        PointF[] shape =
+        {
+            new PointF(0, 0), new PointF(0, 17), new PointF(4, 13.2f), new PointF(7, 20), new PointF(9.6f, 19),
+            new PointF(6.8f, 12.3f), new PointF(12, 12.3f),
+        };
+        for (int i = 0; i < shape.Length; i++) shape[i] = new PointF(tip.X + shape[i].X * k, tip.Y + shape[i].Y * k);
+        g.FillPolygon(new SolidBrush(Color.White), shape);
+        using (var p = new Pen(Ink, 3) { LineJoin = LineJoin.Round }) g.DrawPolygon(p, shape);
+    }
+
+    static void Bubble(Graphics g, string text, Point center, Color color)
+    {
+        var r = new Rectangle(center.X - 50, center.Y - 50, 100, 100);
+        g.FillEllipse(new SolidBrush(color), r);
+        Text(g, text, 34, Color.White, r, true, true);
+    }
+
+    static void Clock(Graphics g, Point topLeft)
+    {
+        var r = new Rectangle(topLeft.X, topLeft.Y, 130, 130);
+        g.FillEllipse(new SolidBrush(Color.White), r);
+        using (var p = new Pen(Accent, 8)) g.DrawEllipse(p, Rectangle.Inflate(r, -8, -8));
+        using (var p = new Pen(Ink, 7) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        {
+            g.DrawLine(p, r.X + 65, r.Y + 65, r.X + 65, r.Y + 34);
+            g.DrawLine(p, r.X + 65, r.Y + 65, r.X + 88, r.Y + 78);
+        }
+        var label = new Rectangle(r.X - 10, r.Bottom + 8, 150, 40);
+        Fill(g, Accent, Round(label, 20));
+        Text(g, "1 à 3 min", 17, Color.White, label, true, true);
+    }
+
+    static void Check(Graphics g, Rectangle r, Color color, bool bare = false)
+    {
+        if (!bare)
+        {
+            g.FillEllipse(new SolidBrush(color), r);
+            color = Color.White;
+            r = Rectangle.Inflate(r, -5, -5);
+        }
+        using (var p = new Pen(color, Math.Max(3, r.Width / 7f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            g.DrawLines(p, new[]
+            {
+                new PointF(r.X + r.Width * 0.18f, r.Y + r.Height * 0.52f),
+                new PointF(r.X + r.Width * 0.42f, r.Y + r.Height * 0.74f),
+                new PointF(r.X + r.Width * 0.82f, r.Y + r.Height * 0.3f),
+            });
+    }
+
+    /// <summary>Lignes grises qui représentent du texte.</summary>
+    static void Bars(Graphics g, int x, int y, int[] widths, Color c, int h, int gap, bool center = false, int area = 0)
+    {
+        for (int i = 0; i < widths.Length; i++)
+        {
+            int bx = center ? x + (400 - widths[i]) / 2 : x;
+            Fill(g, c, Round(new Rectangle(bx, y + i * gap, widths[i], h), h / 2));
+        }
+    }
+
+    static void AppIcon(Graphics g, Rectangle r)
+    {
+        if (_appIcon != null)
+        {
+            g.DrawImage(_appIcon, r);
+            return;
+        }
+        using (var brush = new LinearGradientBrush(r, Hex(0x2B88D8), Hex(0x0F5BA6), 90f)) Fill(g, brush, Round(r, r.Width / 5));
+    }
+
+    static void Text(Graphics g, string s, float size, Color color, Rectangle r, bool center, bool bold = false, bool underline = false)
+    {
+        FontStyle style = (bold ? FontStyle.Bold : FontStyle.Regular) | (underline ? FontStyle.Underline : FontStyle.Regular);
+        using (var font = new Font(bold ? "Segoe UI Semibold" : "Segoe UI", size, style, GraphicsUnit.Point))
+        using (var f = new StringFormat())
+        {
+            f.Alignment = center ? StringAlignment.Center : StringAlignment.Near;
+            f.LineAlignment = StringAlignment.Center;
+            f.Trimming = StringTrimming.Word;
+            g.DrawString(s, font, new SolidBrush(color), r, f);
+        }
+    }
+
+    static GraphicsPath Fill(Graphics g, Color c, GraphicsPath path)
+    {
+        using (var b = new SolidBrush(c)) g.FillPath(b, path);
+        return path;
+    }
+
+    static void Fill(Graphics g, Brush b, GraphicsPath path) { g.FillPath(b, path); }
+
+    static GraphicsPath Round(Rectangle r, int radius)
+    {
+        var path = new GraphicsPath();
+        int d = Math.Max(1, radius * 2);
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    static void SaveOverview(List<Bitmap> images, string path)
+    {
+        const int cols = 2, tile = 540, margin = 24, top = 110;
+        int rows = (images.Count + cols - 1) / cols;
+        using (var bmp = new Bitmap(cols * tile + (cols + 1) * margin, top + rows * tile + (rows + 1) * margin))
+        using (Graphics g = Prepare(bmp))
+        {
+            g.Clear(Color.White);
+            Text(g, "Mettre ton PC à jour avec Scan Pilotes", 30, Ink, new Rectangle(0, 20, bmp.Width, 70), true, true);
+            for (int i = 0; i < images.Count; i++)
+            {
+                int x = margin + (i % cols) * (tile + margin);
+                int y = top + margin + (i / cols) * (tile + margin);
+                g.DrawImage(images[i], new Rectangle(x, y, tile, tile));
+            }
+            bmp.Save(path, ImageFormat.Png);
+        }
+    }
+
+    static Color Hex(int rgb) { return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
+}

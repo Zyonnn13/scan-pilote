@@ -10,6 +10,8 @@ Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail blo
 
 **Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée par un éditeur reconnu, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
 
+**Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-8.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`.
+
 ## Ce que ton ami doit faire
 
 1. Double-cliquer sur `ScanPilotes.exe`.
