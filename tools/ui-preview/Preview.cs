@@ -25,6 +25,14 @@ static class Preview
         float? text = null;
         if (args.Contains("texte150")) text = 1.5f;
         Theme.Init(args.Contains("dark"), args.Contains("contraste") ? true : (bool?)null, text);
+        if (screen.StartsWith("setup"))
+        {
+            var installer = new InstallerForm(screen == "setup-maj" ? new Version(1, 1, 0) : null);
+            if (screen == "setup-fin")
+                installer.Shown += delegate { typeof(InstallerForm).GetMethod("ShowDone", F).Invoke(installer, null); };
+            Application.Run(installer);
+            return;
+        }
         var form = new MainForm(false);
         ScanResult r = Fake(screen);
         typeof(MainForm).GetField("_scan", F).SetValue(form, r);

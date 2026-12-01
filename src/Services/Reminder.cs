@@ -19,9 +19,13 @@ namespace ScanPilotes.Services
         public const string TaskName = "Scan Pilotes - rappel";
         const string RegistryPath = @"Software\ScanPilotes";
 
+        /// <summary>
+        /// L'exe que lance la tâche : la version installée, ou (si l'app est utilisée sans installation)
+        /// une copie dans %LOCALAPPDATA%\ScanPilotes, pour que le rappel marche même si le fichier reçu est supprimé.
+        /// </summary>
         public static string InstalledExe
         {
-            get { return Path.Combine(Log.Folder, "ScanPilotes.exe"); }
+            get { return Installation.IsInstalled ? Installation.InstalledExe : Path.Combine(Log.Folder, "ScanPilotes.exe"); }
         }
 
         public static bool IsEnabled()
@@ -58,10 +62,13 @@ namespace ScanPilotes.Services
             try
             {
                 Directory.CreateDirectory(Log.Folder);
-                string source = Application.ExecutablePath;
-                if (!string.Equals(Path.GetFullPath(source), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
-                    File.Copy(source, InstalledExe, true);
-                CreateStartMenuShortcut();
+                if (!Installation.IsInstalled)
+                {
+                    string source = Application.ExecutablePath;
+                    if (!string.Equals(Path.GetFullPath(source), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
+                        File.Copy(source, InstalledExe, true);
+                    CreateStartMenuShortcut();
+                }
 
                 string xml = Path.Combine(Path.GetTempPath(), "scanpilotes-tache.xml");
                 File.WriteAllText(xml, TaskXml(InstalledExe, DateTime.Now), Encoding.Unicode);

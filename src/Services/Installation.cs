@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace ScanPilotes.Services
+{
+    /// <summary>
+    /// Installation de l'app pour le compte de l'utilisateur (sans droits administrateur), comme Discord ou VS Code :
+    /// l'exe est copié dans %LOCALAPPDATA%\Programs\Scan Pilotes, avec des raccourcis (menu Démarrer, Bureau)
+    /// et une entrée dans Paramètres → Applications, dont le bouton « Désinstaller » lance « ScanPilotes.exe --desinstaller ».
+    /// </summary>
+    public static class Installation
+    {
+        public const string ArgUninstall = "--desinstaller";
+        const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ScanPilotes";
+        const string ShortcutName = "Scan Pilotes.lnk";
+
+        public static string InstallDir
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                    "Programs", "Scan Pilotes");
+            }
+        }
+
+        public static string InstalledExe
+        {
+            get { return Path.Combine(InstallDir, "ScanPilotes.exe"); }
+        }
+
+        static string StartMenuShortcut
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), ShortcutName); }
+        }
+
+        static string DesktopShortcut
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName); }
+        }
+
+        public static bool IsInstalled
+        {
+            get { return File.Exists(InstalledExe); }
+        }
+
+        /// <summary>Vrai si l'app lancée est la version installée.</summary>
+        public static bool IsRunningInstalled
+        {
+            get { return SamePath(Application.ExecutablePath, InstalledExe); }
+        }
+
+        /// <summary>
+        /// Vrai s'il n'y a rien à installer : la version installée est identique au fichier lancé, ou plus récente.
+        /// </summary>
+        public static bool IsSameAsInstalled()
+        {
+            Version installed = InstalledVersion;
+            if (installed == null) return false;
+            if (AppUpdate.IsNewer(installed, AppUpdate.Current)) return true;
+            if (AppUpdate.IsNewer(AppUpdate.Current, installed)) return false;
+            try
+            {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                {
+                    byte[] a, b;
+                    using (FileStream f = File.OpenRead(Application.ExecutablePath)) a = sha.ComputeHash(f);
+                    using (FileStream f = File.OpenRead(InstalledExe)) b = sha.ComputeHash(f);
+                    return Convert.ToBase64String(a) == Convert.ToBase64String(b);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Version de l'app installée, ou null.</summary>
+        public static Version InstalledVersion
+        {
+            get
+            {
+                try
+                {
+                    if (!IsInstalled) return null;
+                    Version v;
+                    return Version.TryParse(FileVersionInfo.GetVersionInfo(InstalledExe).FileVersion, out v) ? v : null;
+                }
+                catch
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Installe (ou met à jour) l'app. « progress » reçoit le texte de l'étape et l'avancement (0 à 1).
+        /// Lève une exception si la copie de l'exe échoue.
+        /// </summary>
+        public static void Install(bool desktopShortcut, bool weeklyReminder, Action<string, float> progress)
+        {
+            Log.Write("Installation de Scan Pilotes " + AppUpdate.Current + " dans " + InstallDir);
+            progress("Copie de Scan Pilotes…", 0.15f);
+            Directory.CreateDirectory(InstallDir);
+            string source = Application.ExecutablePath;
+            if (!SamePath(source, InstalledExe))
+            {
+                // Si l'ancienne version est ouverte, Windows permet de la renommer mais pas de l'écraser.
+                string old = InstalledExe + ".ancien";
+                if (File.Exists(InstalledExe))
+                {
+                    try { if (File.Exists(old)) File.Delete(old); }
+                    catch { }
+                    try { File.Move(InstalledExe, old); }
+                    catch { }
+                }
+                File.Copy(source, InstalledExe, true);
+            }
+
+            progress("Création des raccourcis…", 0.5f);
+            CreateShortcut(StartMenuShortcut);
+            if (desktopShortcut) CreateShortcut(DesktopShortcut);
+            else DeleteFile(DesktopShortcut);
+
+            progress("Ajout dans les applications de Windows…", 0.8f);
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))
+                foreach (KeyValuePair<string, object> v in UninstallValues(InstalledExe, AppUpdate.Current, DateTime.Today, ExeSizeKb()))
+                    k.SetValue(v.Key, v.Value, v.Value is int ? RegistryValueKind.DWord : RegistryValueKind.String);
+
+            // Le rappel lance désormais la version installée (la tâche est recréée avec ce chemin).
+            progress("Réglage du rappel hebdomadaire…", 0.9f);
+            if (weeklyReminder) Reminder.Enable();
+            else if (Reminder.IsEnabled()) Reminder.Disable();
+
+            // L'ancienne copie du rappel (versions 1.2 et avant, dans %LOCALAPPDATA%\ScanPilotes) n'est plus utile.
+            DeleteFile(Path.Combine(Log.Folder, "ScanPilotes.exe"));
+            progress("Terminé", 1f);
+            Log.Write("Installation terminée");
+        }
+
+        /// <summary>Valeurs de l'entrée de Paramètres → Applications.</summary>
+        internal static Dictionary<string, object> UninstallValues(string exe, Version version, DateTime date, int sizeKb)
+        {
+            string quoted = "\"" + exe + "\"";
+            var values = new Dictionary<string, object>();
+            values["DisplayName"] = "Scan Pilotes";
+            values["DisplayVersion"] = version.ToString(3);
+            values["Publisher"] = "Scan Pilotes";
+            values["DisplayIcon"] = exe + ",0";
+            values["InstallLocation"] = Path.GetDirectoryName(exe);
+            values["InstallDate"] = date.ToString("yyyyMMdd");
+            values["UninstallString"] = quoted + " " + ArgUninstall;
+            values["QuietUninstallString"] = quoted + " " + ArgUninstall + " --silencieux";
+            values["EstimatedSize"] = sizeKb;
+            values["NoModify"] = 1;
+            values["NoRepair"] = 1;
+            return values;
+        }
+
+        /// <summary>
+        /// Désinstalle tout sauf les fichiers : rappel, raccourcis, entrée de Windows, réglages.
+        /// Les fichiers sont supprimés par DeleteFilesAfterExit.
+        /// </summary>
+        public static void Uninstall()
+        {
+            Log.Write("Désinstallation de Scan Pilotes");
+            try { Reminder.Disable(); }
+            catch { }
+            DeleteFile(StartMenuShortcut);
+            DeleteFile(DesktopShortcut);
+            try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); }
+            catch { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\ScanPilotes", false); }
+            catch { }
+        }
+
+        /// <summary>
+        /// Supprime le dossier de l'app et celui du journal quelques secondes après la fermeture
+        /// (à appeler juste avant de quitter : un exe lancé ne peut pas se supprimer lui-même).
+        /// </summary>
+        public static void DeleteFilesAfterExit()
+        {
+            string script = "/c timeout /t 3 /nobreak >nul"
+                + " & rmdir /s /q \"" + InstallDir + "\""
+                + " & rmdir /s /q \"" + Log.Folder + "\"";
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), script);
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.WorkingDirectory = Path.GetTempPath();
+            Process.Start(psi);
+        }
+
+        static void CreateShortcut(string link)
+        {
+            try
+            {
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+                dynamic shortcut = shell.CreateShortcut(link);
+                shortcut.TargetPath = InstalledExe;
+                shortcut.WorkingDirectory = InstallDir;
+                shortcut.Description = "Vérifie et installe les mises à jour du PC";
+                shortcut.Save();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("raccourci " + link, ex);
+            }
+        }
+
+        static int ExeSizeKb()
+        {
+            try { return (int)(new FileInfo(InstalledExe).Length / 1024); }
+            catch { return 0; }
+        }
+
+        static void DeleteFile(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); }
+            catch { }
+        }
+
+        static bool SamePath(string a, string b)
+        {
+            try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
+        }
+
+        /// <summary>Supprime l'ancienne version renommée lors d'une mise à jour.</summary>
+        public static void CleanupOld()
+        {
+            DeleteFile(InstalledExe + ".ancien");
+        }
+    }
+}

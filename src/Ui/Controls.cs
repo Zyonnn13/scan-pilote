@@ -733,19 +733,22 @@ namespace ScanPilotes.Ui
     /// </summary>
     class StepSidebar : Panel
     {
-        public static readonly string[] Names = { "Analyse", "Résultat", "Installation", "Terminé" };
+        public static readonly string[] AppSteps = { "Analyse", "Résultat", "Installation", "Terminé" };
         readonly SidebarTitle _title = new SidebarTitle();
-        readonly StepItem[] _items = new StepItem[Names.Length];
+        readonly StepItem[] _items;
         readonly List<Control> _links = new List<Control>();
 
-        public StepSidebar()
+        public StepSidebar() : this(AppSteps) { }
+
+        public StepSidebar(string[] names)
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                    | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             BackColor = Theme.Surface;
             AccessibleRole = AccessibleRole.Grouping;
             AccessibleName = "Étapes";
-            for (int i = 0; i < Names.Length; i++) _items[i] = new StepItem(i + 1, Names[i]);
+            _items = new StepItem[names.Length];
+            for (int i = 0; i < names.Length; i++) _items[i] = new StepItem(i + 1, names[i]);
             SuspendLayout();
             Controls.Add(_title);
             foreach (StepItem item in _items) Controls.Add(item);

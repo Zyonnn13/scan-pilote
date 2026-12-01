@@ -30,6 +30,8 @@ namespace ScanPilotes
         ///                                un des filtres séparés par « ; », et écrit le résultat dans le fichier
         ///   --analyser                   lance l'analyse dès l'ouverture
         ///   --sans-lancement             n'affiche pas l'écran de lancement
+        ///   --portable                   utilise ce fichier sans proposer de l'installer
+        ///   --desinstaller [--silencieux] désinstalle l'app (bouton « Désinstaller » de Windows)
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
         /// </summary>
         [STAThread]
@@ -82,9 +84,75 @@ namespace ScanPilotes
                 Application.Run(new MainForm(job, jobLocation));
                 return 0;
             }
-            if (!args.Contains("--sans-lancement"))
-                using (var splash = new SplashForm(AppUpdate.Current)) Application.Run(splash);
+            if (args.Contains(Installation.ArgUninstall)) return RunUninstall(args.Contains("--silencieux"));
+            Installation.CleanupOld();
+
+            // Le fichier reçu n'est pas la version installée : on l'ouvre si c'est la même, sinon l'installateur.
+            bool portable = args.Contains("--portable");
+            if (!portable && !Installation.IsRunningInstalled)
+            {
+                if (Installation.IsSameAsInstalled())
+                {
+                    Log.Write("Version déjà installée : ouverture de " + Installation.InstalledExe);
+                    StartInstalled(args);
+                    return 0;
+                }
+                ShowSplash(args);
+                using (var installer = new InstallerForm(Installation.InstalledVersion))
+                {
+                    Application.Run(installer);
+                    if (installer.Result == InstallerForm.Choice.None) return 0;
+                    if (installer.Result == InstallerForm.Choice.Installed)
+                    {
+                        if (installer.OpenAfter) StartInstalled(new[] { "--sans-lancement" });
+                        return 0;
+                    }
+                }
+                // « Utiliser sans installer » : on continue avec ce fichier.
+                Application.Run(new MainForm(args.Contains("--analyser")));
+                return 0;
+            }
+
+            ShowSplash(args);
             Application.Run(new MainForm(args.Contains("--analyser")));
+            return 0;
+        }
+
+        static void ShowSplash(string[] args)
+        {
+            if (args.Contains("--sans-lancement")) return;
+            using (var splash = new SplashForm(AppUpdate.Current)) Application.Run(splash);
+        }
+
+        /// <summary>Ouvre la version installée avec les options d'affichage reçues.</summary>
+        static void StartInstalled(string[] args)
+        {
+            string pass = string.Join(" ", args.Where(a => a == "--clair" || a == "--sombre" || a == "--analyser" || a == "--sans-lancement"));
+            try { Process.Start(Installation.InstalledExe, pass); }
+            catch (Exception ex) { Log.Error("ouverture de la version installée", ex); }
+        }
+
+        /// <summary>Désinstallation (bouton « Désinstaller » de Paramètres → Applications).</summary>
+        static int RunUninstall(bool silent)
+        {
+            if (!silent)
+            {
+                DialogResult answer = MessageBox.Show(
+                    "Désinstaller Scan Pilotes de ce PC" + " ?\n\nLe rappel du samedi, les raccourcis et le journal seront aussi supprimés.",
+                    "Scan Pilotes", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (answer != DialogResult.Yes) return 1;
+            }
+            try
+            {
+                Installation.Uninstall();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("désinstallation", ex);
+            }
+            if (!silent)
+                MessageBox.Show("Scan Pilotes a été désinstallé.", "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Installation.DeleteFilesAfterExit();
             return 0;
         }
 

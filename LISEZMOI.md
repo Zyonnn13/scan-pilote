@@ -4,7 +4,14 @@ Petite app Windows qui vérifie si un PC est à jour (Windows, pilotes, applicat
 
 ## Le fichier à envoyer
 
-**`dist\ScanPilotes.exe`** (environ 170 Ko, créé par `.\build.ps1`). C'est le seul fichier nécessaire : rien à installer, ça marche sur n'importe quel Windows 10 ou 11 avec Internet.
+**`dist\ScanPilotes.exe`** (environ 430 Ko, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
+
+**L'installateur.** Quand on ouvre le fichier reçu, un installateur en 3 étapes (Bienvenue → Installation → Terminé) installe l'app pour le compte de l'utilisateur, sans autorisation administrateur :
+- l'app est copiée dans `%LOCALAPPDATA%\Programs\Scan Pilotes` ;
+- raccourcis dans le menu Démarrer et (au choix) sur le Bureau ;
+- entrée dans **Paramètres → Applications**, avec un vrai bouton **Désinstaller** qui retire tout (fichiers, raccourcis, rappel, réglages, journal).
+
+Si on rouvre le fichier reçu alors que l'app est déjà installée : l'installateur propose **Mettre à jour** si le fichier est différent, sinon il ouvre simplement l'app installée. Le lien « Utiliser sans installer » lance l'app sans rien installer.
 
 Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail bloque le `.exe`, mets-le dans un `.zip`.
 
@@ -12,17 +19,18 @@ Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail blo
 
 Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → Résultat → Installation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
 
-**Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-8.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`, qui refait aussi les dessins de l'app (`assets\tuto`, à recompiler ensuite).
+**Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-9.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`, qui refait aussi les dessins de l'app (`assets\tuto`, à recompiler ensuite).
 
 ## Ce que ton ami doit faire
 
 1. Double-cliquer sur `ScanPilotes.exe`.
 2. **Au premier lancement**, Windows affiche « Windows a protégé votre ordinateur » (l'app n'est pas signée, c'est normal) :
    cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
-4. Cliquer sur **Tout mettre à jour**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
+3. Cliquer sur **Installer**, puis **Ouvrir Scan Pilotes**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
+4. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
+5. Cliquer sur **Tout mettre à jour**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
    La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
-5. Redémarrer si l'app le demande.
+6. Redémarrer si l'app le demande.
 
 Après la première installation, **le rappel hebdomadaire s'active tout seul** : chaque samedi midi (ou dès que le PC est allumé), l'app vérifie en silence et affiche une notification seulement s'il y a des mises à jour. Un clic sur la notification ouvre l'app. Ça se désactive avec la case « Me prévenir chaque semaine… » ou dans **Voir le détail**. L'app s'ajoute aussi au menu Démarrer.
 
@@ -93,6 +101,8 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--rappel` | Ce que lance la tâche planifiée : analyse en silence, notification s'il y a des mises à jour |
 | `--installer "filtres" fichier` | Test : installe seulement les éléments dont l'ID winget ou le titre contient un des filtres (séparés par `;`) |
 | `--analyser` | Lance l'analyse dès l'ouverture |
+| `--portable` | Utilise le fichier lancé sans proposer de l'installer (pratique pour tester une nouvelle version) |
+| `--desinstaller` | Désinstalle l'app (ce que lance le bouton « Désinstaller » de Windows) ; `--silencieux` sans aucune question |
 | `--sans-lancement` | N'affiche pas l'écran de lancement bleu (environ 1 seconde ; un clic ou une touche le passe) |
 | `--clair` / `--sombre` | Force le mode clair ou sombre (par défaut, l'app suit le thème de Windows) |
 
@@ -130,12 +140,15 @@ src/
 │   ├── ReleaseKey.cs             clé publique de signature (créée par tools\publish.ps1)
 │   ├── InstallJob.cs             transmet l'analyse à l'app relancée en administrateur
 │   ├── WingetSetup.cs            installe winget s'il manque
+│   ├── Installation.cs           installation / mise à jour / désinstallation de l'app sur le PC
 │   ├── Unelevated.cs             lancer un programme sans les droits administrateur
 │   └── Web.cs                    requêtes web (TLS 1.2)
 └── Ui/
     ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette
     ├── Controls.cs               boutons, liens, cartes, tuiles, case à cocher, barre de défilement fine…
-    └── MainForm.cs               les écrans : accueil, analyse, résultat, installation, terminé, détail
+    ├── MainForm.cs               les écrans : accueil, analyse, résultat, installation, terminé, détail, tutoriel
+    ├── InstallerForm.cs          l'installateur (Bienvenue → Installation → Terminé)
+    └── SplashForm.cs             l'écran de lancement bleu
 tests/Tests.cs                    tests automatiques
 tools/ui-preview/                 aperçu des écrans avec de fausses données
 tools/publish.ps1                 compile et signe une nouvelle version (avec tools/release/Sign.cs)

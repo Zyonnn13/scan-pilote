@@ -41,8 +41,25 @@ static class Tests
         Signature();
         Job();
         Amd();
+        UninstallEntry();
         Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
         return _failed == 0 ? 0 : 1;
+    }
+
+    // ── installation ────────────────────────────────────────────────────────
+
+    static void UninstallEntry()
+    {
+        const string exe = @"C:\Users\Jo\AppData\Local\Programs\Scan Pilotes\ScanPilotes.exe";
+        var v = Installation.UninstallValues(exe, new Version(1, 3, 0, 0), new DateTime(2026, 12, 1), 420);
+        Equal("Scan Pilotes", (string)v["DisplayName"], "désinstallation : nom");
+        Equal("1.3.0", (string)v["DisplayVersion"], "désinstallation : version");
+        Equal("\"" + exe + "\" --desinstaller", (string)v["UninstallString"], "désinstallation : commande entre guillemets");
+        Check(((string)v["QuietUninstallString"]).EndsWith("--desinstaller --silencieux"), "désinstallation : commande silencieuse");
+        Equal(@"C:\Users\Jo\AppData\Local\Programs\Scan Pilotes", (string)v["InstallLocation"], "désinstallation : dossier");
+        Equal("20261201", (string)v["InstallDate"], "désinstallation : date");
+        Equal(420, (int)v["EstimatedSize"], "désinstallation : taille");
+        Equal(1, (int)v["NoModify"], "désinstallation : pas de bouton Modifier");
     }
 
     // ── winget ──────────────────────────────────────────────────────────────
