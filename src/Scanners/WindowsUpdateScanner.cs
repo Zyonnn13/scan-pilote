@@ -1,0 +1,245 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+
+namespace ScanPilotes.Scanners
+{
+    /// <summary>
+    /// Interroge Windows Update (l'API officielle de Windows) : mises à jour Windows + pilotes.
+    /// </summary>
+    public static class WindowsUpdateScanner
+    {
+        const string StoreServiceId = "855e8a7c-ecb4-4ca3-b045-1dfa50104289";
+        static readonly object Lock = new object();
+        static dynamic _session;
+
+        /// <summary>Session Windows Update partagée entre l'analyse et l'installation.</summary>
+        public static dynamic Session
+        {
+            get
+            {
+                lock (Lock)
+                {
+                    if (_session == null)
+                    {
+                        _session = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.Session"));
+                        _session.ClientApplicationID = "Scan Pilotes";
+                    }
+                    return _session;
+                }
+            }
+        }
+
+        public static List<UpdateItem> Scan(out DateTime? lastInstall)
+        {
+            var items = new List<UpdateItem>();
+            dynamic searcher = Session.CreateUpdateSearcher();
+            dynamic result = searcher.Search("IsInstalled=0 and IsHidden=0");
+            int code = Convert.ToInt32(result.ResultCode);
+            if (code != 2 && code != 3)
+                throw new InvalidOperationException("Windows Update a renvoyé le code " + code);
+
+            List<object> updates = ToList(result.Updates);
+            foreach (dynamic u in updates)
+            {
+                UpdateItem item = ToItem(u);
+                if (item != null) items.Add(item);
+            }
+
+            lastInstall = null;
+            try { lastInstall = LastInstall(searcher); }
+            catch { }
+            return items;
+        }
+
+        static UpdateItem ToItem(dynamic u)
+        {
+            int type = Convert.ToInt32(u.Type);           // 1 = logiciel, 2 = pilote
+            bool browseOnly = (bool)u.BrowseOnly;         // mise à jour facultative (aperçu…)
+            string title = (string)u.Title ?? "";
+
+            // Les aperçus facultatifs de Windows ne sont pas proposés (Windows ne les installe pas seul non plus).
+            if (type != 2 && browseOnly) return null;
+
+            var item = new UpdateItem();
+            item.Source = Source.WindowsUpdate;
+            item.Payload = u;
+            item.Title = title;
+
+            if (type == 2)
+            {
+                item.Category = Category.Driver;
+                FillDriver(item, u, title);
+            }
+            else
+            {
+                item.Category = Category.Windows;
+                FillSoftware(item, u, title);
+            }
+            return item;
+        }
+
+        static void FillSoftware(UpdateItem item, dynamic u, string title)
+        {
+            string severity = null;
+            try { severity = (string)u.MsrcSeverity; }
+            catch { }
+
+            string kb = null;
+            try
+            {
+                List<object> kbs = ToList(u.KBArticleIDs);
+                if (kbs.Count > 0) kb = Convert.ToString(kbs[0]);
+            }
+            catch { }
+
+            item.Important = !string.IsNullOrEmpty(severity)
+                || title.IndexOf("sécurité", StringComparison.OrdinalIgnoreCase) >= 0
+                || title.IndexOf("security", StringComparison.OrdinalIgnoreCase) >= 0;
+            item.Priority = item.Important ? 10 : 0;
+
+            if (title.IndexOf("Defender", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                item.Title = "Antivirus Microsoft Defender";
+                Match v = Regex.Match(title, @"version\s+([\d\.]+)", RegexOptions.IgnoreCase);
+                item.Subtitle = "Mise à jour des définitions de virus";
+                if (v.Success) item.NewVersion = v.Groups[1].Value;
+                item.Important = true;
+                item.Priority = 5;
+                return;
+            }
+
+            if (item.Important)
+                item.Subtitle = "Mise à jour de sécurité" + (kb != null ? " · KB" + kb : "");
+            else if (kb != null)
+                item.Subtitle = "KB" + kb;
+        }
+
+        static void FillDriver(UpdateItem item, dynamic u, string title)
+        {
+            // Titre Windows Update typique : « Intel Corporation - Display - 31.0.101.5186 »
+            string[] parts = title.Split(new[] { " - " }, StringSplitOptions.None);
+            if (parts.Length >= 3)
+            {
+                item.Title = parts[0].Trim() + " – " + DriverClass(parts[1].Trim());
+                item.NewVersion = parts[parts.Length - 1].Trim();
+            }
+
+            DateTime? date = null;
+            try { date = (DateTime)u.DriverVerDate; }
+            catch { }
+
+            string sub = item.NewVersion != null ? "Version " + item.NewVersion : "Pilote";
+            if (date.HasValue && date.Value.Year > 2000) sub += " · pilote du " + date.Value.ToString("dd/MM/yyyy");
+            item.Subtitle = sub;
+        }
+
+        static string DriverClass(string cls)
+        {
+            switch (cls.ToLowerInvariant())
+            {
+                case "display": return "Carte graphique";
+                case "net": return "Réseau";
+                case "bluetooth": return "Bluetooth";
+                case "media": return "Son";
+                case "audioendpoint": return "Son";
+                case "system": return "Système";
+                case "extension": return "Extension";
+                case "softwarecomponent": return "Composant logiciel";
+                case "firmware": return "Firmware";
+                case "hidclass": return "Périphérique d'entrée";
+                case "mouse": return "Souris";
+                case "keyboard": return "Clavier";
+                case "camera": return "Caméra";
+                case "image": return "Caméra";
+                case "monitor": return "Écran";
+                case "usb": return "USB";
+                case "hdc": return "Stockage";
+                case "scsiadapter": return "Stockage";
+                case "printer": return "Imprimante";
+                case "biometric": return "Biométrie";
+                default: return cls;
+            }
+        }
+
+        static DateTime? LastInstall(dynamic searcher)
+        {
+            int total = Convert.ToInt32(searcher.GetTotalHistoryCount());
+            if (total == 0) return null;
+            List<object> history = ToList(searcher.QueryHistory(0, Math.Min(total, 300)));
+            DateTime? best = null;
+            foreach (dynamic e in history)
+            {
+                try
+                {
+                    if (Convert.ToInt32(e.Operation) != 1 || Convert.ToInt32(e.ResultCode) != 2) continue;
+                    string title = (string)e.Title ?? "";
+                    string service = Convert.ToString(e.ServiceID) ?? "";
+                    // Defender se met à jour tout seul chaque jour : on l'ignore pour ne pas fausser la date.
+                    if (title.IndexOf("Defender", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    if (string.Equals(service, StoreServiceId, StringComparison.OrdinalIgnoreCase)) continue;
+                    DateTime date = (DateTime)e.Date;
+                    if (!best.HasValue || date > best.Value) best = date;
+                }
+                catch { }
+            }
+            return best;
+        }
+
+        /// <summary>Convertit une collection COM de Windows Update en liste .NET.</summary>
+        internal static List<object> ToList(dynamic collection)
+        {
+            var list = new List<object>();
+            int count = Convert.ToInt32(collection.Count);
+            for (int i = 0; i < count; i++) list.Add(collection[i]);
+            return list;
+        }
+
+        public static UpdateItem ErrorItem(Exception ex)
+        {
+            uint code = ErrorCode(ex);
+            string hex = "0x" + code.ToString("X8");
+
+            if (code == 0x80070422)
+            {
+                UpdateItem disabled = UpdateItem.CheckError(
+                    "Windows Update est désactivé",
+                    "Windows et les pilotes n’ont pas pu être vérifiés : le service Windows Update est désactivé.",
+                    hex);
+                disabled.Subtitle = "Le service Windows Update est arrêté sur ce PC : les correctifs de sécurité ne peuvent plus arriver.";
+                disabled.Priority = 90;
+                disabled.Action = ActionKind.OpenLink;
+                disabled.ActionText = "Ouvrir Windows Update";
+                disabled.Link = "ms-settings:windowsupdate";
+                disabled.ShortTitle = "Windows Update";
+                disabled.ShortText = "Service désactivé";
+                disabled.ShortAction = "Ouvrir";
+                return disabled;
+            }
+
+            string reason = IsNetworkError(code) ? "pas de connexion Internet" : "erreur " + hex;
+            UpdateItem item = UpdateItem.CheckError(
+                "Windows Update n’a pas pu être vérifié",
+                "Windows et les pilotes n’ont pas pu être vérifiés : " + reason + ".",
+                hex);
+            item.ShortTitle = "Windows Update";
+            item.ShortText = "Non vérifié : " + reason;
+            return item;
+        }
+
+        internal static bool IsNetworkError(uint code)
+        {
+            return code == 0x8024402C || code == 0x80072EE7 || code == 0x80072EFD || code == 0x80072EFE
+                || code == 0x80072EE2 || code == 0x8024401C || code == 0x80244022;
+        }
+
+        internal static uint ErrorCode(Exception ex)
+        {
+            while (ex is TargetInvocationException && ex.InnerException != null) ex = ex.InnerException;
+            var com = ex as COMException;
+            return unchecked((uint)(com != null ? com.ErrorCode : ex.HResult));
+        }
+    }
+}

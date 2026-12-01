@@ -1,0 +1,291 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using Microsoft.Win32;
+
+namespace ScanPilotes.Ui
+{
+    /// <summary>
+    /// Couleurs, polices et tailles de la fiche de style (Claude Design).
+    /// Mesures en px à 100 % : toujours passer par Px(). Polices en points.
+    /// </summary>
+    static class Theme
+    {
+        /// <summary>Facteur d'agrandissement de l'écran (1 = 100 %, 1.5 = 150 %…).</summary>
+        public static float Scale = 1f;
+        public static bool Dark;
+
+        public static Color WindowBg, Surface, Border, ControlBorder, Separator, Text, TextSecondary;
+        public static Color Accent, AccentHover, AccentPressed, OnAccent, OnAccentPressed, AccentLight;
+        public static Color Link, LinkHover, LinkPressed;
+        public static Color Orange, OrangeText, OrangeLight, Green, GreenText, Red, RedText;
+        public static Color Neutral, Waiting, Track, OnBadge, Focus, RowHover, Disabled;
+        public static Color SecondaryHover, SecondaryHoverBorder, SecondaryPressed, SecondaryPressedText;
+
+        public static Font Title, Section, Intro, ButtonFont, Body, ItemTitle, Caption;
+
+        /// <param name="forceDark">true/false pour forcer un mode, null pour suivre Windows.</param>
+        public static void Init(bool? forceDark)
+        {
+            try
+            {
+                using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                    Scale = g.DpiX / 96f;
+            }
+            catch
+            {
+                Scale = 1f;
+            }
+
+            Dark = forceDark ?? SystemUsesDarkTheme();
+            if (Dark) DarkPalette();
+            else LightPalette();
+
+            Title = Pt("Segoe UI Semibold", 20f);
+            Section = Pt("Segoe UI Semibold", 12f);
+            Intro = Pt("Segoe UI", 11f);
+            ButtonFont = Pt("Segoe UI Semibold", 11f);
+            Body = Pt("Segoe UI", 10f);
+            ItemTitle = Pt("Segoe UI Semibold", 10f);
+            Caption = Pt("Segoe UI", 9f);
+        }
+
+        static void LightPalette()
+        {
+            WindowBg = C(0xF3F3F3); Surface = C(0xFFFFFF); Border = C(0xE5E5E5); ControlBorder = C(0xD1D1D1);
+            Separator = C(0xEDEDED); Text = C(0x1A1A1A); TextSecondary = C(0x5C5C5C);
+            Accent = C(0x0F6CBD); AccentHover = C(0x115EA3); AccentPressed = C(0x0F548C);
+            OnAccent = C(0xFFFFFF); OnAccentPressed = C(0xE0ECF8); AccentLight = C(0xEBF3FC);
+            Link = C(0x0F6CBD); LinkHover = C(0x115EA3); LinkPressed = C(0x0F548C);
+            Orange = C(0xF7630C); OrangeText = C(0xBC4B09); OrangeLight = C(0xFDF0E7);
+            Green = C(0x107C10); GreenText = C(0x107C10); Red = C(0xC42B1C); RedText = C(0xC42B1C);
+            Neutral = C(0x8A8A8A); Waiting = C(0xC2C2C2); Track = C(0xE0E0E0); OnBadge = C(0xFFFFFF);
+            Focus = C(0x1A1A1A); RowHover = C(0xF7F7F7); Disabled = C(0xC8C8C8);
+            SecondaryHover = C(0xF7F7F7); SecondaryHoverBorder = C(0xC7C7C7);
+            SecondaryPressed = C(0xEFEFEF); SecondaryPressedText = C(0x5C5C5C);
+        }
+
+        static void DarkPalette()
+        {
+            WindowBg = C(0x202020); Surface = C(0x2B2B2B); Border = C(0x3A3A3A); ControlBorder = C(0x4A4A4A);
+            Separator = C(0x363636); Text = C(0xFFFFFF); TextSecondary = C(0xC8C8C8);
+            Accent = C(0x4CC2FF); AccentHover = C(0x47B1E8); AccentPressed = C(0x42A1D2);
+            OnAccent = C(0x000000); OnAccentPressed = C(0x1A1A1A); AccentLight = C(0x1F3A4D);
+            Link = C(0x60CDFF); LinkHover = C(0x4CC2FF); LinkPressed = C(0x42A1D2);
+            Orange = C(0xFF8A3D); OrangeText = C(0xFFA466); OrangeLight = C(0x46301F);
+            Green = C(0x6CCB5F); GreenText = C(0x6CCB5F); Red = C(0xFF99A4); RedText = C(0xFF99A4);
+            Neutral = C(0x9A9A9A); Waiting = C(0x6B6B6B); Track = C(0x3D3D3D); OnBadge = C(0x1A1A1A);
+            Focus = C(0xFFFFFF); RowHover = C(0x323232); Disabled = C(0x4A4A4A);
+            SecondaryHover = C(0x323232); SecondaryHoverBorder = C(0x555555);
+            SecondaryPressed = C(0x272727); SecondaryPressedText = C(0xC8C8C8);
+        }
+
+        static Color C(int rgb)
+        {
+            return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        }
+
+        static Font Pt(string family, float size)
+        {
+            return new Font(family, size, FontStyle.Regular, GraphicsUnit.Point);
+        }
+
+        static bool SystemUsesDarkTheme()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                    return k != null && Convert.ToInt32(k.GetValue("AppsUseLightTheme", 1)) == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Convertit une taille pensée pour un écran à 100 % en pixels réels.</summary>
+        public static int Px(float value)
+        {
+            return (int)Math.Round(value * Scale);
+        }
+
+        public static GraphicsPath RoundRect(RectangleF r, float radius)
+        {
+            var path = new GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 0)
+            {
+                path.AddRectangle(r);
+                return path;
+            }
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+
+    enum Glyph { Check, Exclamation, Cross, Dash, ArrowDown }
+    enum OutlineIcon { Windows, Chip, Apps, Magnifier, Back, Info }
+    enum StatusIcon { None, Waiting, Running, Done, Todo, Failed, NotChecked }
+
+    /// <summary>
+    /// Les icônes du design, redessinées à partir de leurs tracés SVG (repère 24 × 24),
+    /// pour ne dépendre d'aucune image.
+    /// </summary>
+    static class Icons
+    {
+        static GraphicsState Begin(Graphics g, RectangleF box, float viewBox)
+        {
+            GraphicsState state = g.Save();
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TranslateTransform(box.X, box.Y);
+            g.ScaleTransform(box.Width / viewBox, box.Height / viewBox);
+            return state;
+        }
+
+        static Pen MakePen(Color color, float width)
+        {
+            var pen = new Pen(color, width);
+            pen.StartCap = LineCap.Round;
+            pen.EndCap = LineCap.Round;
+            pen.LineJoin = LineJoin.Round;
+            return pen;
+        }
+
+        static void Dot(Graphics g, Color color, float x, float y, float diameter)
+        {
+            using (var b = new SolidBrush(color))
+                g.FillEllipse(b, x - diameter / 2, y - diameter / 2, diameter, diameter);
+        }
+
+        static void Lines(Graphics g, Pen pen, params float[] xy)
+        {
+            var points = new PointF[xy.Length / 2];
+            for (int i = 0; i < points.Length; i++) points[i] = new PointF(xy[i * 2], xy[i * 2 + 1]);
+            g.DrawLines(pen, points);
+        }
+
+        static void RoundRect(Graphics g, Pen pen, float x, float y, float w, float h, float r)
+        {
+            using (GraphicsPath path = Theme.RoundRect(new RectangleF(x, y, w, h), r))
+                g.DrawPath(pen, path);
+        }
+
+        /// <summary>Pastille pleine avec un symbole (coche, !, croix…).</summary>
+        public static void Badge(Graphics g, RectangleF box, Color fill, Glyph glyph, float glyphScale, float stroke)
+        {
+            GraphicsState state = Begin(g, box, 24);
+            using (var b = new SolidBrush(fill)) g.FillEllipse(b, 0, 0, 24, 24);
+            g.TranslateTransform(12, 12);
+            g.ScaleTransform(glyphScale, glyphScale);
+            g.TranslateTransform(-12, -12);
+            using (Pen pen = MakePen(Theme.OnBadge, stroke))
+            {
+                switch (glyph)
+                {
+                    case Glyph.Check: Lines(g, pen, 6, 12.5f, 10.2f, 16.7f, 18.5f, 8); break;
+                    case Glyph.Cross:
+                        g.DrawLine(pen, 7.5f, 7.5f, 16.5f, 16.5f);
+                        g.DrawLine(pen, 16.5f, 7.5f, 7.5f, 16.5f);
+                        break;
+                    case Glyph.Dash: g.DrawLine(pen, 7.5f, 12, 16.5f, 12); break;
+                    case Glyph.ArrowDown:
+                        g.DrawLine(pen, 12, 5.5f, 12, 17.5f);
+                        Lines(g, pen, 7, 12.5f, 12, 17.5f, 17, 12.5f);
+                        break;
+                    case Glyph.Exclamation:
+                        g.DrawLine(pen, 12, 6.5f, 12, 13);
+                        Dot(g, Theme.OnBadge, 12, 17.2f, stroke + 0.7f);
+                        break;
+                }
+            }
+            g.Restore(state);
+        }
+
+        /// <summary>Icône au trait (Windows, puce, applis, loupe, retour, info).</summary>
+        public static void Outline(Graphics g, RectangleF box, OutlineIcon icon, Color color, float stroke)
+        {
+            GraphicsState state = Begin(g, box, 24);
+            using (Pen pen = MakePen(color, stroke))
+            {
+                switch (icon)
+                {
+                    case OutlineIcon.Windows:
+                        RoundRect(g, pen, 3.5f, 4.5f, 17, 15, 2);
+                        g.DrawLine(pen, 3.5f, 8.5f, 20.5f, 8.5f);
+                        break;
+                    case OutlineIcon.Chip:
+                        RoundRect(g, pen, 7, 7, 10, 10, 1.5f);
+                        g.DrawLine(pen, 10, 3.5f, 10, 7); g.DrawLine(pen, 14, 3.5f, 14, 7);
+                        g.DrawLine(pen, 10, 17, 10, 20.5f); g.DrawLine(pen, 14, 17, 14, 20.5f);
+                        g.DrawLine(pen, 3.5f, 10, 7, 10); g.DrawLine(pen, 3.5f, 14, 7, 14);
+                        g.DrawLine(pen, 17, 10, 20.5f, 10); g.DrawLine(pen, 17, 14, 20.5f, 14);
+                        break;
+                    case OutlineIcon.Apps:
+                        RoundRect(g, pen, 4, 4, 7, 7, 1.5f); RoundRect(g, pen, 13, 4, 7, 7, 1.5f);
+                        RoundRect(g, pen, 4, 13, 7, 7, 1.5f); RoundRect(g, pen, 13, 13, 7, 7, 1.5f);
+                        break;
+                    case OutlineIcon.Magnifier:
+                        g.DrawEllipse(pen, 5, 5, 11, 11);
+                        g.DrawLine(pen, 14.6f, 14.6f, 19, 19);
+                        break;
+                    case OutlineIcon.Back:
+                        g.DrawLine(pen, 19, 12, 5.5f, 12);
+                        Lines(g, pen, 11, 6.5f, 5.5f, 12, 11, 17.5f);
+                        break;
+                    case OutlineIcon.Info:
+                        g.DrawEllipse(pen, 3.5f, 3.5f, 17, 17);
+                        g.DrawLine(pen, 12, 11, 12, 16.5f);
+                        Dot(g, color, 12, 7.8f, stroke + 0.6f);
+                        break;
+                }
+            }
+            g.Restore(state);
+        }
+
+        /// <summary>Icône d'état de 20 px (16 px dans les tuiles : passer small = true).</summary>
+        public static void Status(Graphics g, RectangleF box, StatusIcon status, float angle, bool small)
+        {
+            float badgeStroke = small ? 3.75f : 3.43f;
+            switch (status)
+            {
+                case StatusIcon.Waiting:
+                {
+                    GraphicsState state = Begin(g, box, 24);
+                    using (var pen = new Pen(Theme.Waiting, 2.4f)) g.DrawEllipse(pen, 1.8f, 1.8f, 20.4f, 20.4f);
+                    g.Restore(state);
+                    break;
+                }
+                case StatusIcon.Running:
+                {
+                    GraphicsState state = Begin(g, box, 24);
+                    using (var pen = new Pen(Theme.Track, 2.6f)) g.DrawEllipse(pen, 3, 3, 18, 18);
+                    using (Pen pen = MakePen(Theme.Accent, 2.6f)) g.DrawArc(pen, 3, 3, 18, 18, angle, 90);
+                    g.Restore(state);
+                    break;
+                }
+                case StatusIcon.Done: Badge(g, box, Theme.Green, Glyph.Check, 0.7f, badgeStroke); break;
+                case StatusIcon.Todo: Badge(g, box, Theme.Orange, Glyph.Exclamation, 0.7f, badgeStroke); break;
+                case StatusIcon.Failed: Badge(g, box, Theme.Red, Glyph.Cross, 0.62f, small ? 3.75f : 3.87f); break;
+                case StatusIcon.NotChecked: Badge(g, box, Theme.Neutral, Glyph.Dash, 0.7f, badgeStroke); break;
+            }
+        }
+
+        /// <summary>L'icône de l'app : carré bleu arrondi, loupe et coche (repère 256 × 256).</summary>
+        public static void AppIcon(Graphics g, RectangleF box)
+        {
+            GraphicsState state = Begin(g, box, 256);
+            using (GraphicsPath path = Theme.RoundRect(new RectangleF(0, 0, 256, 256), 56))
+            using (var brush = new LinearGradientBrush(new PointF(0, 0), new PointF(0, 256),
+                                                       Color.FromArgb(0x2B, 0x88, 0xD8), Color.FromArgb(0x0F, 0x5B, 0xA6)))
+                g.FillPath(brush, path);
+            using (Pen ring = MakePen(Color.White, 20)) g.DrawEllipse(ring, 52, 52, 116, 116);
+            using (Pen handle = MakePen(Color.White, 28)) g.DrawLine(handle, 153, 153, 198, 198);
+            using (Pen check = MakePen(Color.White, 17)) Lines(g, check, 83, 112, 102, 131, 138, 93);
+            g.Restore(state);
+        }
+    }
+}

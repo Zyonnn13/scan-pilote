@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+
+namespace ScanPilotes.Scanners
+{
+    public class WingetMissingException : Exception
+    {
+        public WingetMissingException() : base("winget est introuvable") { }
+    }
+
+    public class WingetResult
+    {
+        public int ExitCode;
+        public string Output = "";
+        public bool TimedOut;
+    }
+
+    /// <summary>Lance winget (l'outil de Windows qui gère les mises à jour d'applications).</summary>
+    public static class Winget
+    {
+        public static WingetResult Run(string args, TimeSpan timeout)
+        {
+            Process process = null;
+            foreach (string exe in Candidates())
+            {
+                try
+                {
+                    process = Start(exe, args);
+                    break;
+                }
+                catch (Win32Exception) { }
+                catch (FileNotFoundException) { }
+            }
+            if (process == null) throw new WingetMissingException();
+
+            using (process)
+            {
+                var output = new StringBuilder();
+                Process p = process;
+                var reader = new Thread(() =>
+                {
+                    try { output.Append(p.StandardOutput.ReadToEnd()); }
+                    catch { }
+                });
+                reader.IsBackground = true;
+                reader.Start();
+
+                bool exited = process.WaitForExit((int)timeout.TotalMilliseconds);
+                if (!exited)
+                {
+                    try { process.Kill(); }
+                    catch { }
+                }
+                reader.Join(5000);
+
+                var result = new WingetResult();
+                result.TimedOut = !exited;
+                result.ExitCode = exited ? process.ExitCode : -1;
+                result.Output = output.ToString();
+                return result;
+            }
+        }
+
+        static IEnumerable<string> Candidates()
+        {
+            yield return "winget";
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                      @"Microsoft\WindowsApps\winget.exe");
+        }
+
+        static Process Start(string exe, string args)
+        {
+            var psi = new ProcessStartInfo(exe, args);
+            psi.UseShellExecute = false;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardInput = true;
+            psi.CreateNoWindow = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
+            Process p = Process.Start(psi);
+            if (p == null) throw new Win32Exception();
+            try { p.StandardInput.Close(); }
+            catch { }
+            return p;
+        }
+    }
+
+    /// <summary>Applications à mettre à jour, via « winget upgrade ».</summary>
+    public static class WingetScanner
+    {
+        const uint NoApplicableUpgrade = 0x8A15002B;
+        const uint NoApplicationsFound = 0x8A150014;
+
+        public static List<UpdateItem> Scan()
+        {
+            const string baseArgs = "upgrade --source winget --accept-source-agreements";
+            WingetResult r = Winget.Run(baseArgs + " --disable-interactivity", TimeSpan.FromMinutes(4));
+            List<UpdateItem> items = Parse(r.Output);
+
+            // Ancienne version de winget qui ne connaît pas --disable-interactivity : on réessaie sans.
+            if (items.Count == 0 && !r.TimedOut && r.ExitCode != 0)
+            {
+                r = Winget.Run(baseArgs, TimeSpan.FromMinutes(4));
+                items = Parse(r.Output);
+            }
+
+            if (r.TimedOut) throw new TimeoutException("winget ne répond pas");
+            uint code = unchecked((uint)r.ExitCode);
+            if (items.Count == 0 && code != 0 && code != NoApplicableUpgrade && code != NoApplicationsFound)
+                throw new InvalidOperationException("winget a renvoyé l'erreur 0x" + code.ToString("X8"));
+            return items;
+        }
+
+        /// <summary>
+        /// Lit le tableau texte de winget :
+        /// Nom   ID   Version   Disponible   [Source]
+        /// -----------------------------------------
+        /// Google Chrome   Google.Chrome.EXE   158.0.1   158.0.2
+        /// </summary>
+        internal static List<UpdateItem> Parse(string output)
+        {
+            var items = new List<UpdateItem>();
+            var lines = new List<string>();
+            foreach (string raw in output.Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+                int cr = line.LastIndexOf('\r');   // les animations de progression utilisent \r
+                if (cr >= 0) line = line.Substring(cr + 1);
+                lines.Add(line);
+            }
+
+            int header = -1;
+            for (int i = 1; i < lines.Count; i++)
+            {
+                string t = lines[i].Trim();
+                if (t.Length >= 10 && t.Trim('-').Length == 0)
+                {
+                    header = i - 1;
+                    break;
+                }
+            }
+            if (header < 0) return items;
+
+            string head = lines[header];
+            var columns = new List<int>();
+            for (int i = 0; i < head.Length; i++)
+                if (head[i] != ' ' && (i == 0 || head[i - 1] == ' ')) columns.Add(i);
+            if (columns.Count < 4) return items;
+            bool hasSource = columns.Count >= 5;
+            int availableColumn = columns[3];
+
+            for (int i = header + 2; i < lines.Count; i++)
+            {
+                string line = lines[i];
+                if (line.Trim().Length == 0 || line.Length < availableColumn) break;   // fin du tableau
+
+                List<string> tokens = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+                int k = tokens.Count - 1;
+                if (hasSource) k--;
+                if (k < 3) continue;
+
+                string available = tokens[k--];
+                string version = tokens[k--];
+                if (k >= 0 && (tokens[k] == "<" || tokens[k] == ">")) version = tokens[k--] + " " + version;
+                if (k < 1) continue;
+                string id = tokens[k--];
+                string name = string.Join(" ", tokens.Take(k + 1));
+
+                var item = new UpdateItem();
+                item.Category = Category.App;
+                item.Source = Source.Winget;
+                item.Title = name.TrimEnd('…');
+                item.WingetId = id;
+                item.CurrentVersion = version;
+                item.NewVersion = available;
+                items.Add(item);
+            }
+            return items;
+        }
+
+        public static UpdateItem ErrorItem(Exception ex)
+        {
+            if (ex is WingetMissingException)
+            {
+                UpdateItem missing = UpdateItem.CheckError(
+                    "Installe l’outil de mise à jour des applications",
+                    "Les applications n’ont pas pu être vérifiées : l’outil winget de Windows est absent.",
+                    null);
+                missing.Subtitle = "Installe « Programme d’installation d’application » depuis le Microsoft Store, puis relance l’analyse.";
+                missing.Priority = 30;
+                missing.Action = ActionKind.OpenLink;
+                missing.ActionText = "Ouvrir le Microsoft Store";
+                missing.Link = "ms-windows-store://pdp/?productid=9NBLGGH4NNS1";
+                missing.ShortTitle = "Outil winget";
+                missing.ShortText = "Absent de ce PC";
+                missing.ShortAction = "Microsoft Store";
+                return missing;
+            }
+            string reason = ex is TimeoutException ? "winget ne répond pas" : "winget a rencontré un problème";
+            UpdateItem item = UpdateItem.CheckError(
+                "Les applications n’ont pas pu être vérifiées",
+                "Les applications n’ont pas pu être vérifiées : " + reason + ".",
+                ex.Message);
+            item.ShortTitle = "Applications";
+            item.ShortText = "Non vérifiées : " + reason;
+            return item;
+        }
+    }
+}

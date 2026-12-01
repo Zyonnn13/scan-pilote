@@ -1,0 +1,792 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using ScanPilotes.Installers;
+using ScanPilotes.Scanners;
+
+namespace ScanPilotes.Ui
+{
+    /// <summary>
+    /// La fenêtre. Chaque écran est fait de trois zones :
+    /// un en-tête fixe (installation, détail), un corps qui défile, et un pied fixe avec le bouton principal.
+    /// Parcours : accueil → analyse → résultat → installation → terminé, plus l'écran « détail ».
+    /// </summary>
+    public class MainForm : Form, IMessageFilter
+    {
+        const string AppTitle = "Scan Pilotes";
+        const char Nbsp = ' ';
+
+        readonly VBox _header, _body, _footer;
+        readonly Panel _bodyHost;
+        readonly ThinScrollBar _scrollBar;
+        readonly bool _autoScan;
+        ScanResult _scan;
+        InstallSummary _install;
+        bool _installing;
+        int _scanToken;
+
+        public MainForm(bool autoScan)
+        {
+            _autoScan = autoScan;
+            Text = AppTitle;
+            BackColor = Theme.WindowBg;
+            ForeColor = Theme.Text;
+            Font = Theme.Body;
+            StartPosition = FormStartPosition.CenterScreen;
+            int height = Math.Min(Theme.Px(680), Screen.PrimaryScreen.WorkingArea.Height - Theme.Px(60));
+            ClientSize = new Size(Theme.Px(500), height);
+            MinimumSize = new Size(Theme.Px(420), Theme.Px(560));
+            LoadIcon();
+
+            _bodyHost = new Panel();
+            _bodyHost.Dock = DockStyle.Fill;
+            _bodyHost.BackColor = Theme.WindowBg;
+
+            _body = new VBox();
+            _body.Dock = DockStyle.Fill;
+            _body.Scrollable = true;
+            _body.BackColor = Theme.WindowBg;
+            _body.MaxContentWidth = Theme.Px(440);
+
+            _scrollBar = new ThinScrollBar(_body);
+            _bodyHost.Controls.Add(_body);
+            _bodyHost.Controls.Add(_scrollBar);
+            _scrollBar.BringToFront();
+            _bodyHost.Resize += delegate { PlaceScrollBar(); };
+
+            _header = new VBox();
+            _header.Dock = DockStyle.Top;
+            _header.BackColor = Theme.WindowBg;
+            _header.MaxContentWidth = Theme.Px(440);
+
+            _footer = new VBox();
+            _footer.Dock = DockStyle.Bottom;
+            _footer.BackColor = Theme.WindowBg;
+            _footer.MaxContentWidth = Theme.Px(440);
+            _footer.Padding = new Padding(Theme.Px(30), Theme.Px(16), Theme.Px(30), Theme.Px(24));
+
+            // Ordre d'ajout : le corps (Fill) d'abord, pour qu'il prenne la place laissée par l'en-tête et le pied.
+            Controls.Add(_bodyHost);
+            Controls.Add(_header);
+            Controls.Add(_footer);
+
+            _body.ScrollChanged += delegate
+            {
+                _scrollBar.UpdateBar();
+                bool line = _body.MaxScroll > 0;
+                if (_footer.FooterLine != line)
+                {
+                    _footer.FooterLine = line;
+                    _footer.Invalidate();
+                }
+            };
+
+            Application.AddMessageFilter(this);
+            ShowHome();
+        }
+
+        void LoadIcon()
+        {
+            try
+            {
+                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("ScanPilotes.app.ico"))
+                    if (s != null) Icon = new Icon(s);
+            }
+            catch { }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (_autoScan) StartScan();
+        }
+
+        // ───────────────────────────── Écran 1 : accueil ─────────────────────────────
+
+        void ShowHome()
+        {
+            TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque.",
+                                  Theme.Intro, Theme.TextSecondary, true);
+            intro.MaxTextWidth = Theme.Px(380);
+
+            SetScreen(null, Padding.Empty,
+                new Control[]
+                {
+                    new AppIconControl(),
+                    Gap(Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, true), 28),
+                    Gap(intro, 10),
+                },
+                Theme.Px(24), true,
+                new Control[]
+                {
+                    Primary("Analyser mon PC", StartScan),
+                    Gap(Txt("Rien n’est installé sans ton accord.", Theme.Caption, Theme.TextSecondary, true), 12),
+                });
+        }
+
+        // ───────────────────────────── Écran 2 : analyse ─────────────────────────────
+
+        void StartScan()
+        {
+            int token = ++_scanToken;
+            _scan = null;
+            _install = null;
+
+            var progress = new SlimProgress();
+            var card = new CardBox();
+            var rows = new StepRow[ScanEngine.StepNames.Length];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                rows[i] = new StepRow(ScanEngine.StepNames[i]);
+                rows[i].TopLine = i > 0;
+                card.Controls.Add(rows[i]);
+            }
+
+            SetScreen(null, Padding.Empty,
+                new Control[]
+                {
+                    new AnalyseIcon(),
+                    Gap(Txt("Analyse en cours…", Theme.Title, Theme.Text, true), 20),
+                    Gap(Txt("Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, true), 8),
+                    Gap(progress, 28),
+                    Gap(card, 20),
+                },
+                Theme.Px(24), true,
+                new Control[] { new LinkRow().Add("Annuler", CancelScan) });
+            progress.Value = 0.05f;
+
+            int finished = 0;
+            var thread = new Thread(() =>
+            {
+                ScanResult result = ScanEngine.Run((step, state) => Ui(() =>
+                {
+                    if (token != _scanToken) return;
+                    rows[step].State = state;
+                    if (state != ItemState.Running)
+                    {
+                        finished++;
+                        progress.Value = Math.Max(0.05f, finished / (float)rows.Length);
+                    }
+                }));
+                Ui(() =>
+                {
+                    if (token != _scanToken) return;
+                    _scan = result;
+                    ShowResult();
+                });
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        void CancelScan()
+        {
+            _scanToken++;   // le résultat de l'analyse en cours sera ignoré
+            ShowHome();
+        }
+
+        // ───────────────────────────── Écran 3 : résultat ─────────────────────────────
+
+        void ShowResult()
+        {
+            List<UpdateItem> auto = _scan.AutoItems;
+            List<UpdateItem> todos = _scan.Todos;
+            List<UpdateItem> errors = _scan.CheckErrors;
+            bool clean = auto.Count == 0 && todos.Count == 0 && errors.Count == 0;
+            bool scrolls = todos.Count > 0;
+
+            HeaderBadge badge;
+            string title, sub;
+            if (auto.Count > 0)
+            {
+                badge = HeaderBadge.Updates;
+                title = Plural(auto.Count, "mise à jour à faire", "mises à jour à faire");
+                sub = LastUpdateText();
+            }
+            else if (todos.Count > 0)
+            {
+                badge = HeaderBadge.Almost;
+                title = "Presque à jour";
+                sub = "Il reste " + Plural(todos.Count, "chose", "choses") + " à faire toi-même.";
+            }
+            else if (errors.Count > 0)
+            {
+                badge = HeaderBadge.Almost;
+                title = "Vérification incomplète";
+                sub = "Certaines vérifications n’ont pas pu se faire.";
+            }
+            else
+            {
+                badge = HeaderBadge.Success;
+                title = "Ton PC est à jour";
+                sub = "Windows, les pilotes et tes applications sont à jour. Rien à faire" + Nbsp + "!";
+            }
+
+            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, true);
+            subBlock.MaxTextWidth = Theme.Px(400);
+
+            var body = new List<Control>
+            {
+                new BadgeIcon(badge, scrolls ? 56 : 72),
+                Gap(Txt(title, Theme.Title, Theme.Text, true), 20),
+                string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 8),
+                Gap(new TileRow(
+                    Tile("Windows", OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked),
+                    Tile("Pilotes", OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked),
+                    Tile("Applications", OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked)),
+                    scrolls ? 24 : 28),
+            };
+            foreach (UpdateItem error in errors)
+                body.Add(Gap(new NoteRow(error.Reason, "Réessayer", StartScan), 12));
+            if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), !scrolls,
+                new Control[]
+                {
+                    auto.Count > 0 ? Primary("Tout mettre à jour", StartInstall) : Primary("Fermer", Close),
+                    Gap(new LinkRow().Add("Voir le détail", () => ShowDetail(ShowResult)), 12),
+                });
+        }
+
+        static TileInfo Tile(string label, OutlineIcon icon, int count, bool isChecked)
+        {
+            var t = new TileInfo();
+            t.Label = label;
+            t.Icon = icon;
+            t.Count = count;
+            t.Checked = isChecked;
+            return t;
+        }
+
+        string LastUpdateText()
+        {
+            if (_scan == null || !_scan.LastWindowsUpdate.HasValue) return "";
+            int days = (DateTime.Today - _scan.LastWindowsUpdate.Value.Date).Days;
+            string when = days <= 0 ? "aujourd’hui" : days == 1 ? "hier" : "il y a " + days + " jours";
+            return "Dernière mise à jour de Windows installée" + Nbsp + ": " + when + ".";
+        }
+
+        /// <summary>Carte « N choses à faire toi-même », avec un bouton par chose.</summary>
+        Control TodoCard(List<UpdateItem> items)
+        {
+            var card = new CardBox();
+            card.Controls.Add(new TodoHeader(
+                Plural(items.Count, "chose à faire toi-même", "choses à faire toi-même"),
+                "Scan Pilotes ne peut pas s’en occuper à ta place."));
+            foreach (UpdateItem item in items)
+            {
+                UpdateItem it = item;
+                var block = new VBox();
+                block.TopLine = true;
+                block.Padding = new Padding(Theme.Px(48), Theme.Px(14), Theme.Px(16), Theme.Px(16));
+                block.Controls.Add(Txt(item.Title, Theme.ItemTitle, Theme.Text, false));
+                if (!string.IsNullOrEmpty(item.Subtitle))
+                    block.Controls.Add(Gap(Txt(item.Subtitle, Theme.Caption, Theme.TextSecondary, false), 2));
+                if (item.Action != ActionKind.None)
+                {
+                    var button = new RoundButton(item.ActionText, ButtonKind.Secondary);
+                    button.LeftAligned = true;
+                    button.Click += delegate { RunAction(it); };
+                    block.Controls.Add(Gap(button, 10));
+                }
+                card.Controls.Add(block);
+            }
+            return card;
+        }
+
+        // ───────────────────────────── Écran « détail » ─────────────────────────────
+
+        void ShowDetail(Action back)
+        {
+            var header = new Control[]
+            {
+                BackLink(back),
+                Gap(Txt("Détail de l’analyse", Theme.Title, Theme.Text, false), 4),
+            };
+
+            var body = new List<Control>();
+            var info = new CardBox();
+            info.Controls.Add(new KeyValueRow("Modèle", _scan.System.PcName));
+            info.Controls.Add(Line(new KeyValueRow("Windows", _scan.System.OsLabel)));
+            info.Controls.Add(Line(new KeyValueRow("Analyse",
+                _scan.Date.ToString("d MMMM yyyy 'à' HH:mm", CultureInfo.GetCultureInfo("fr-FR")))));
+            body.Add(info);
+
+            // Windows
+            List<UpdateItem> windows = _scan.Of(Category.Windows);
+            AddSection(body, "Windows",
+                !_scan.WindowsChecked ? "non vérifié" : windows.Count > 0 ? windows.Count + " à installer" : "à jour",
+                windows.Select(AutoRow));
+
+            // Pilotes : ceux de Windows Update, les problèmes de pilotes, et ce qui a été vérifié
+            List<UpdateItem> drivers = _scan.Of(Category.Driver);
+            var driverRows = new List<Control>(drivers.Select(AutoRow));
+            foreach (UpdateItem item in _scan.Items.Where(i => i.DriverRowText != null))
+                driverRows.Add(new DetailRow(item.DriverRowTitle, item.DriverRowText, Theme.OrangeText, null, null));
+            foreach (UpdateItem item in _scan.Of(Category.Info))
+                driverRows.Add(new DetailRow(item.Title, item.DetailText, Theme.TextSecondary, null, null));
+            AddSection(body, "Pilotes",
+                !_scan.WindowsChecked ? "non vérifié" : drivers.Count > 0 ? drivers.Count + " à installer" : driverRows.Count + " vérifiés",
+                driverRows);
+
+            // Applications
+            List<UpdateItem> apps = _scan.Of(Category.App);
+            AddSection(body, "Applications",
+                !_scan.AppsChecked ? "non vérifié" : apps.Count > 0 ? apps.Count + " à mettre à jour" : "toutes à jour",
+                apps.Select(AutoRow));
+
+            // À faire toi-même, puis conseils
+            List<UpdateItem> manual = _scan.Of(Category.Manual);
+            if (manual.Count > 0)
+                AddSection(body, "À faire toi-même", manual.Count.ToString(), manual.Select(ActionRow));
+            List<UpdateItem> tips = _scan.Of(Category.Tip);
+            if (tips.Count > 0)
+                AddSection(body, "Pour aller plus loin", null, tips.Select(ActionRow));
+
+            SetScreen(header, new Padding(Theme.Px(30), Theme.Px(12), Theme.Px(30), Theme.Px(16)),
+                body.ToArray(), 0, false,
+                new Control[] { Wide("Enregistrer un rapport sur le Bureau", SaveReport) });
+        }
+
+        void AddSection(List<Control> body, string title, string count, IEnumerable<Control> rows)
+        {
+            body.Add(Gap(new SectionTitle(title, count), 24));
+            var card = new CardBox();
+            bool first = true;
+            foreach (Control row in rows)
+            {
+                if (!first) Line(row);
+                card.Controls.Add(row);
+                first = false;
+            }
+            if (!first) body.Add(Gap(card, 8));
+            else card.Dispose();
+        }
+
+        Control AutoRow(UpdateItem item)
+        {
+            if (_install != null && (item.State == ItemState.Done || item.State == ItemState.Failed))
+            {
+                Color color = item.State == ItemState.Done ? Theme.GreenText : Theme.RedText;
+                return new DetailRow(item.Title, item.StateText, color, null, null);
+            }
+            return new DetailRow(item.Title, item.DetailText, Theme.TextSecondary, null, null);
+        }
+
+        Control ActionRow(UpdateItem item)
+        {
+            UpdateItem it = item;
+            string name = item.ShortTitle ?? item.Title;
+            string text = item.ShortText ?? item.Subtitle;
+            if (item.Action == ActionKind.None)
+                return new DetailRow(name, text, Theme.TextSecondary, null, null);
+            return new DetailRow(name, text, Theme.TextSecondary, item.ShortAction ?? item.ActionText, () => RunAction(it));
+        }
+
+        // ───────────────────────────── Écran 4 : installation ─────────────────────────────
+
+        void StartInstall()
+        {
+            if (!Program.IsAdmin)
+            {
+                DialogResult answer = MessageBox.Show(this,
+                    "Pour installer les mises à jour, Scan Pilotes a besoin de l’autorisation administrateur.\n\n" +
+                    "Relancer l’app avec cette autorisation" + Nbsp + "? (l’analyse sera refaite)",
+                    AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (answer == DialogResult.Yes && Program.TryRelaunchElevated()) Close();
+                return;
+            }
+
+            // Applications d'abord (rapide), puis pilotes, puis Windows (le plus long).
+            List<UpdateItem> items = _scan.AutoItems
+                .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2)
+                .ToList();
+            _installing = true;
+
+            SlimProgress progress;
+            TextBlock current;
+            Dictionary<UpdateItem, InstallRow> rows = BuildInstallScreen(items, out progress, out current);
+
+            int total = items.Count;
+            var thread = new Thread(() =>
+            {
+                InstallSummary summary = InstallEngine.Run(items, changed => Ui(() =>
+                {
+                    InstallRow row;
+                    if (!rows.TryGetValue(changed, out row)) return;
+                    row.SetState(changed.State, StatusText(changed));
+                    int done = items.Count(x => x.State == ItemState.Done || x.State == ItemState.Failed);
+                    progress.Value = Math.Max(0.03f, done / (float)total);
+                    if (changed.State == ItemState.Running)
+                    {
+                        current.Text = (items.IndexOf(changed) + 1) + " sur " + total + Nbsp + ": " + changed.Title;
+                        _body.ScrollIntoView(row);
+                    }
+                }));
+                Ui(() =>
+                {
+                    _installing = false;
+                    _install = summary;
+                    ShowDone();
+                });
+            });
+            thread.IsBackground = true;
+            thread.Start();
+        }
+
+        Dictionary<UpdateItem, InstallRow> BuildInstallScreen(List<UpdateItem> items, out SlimProgress progress, out TextBlock current)
+        {
+            progress = new SlimProgress();
+            current = Txt("Préparation…", Theme.Intro, Theme.Text, false);
+            var rows = new Dictionary<UpdateItem, InstallRow>();
+            var card = new CardBox();
+            bool first = true;
+            foreach (UpdateItem item in items)
+            {
+                if (item.State != ItemState.Done && item.State != ItemState.Failed && item.State != ItemState.Running)
+                {
+                    item.State = ItemState.Waiting;
+                    item.StateText = null;
+                }
+                var row = new InstallRow(item.Title);
+                row.TopLine = !first;
+                row.SetState(item.State, StatusText(item));
+                rows[item] = row;
+                card.Controls.Add(row);
+                first = false;
+            }
+
+            SetScreen(
+                new Control[]
+                {
+                    Txt("Installation en cours…", Theme.Title, Theme.Text, false),
+                    Gap(current, 6),
+                    Gap(progress, 14),
+                    Gap(new InfoBanner("Tu peux continuer à utiliser ton PC, mais ne l’éteins pas."), 14),
+                },
+                new Padding(Theme.Px(30), Theme.Px(20), Theme.Px(30), Theme.Px(16)),
+                new Control[] { card }, 0, false, null);
+            progress.Value = 0.03f;
+            return rows;
+        }
+
+        static string StatusText(UpdateItem item)
+        {
+            if (item.State == ItemState.Waiting) return "En attente";
+            return item.StateText ?? "";
+        }
+
+        // ───────────────────────────── Écran 5 : terminé ─────────────────────────────
+
+        void ShowDone()
+        {
+            InstallSummary s = _install;
+            bool reboot = s.RebootRequired;
+            List<UpdateItem> failed = _scan.AutoItems.Where(i => i.State == ItemState.Failed).ToList();
+            List<UpdateItem> todos = _scan.Todos.Where(i => i.Action != ActionKind.Restart).ToList();
+
+            string title, sub;
+            if (s.Failed == 0)
+            {
+                title = todos.Count == 0 ? "Ton PC est à jour" : "Mises à jour installées";
+                sub = Plural(s.Succeeded, "mise à jour installée.", "mises à jour installées.");
+                if (reboot) sub += " Redémarre le PC pour terminer.";
+            }
+            else
+            {
+                title = "Presque fini";
+                sub = Plural(s.Succeeded, "mise à jour installée", "mises à jour installées") + ", "
+                    + (s.Failed == 1 ? "1 n’a pas pu s’installer." : s.Failed + " n’ont pas pu s’installer.");
+            }
+
+            bool scrolls = failed.Count > 0 || todos.Count > 0;
+            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, true);
+            subBlock.MaxTextWidth = Theme.Px(400);
+            var body = new List<Control>
+            {
+                new BadgeIcon(s.Failed == 0 ? HeaderBadge.Success : HeaderBadge.Almost, scrolls ? 56 : 72),
+                Gap(Txt(title, Theme.Title, Theme.Text, true), 20),
+                Gap(subBlock, 8),
+            };
+
+            if (failed.Count > 0)
+            {
+                var card = new CardBox();
+                bool first = true;
+                foreach (UpdateItem item in failed)
+                {
+                    var row = new InstallRow(item.Title);
+                    row.TopLine = !first;
+                    row.SetState(ItemState.Failed, item.StateText);
+                    card.Controls.Add(row);
+                    first = false;
+                }
+                body.Add(Gap(card, 24));
+                body.Add(Gap(Txt(reboot ? "Redémarre ton PC, puis relance Scan Pilotes pour réessayer."
+                                        : "Relance Scan Pilotes pour réessayer.",
+                                 Theme.Caption, Theme.TextSecondary, true), 12));
+            }
+            if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+
+            LinkRow links = new LinkRow();
+            if (reboot) links.Add("Plus tard", Close);
+            else links.Add("Relancer l’analyse", StartScan);
+            links.Add("Voir le détail", () => ShowDetail(ShowDone));
+
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), !scrolls,
+                new Control[]
+                {
+                    reboot ? Primary("Redémarrer maintenant", AskRestart) : Primary("Fermer", Close),
+                    Gap(links, 12),
+                });
+        }
+
+        // ───────────────────────────── Actions ─────────────────────────────
+
+        void RunAction(UpdateItem item)
+        {
+            if (item.Action == ActionKind.Restart) AskRestart();
+            else if (item.Action == ActionKind.OpenLink) OpenLink(item.Link);
+        }
+
+        void OpenLink(string target)
+        {
+            if (string.IsNullOrEmpty(target)) return;
+            try
+            {
+                // Passer par l'Explorateur ouvre le navigateur sans les droits administrateur.
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + target + "\""));
+            }
+            catch
+            {
+                try { Process.Start(target); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Impossible d’ouvrir le lien" + Nbsp + ":\n" + target + "\n\n" + ex.Message,
+                                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            }
+        }
+
+        void AskRestart()
+        {
+            DialogResult answer = MessageBox.Show(this,
+                "Pense à enregistrer ce qui est ouvert (documents, jeux…).\n\nRedémarrer le PC maintenant" + Nbsp + "?",
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes) return;
+            try
+            {
+                var psi = new ProcessStartInfo("shutdown.exe", "/r /t 0");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                Process.Start(psi);
+                Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Le redémarrage n’a pas pu être lancé" + Nbsp + ": " + ex.Message,
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        void SaveReport()
+        {
+            try
+            {
+                string path = Report.DefaultPath();
+                File.WriteAllText(path, Report.Build(_scan), new UTF8Encoding(true));
+                MessageBox.Show(this,
+                    "Rapport enregistré sur le Bureau" + Nbsp + ": " + Path.GetFileName(path) +
+                    "\n\nTu peux l’envoyer à quelqu’un si tu as besoin d’aide.",
+                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                OpenLink(path);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Impossible d’enregistrer le rapport" + Nbsp + ": " + ex.Message,
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (_installing && e.CloseReason == CloseReason.UserClosing)
+            {
+                DialogResult answer = MessageBox.Show(this,
+                    "Une installation est en cours. Si tu fermes maintenant, la mise à jour en cours risque d’être interrompue.\n\nFermer quand même" + Nbsp + "?",
+                    AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                if (answer != DialogResult.Yes)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+            }
+            base.OnFormClosing(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) Application.RemoveMessageFilter(this);
+            base.Dispose(disposing);
+        }
+
+        // ───────────────────────────── Fenêtre : barre de titre, molette, tailles ─────────────────────────────
+
+        [DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                // Windows 11 : barre de titre de la même couleur que la fenêtre, claire ou sombre.
+                int dark = Theme.Dark ? 1 : 0;
+                DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+                int caption = ColorTranslator.ToWin32(Theme.WindowBg);
+                DwmSetWindowAttribute(Handle, 35, ref caption, 4);
+                int text = ColorTranslator.ToWin32(Theme.Text);
+                DwmSetWindowAttribute(Handle, 36, ref text, 4);
+            }
+            catch { }
+        }
+
+        /// <summary>Molette de la souris : fait défiler le corps de l'écran, où que soit le focus.</summary>
+        public bool PreFilterMessage(ref Message m)
+        {
+            const int WM_MOUSEWHEEL = 0x020A;
+            if (m.Msg != WM_MOUSEWHEEL || IsDisposed || !_body.IsHandleCreated) return false;
+            Point p = _body.PointToClient(Cursor.Position);
+            if (!_body.ClientRectangle.Contains(p) || _body.MaxScroll == 0) return false;
+            int delta = (short)((m.WParam.ToInt64() >> 16) & 0xFFFF);
+            int lines = Math.Max(1, SystemInformation.MouseWheelScrollLines);
+            _body.ScrollY -= delta * lines * Theme.Px(16) / 120;
+            return true;
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (_header != null) FitBars();
+        }
+
+        void FitBars()
+        {
+            // (Visible se relit à false tant que la fenêtre n'est pas affichée : on garde donc l'état dans des variables.)
+            int w = ClientSize.Width;
+            bool hasHeader = _header.Controls.Count > 0;
+            bool hasFooter = _footer.Controls.Count > 0;
+            _header.Visible = hasHeader;
+            _header.Height = hasHeader ? _header.MeasureHeight(w) : 0;
+            _footer.Visible = hasFooter;
+            _footer.Height = hasFooter ? _footer.MeasureHeight(w) : 0;
+        }
+
+        void PlaceScrollBar()
+        {
+            int w = Theme.Px(12);
+            _scrollBar.SetBounds(_bodyHost.ClientSize.Width - w, 0, w, _bodyHost.ClientSize.Height);
+        }
+
+        // ───────────────────────────── Outils ─────────────────────────────
+
+        void SetScreen(Control[] header, Padding headerPadding, Control[] body, int bodyTop, bool center, Control[] footer)
+        {
+            SuspendLayout();
+            Fill(_header, header);
+            _header.Padding = headerPadding;
+            Fill(_body, body);
+            _body.Padding = new Padding(Theme.Px(30), bodyTop, Theme.Px(30), Theme.Px(24));
+            _body.CenterVertically = center;
+            _body.ResetScroll();
+            Fill(_footer, footer);
+            _footer.FooterLine = false;
+            FitBars();
+            ResumeLayout(true);
+            _header.PerformLayout();
+            _footer.PerformLayout();
+            _body.PerformLayout();
+            PlaceScrollBar();
+            Invalidate(true);
+        }
+
+        static void Fill(VBox box, Control[] controls)
+        {
+            box.SuspendLayout();
+            List<Control> old = box.Controls.Cast<Control>().ToList();
+            box.Controls.Clear();
+            foreach (Control c in old) c.Dispose();
+            if (controls != null)
+                foreach (Control c in controls)
+                    if (c != null) box.Controls.Add(c);
+            box.ResumeLayout(false);
+        }
+
+        /// <summary>Exécute du code sur le thread de la fenêtre (depuis un thread d'analyse ou d'installation).</summary>
+        void Ui(Action action)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try { BeginInvoke(action); }
+            catch (InvalidOperationException) { }
+        }
+
+        static T Gap<T>(T control, int top) where T : Control
+        {
+            control.Margin = new Padding(0, Theme.Px(top), 0, 0);
+            return control;
+        }
+
+        static T Line<T>(T control) where T : Control
+        {
+            var part = control as Part;
+            if (part != null) part.TopLine = true;
+            return control;
+        }
+
+        static TextBlock Txt(string text, Font font, Color color, bool center)
+        {
+            var t = new TextBlock(text, font, color, center);
+            t.Margin = Padding.Empty;
+            return t;
+        }
+
+        static RoundButton Primary(string text, Action onClick)
+        {
+            var b = new RoundButton(text, ButtonKind.Primary);
+            b.Margin = Padding.Empty;
+            b.Click += delegate { onClick(); };
+            return b;
+        }
+
+        static RoundButton Wide(string text, Action onClick)
+        {
+            var b = new RoundButton(text, ButtonKind.SecondaryWide);
+            b.Margin = Padding.Empty;
+            b.Click += delegate { onClick(); };
+            return b;
+        }
+
+        static LinkRow BackLink(Action back)
+        {
+            var row = new LinkRow();
+            row.LeftAligned = true;
+            row.BackArrow = true;
+            row.Add("Retour", back);
+            return row;
+        }
+
+        static string Plural(int n, string singular, string plural)
+        {
+            return n + " " + (n > 1 ? plural : singular);
+        }
+    }
+}

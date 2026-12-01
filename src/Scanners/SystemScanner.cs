@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Management;
+using Microsoft.Win32;
+
+namespace ScanPilotes.Scanners
+{
+    public class SystemInfo
+    {
+        public string OsName = "Windows";
+        public string OsVersion = "";
+        public int Build;
+        public int Ubr;
+        public string Manufacturer = "";
+        public string Model = "";
+        public string ProductVersion = "";
+        public string BoardManufacturer = "";
+        public string BoardProduct = "";
+        public string BiosVersion = "";
+        public DateTime? BiosDate;
+
+        public bool IsWindows10 { get { return Build > 0 && Build < 22000; } }
+
+        public string OsLabel
+        {
+            get
+            {
+                string label = OsName;
+                if (OsVersion.Length > 0) label += " " + OsVersion;
+                if (Build > 0) label += " (build " + Build + (Ubr > 0 ? "." + Ubr : "") + ")";
+                return label;
+            }
+        }
+
+        public string Brand
+        {
+            get
+            {
+                string brand = NiceBrand(Manufacturer);
+                if (IsGeneric(brand) || IsGeneric(Model)) brand = NiceBrand(BoardManufacturer);
+                return IsGeneric(brand) ? "" : brand;
+            }
+        }
+
+        /// <summary>Nom lisible du PC, ex. « ASUS TUF Gaming F15 » ou la carte mère pour un PC monté.</summary>
+        public string PcName
+        {
+            get
+            {
+                string brand = NiceBrand(Manufacturer);
+                string model = Model;
+                if (brand == "Lenovo" && !IsGeneric(ProductVersion)) model = ProductVersion;
+                if (IsGeneric(brand) || IsGeneric(model))
+                {
+                    brand = NiceBrand(BoardManufacturer);
+                    model = BoardProduct;
+                }
+                string name = ((IsGeneric(brand) ? "" : brand) + " " + (IsGeneric(model) ? "" : model)).Trim();
+                if (name.StartsWith(brand + " " + brand, StringComparison.OrdinalIgnoreCase))
+                    name = name.Substring(brand.Length + 1);
+                return name.Length > 0 ? name : "PC";
+            }
+        }
+
+        static string NiceBrand(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string r = raw.ToUpperInvariant();
+            if (r.Contains("ASUS")) return "ASUS";
+            if (r.Contains("MICRO-STAR") || r == "MSI") return "MSI";
+            if (r.Contains("GIGABYTE")) return "Gigabyte";
+            if (r.Contains("ASROCK")) return "ASRock";
+            if (r.Contains("LENOVO")) return "Lenovo";
+            if (r.Contains("HEWLETT") || r == "HP") return "HP";
+            if (r.Contains("DELL")) return "Dell";
+            if (r.Contains("ACER")) return "Acer";
+            if (r.Contains("SAMSUNG")) return "Samsung";
+            if (r.Contains("MICROSOFT")) return "Microsoft";
+            if (r.Contains("RAZER")) return "Razer";
+            if (r.Contains("HUAWEI")) return "Huawei";
+            return raw.Trim();
+        }
+
+        public static bool IsGeneric(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return true;
+            string v = s.ToUpperInvariant();
+            string[] generic = { "TO BE FILLED", "SYSTEM MANUFACTURER", "SYSTEM PRODUCT NAME", "DEFAULT STRING",
+                                 "O.E.M.", "NOT APPLICABLE", "NONE", "UNKNOWN", "SYSTEM VERSION", "X.X" };
+            foreach (string g in generic)
+                if (v.Contains(g)) return true;
+            return false;
+        }
+    }
+
+    /// <summary>Infos sur le PC, redémarrage en attente, version de Windows.</summary>
+    public static class SystemScanner
+    {
+        public static SystemInfo GetInfo()
+        {
+            var info = new SystemInfo();
+            try
+            {
+                foreach (ManagementBaseObject o in Query("SELECT Caption FROM Win32_OperatingSystem"))
+                    info.OsName = Clean(o["Caption"]).Replace("Microsoft ", "");
+            }
+            catch { }
+            try
+            {
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                using (RegistryKey k = hklm.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    if (k != null)
+                    {
+                        info.OsVersion = Convert.ToString(k.GetValue("DisplayVersion", ""));
+                        int build;
+                        int.TryParse(Convert.ToString(k.GetValue("CurrentBuild", "0")), out build);
+                        info.Build = build;
+                        info.Ubr = Convert.ToInt32(k.GetValue("UBR", 0));
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                foreach (ManagementBaseObject o in Query("SELECT Manufacturer, Model FROM Win32_ComputerSystem"))
+                {
+                    info.Manufacturer = Clean(o["Manufacturer"]);
+                    info.Model = Clean(o["Model"]);
+                }
+            }
+            catch { }
+            try
+            {
+                foreach (ManagementBaseObject o in Query("SELECT Version FROM Win32_ComputerSystemProduct"))
+                    info.ProductVersion = Clean(o["Version"]);
+            }
+            catch { }
+            try
+            {
+                foreach (ManagementBaseObject o in Query("SELECT Manufacturer, Product FROM Win32_BaseBoard"))
+                {
+                    info.BoardManufacturer = Clean(o["Manufacturer"]);
+                    info.BoardProduct = Clean(o["Product"]);
+                }
+            }
+            catch { }
+            try
+            {
+                foreach (ManagementBaseObject o in Query("SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS"))
+                {
+                    info.BiosVersion = Clean(o["SMBIOSBIOSVersion"]);
+                    string date = Clean(o["ReleaseDate"]);
+                    if (date.Length >= 8) info.BiosDate = ManagementDateTimeConverter.ToDateTime(date);
+                }
+            }
+            catch { }
+            return info;
+        }
+
+        /// <summary>Vrai si Windows attend un redémarrage pour finir des mises à jour.</summary>
+        public static bool IsRebootPending()
+        {
+            string[] keys =
+            {
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired",
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending",
+            };
+            try
+            {
+                using (RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+                {
+                    foreach (string path in keys)
+                        using (RegistryKey k = hklm.OpenSubKey(path))
+                            if (k != null) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>Vérifications générales : redémarrage en attente, Windows 10, espace disque, BIOS.</summary>
+        public static List<UpdateItem> Check(SystemInfo info)
+        {
+            var items = new List<UpdateItem>();
+
+            if (IsRebootPending())
+            {
+                UpdateItem reboot = UpdateItem.Todo(
+                    "Un redémarrage est en attente",
+                    "Des mises à jour attendent un redémarrage pour se terminer. Enregistre ton travail avant.",
+                    100, ActionKind.Restart, "Redémarrer maintenant", null);
+                reboot.ShortTitle = "Redémarrage en attente";
+                reboot.ShortText = "Demandé par une mise à jour précédente";
+                reboot.ShortAction = "Redémarrer";
+                items.Add(reboot);
+            }
+
+            if (info.IsWindows10)
+            {
+                UpdateItem win10 = UpdateItem.Todo(
+                    "Windows 10 n’est plus mis à jour",
+                    "Microsoft ne publie plus de correctifs de sécurité pour Windows 10. Passer à Windows 11 est gratuit si le PC est compatible.",
+                    95, ActionKind.OpenLink, "Passer à Windows 11",
+                    "https://www.microsoft.com/fr-fr/software-download/windows11");
+                win10.ShortTitle = "Windows 10";
+                win10.ShortText = "N’est plus mis à jour par Microsoft";
+                win10.ShortAction = "Windows 11";
+                items.Add(win10);
+            }
+
+            AddDiskSpace(items);
+
+            string pc = info.PcName;
+            if (info.BiosVersion.Length > 0 || pc != "PC")
+            {
+                string version = info.BiosVersion.Length > 0
+                    ? "Version " + info.BiosVersion + (info.BiosDate.HasValue ? " (" + info.BiosDate.Value.Year + ")" : "")
+                    : "Version inconnue";
+                string link = pc != "PC"
+                    ? "https://www.google.com/search?q=" + Uri.EscapeDataString(pc + " BIOS pilotes support")
+                    : null;
+                UpdateItem bios = UpdateItem.Tip("BIOS", version, "Site du fabricant", link);
+                if (pc != "PC")
+                    bios.Subtitle = version + ". Le site du fabricant de ton " + pc + " propose aussi le BIOS et des pilotes prévus pour ce modèle.";
+                bios.ShortText = version;
+                items.Add(bios);
+            }
+            return items;
+        }
+
+        static void AddDiskSpace(List<UpdateItem> items)
+        {
+            try
+            {
+                var drive = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory));
+                long free = drive.AvailableFreeSpace / (1024L * 1024 * 1024);
+                long total = drive.TotalSize / (1024L * 1024 * 1024);
+                string text = free + " Go libres sur " + total + " Go";
+                const string link = "ms-settings:storagesense";
+
+                if (free < 10)
+                {
+                    UpdateItem full = UpdateItem.Todo(
+                        "Ton disque est presque plein",
+                        "Il ne reste que " + free + " Go : les mises à jour risquent d’échouer. Fais un peu de ménage.",
+                        90, ActionKind.OpenLink, "Libérer de l’espace", link);
+                    full.ShortTitle = "Disque presque plein";
+                    full.ShortText = text;
+                    full.ShortAction = "Libérer";
+                    items.Add(full);
+                }
+                else
+                {
+                    UpdateItem disk = UpdateItem.Tip("Espace disque", text, "Libérer", link);
+                    items.Add(disk);
+                }
+            }
+            catch { }
+        }
+
+        internal static ManagementObjectCollection Query(string wql)
+        {
+            return new ManagementObjectSearcher(wql).Get();
+        }
+
+        internal static string Clean(object value)
+        {
+            return value == null ? "" : value.ToString().Trim();
+        }
+    }
+}

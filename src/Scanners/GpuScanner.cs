@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Management;
+
+namespace ScanPilotes.Scanners
+{
+    /// <summary>
+    /// Carte graphique : Windows Update a rarement le dernier pilote NVIDIA/AMD,
+    /// donc on regarde l'âge du pilote installé et on donne le lien officiel.
+    /// </summary>
+    public static class GpuScanner
+    {
+        class Gpu
+        {
+            public string Name = "";
+            public string Version = "";
+            public string Pnp = "";
+            public string Vendor;
+            public DateTime? Date;
+        }
+
+        const string NvidiaUrl = "https://www.nvidia.com/fr-fr/drivers/";
+        const string AmdUrl = "https://www.amd.com/fr/support/download/drivers.html";
+        const string IntelUrl = "https://www.intel.fr/content/www/fr/fr/support/detect.html";
+
+        public static List<UpdateItem> Scan()
+        {
+            var gpus = new List<Gpu>();
+            foreach (ManagementBaseObject o in SystemScanner.Query("SELECT Name, DriverVersion, DriverDate, PNPDeviceID FROM Win32_VideoController"))
+            {
+                var g = new Gpu();
+                g.Name = SystemScanner.Clean(o["Name"]);
+                g.Version = SystemScanner.Clean(o["DriverVersion"]);
+                g.Pnp = SystemScanner.Clean(o["PNPDeviceID"]).ToUpperInvariant();
+                string date = SystemScanner.Clean(o["DriverDate"]);
+                if (date.Length >= 8)
+                {
+                    try { g.Date = ManagementDateTimeConverter.ToDateTime(date); }
+                    catch { }
+                }
+                if (g.Pnp.Contains("VEN_10DE")) g.Vendor = "NVIDIA";
+                else if (g.Pnp.Contains("VEN_1002") || g.Pnp.Contains("VEN_1022")) g.Vendor = "AMD";
+                else if (g.Pnp.Contains("VEN_8086")) g.Vendor = "Intel";
+                gpus.Add(g);
+            }
+
+            bool hasDedicated = gpus.Any(g => g.Vendor == "NVIDIA" || g.Vendor == "AMD");
+            var items = new List<UpdateItem>();
+
+            foreach (Gpu g in gpus)
+            {
+                bool basic = g.Name.IndexOf("Basic Display", StringComparison.OrdinalIgnoreCase) >= 0
+                          || g.Name.IndexOf("de base Microsoft", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                if (basic)
+                {
+                    string vendor = g.Vendor ?? "";
+                    UpdateItem missing = UpdateItem.Todo(
+                        ("La carte graphique " + vendor).TrimEnd() + " n’a pas de pilote",
+                        "Windows utilise un pilote de secours : les jeux et les vidéos tourneront mal.",
+                        80, ActionKind.OpenLink,
+                        g.Vendor != null ? "Ouvrir le site " + g.Vendor : "Ouvrir Windows Update",
+                        UrlFor(g.Vendor) ?? "ms-settings:windowsupdate");
+                    missing.ShortTitle = ("Pilote graphique " + vendor).TrimEnd();
+                    missing.ShortText = "Aucun pilote installé";
+                    missing.ShortAction = "Ouvrir le site";
+                    missing.DriverRowTitle = ("Carte graphique " + vendor).TrimEnd();
+                    missing.DriverRowText = "Aucun pilote installé";
+                    items.Add(missing);
+                    continue;
+                }
+
+                if (g.Vendor == null) continue;   // adaptateurs virtuels (Parsec, VirtualBox…)
+
+                int months = g.Date.HasValue ? (int)((DateTime.Now - g.Date.Value).TotalDays / 30.44) : -1;
+                int limit = g.Vendor == "Intel" ? 12 : 6;
+                bool flag = months >= limit && (g.Vendor != "Intel" || !hasDedicated);
+                string version = g.Vendor == "NVIDIA" ? NvidiaVersion(g.Version) : g.Version;
+
+                if (flag)
+                {
+                    var item = UpdateItem.Todo(
+                        "Pilote de carte graphique " + g.Vendor + " à mettre à jour",
+                        "Ce pilote se télécharge directement sur le site de " + g.Vendor + ".",
+                        50, ActionKind.OpenLink, "Ouvrir le site " + g.Vendor, UrlFor(g.Vendor));
+                    item.CurrentVersion = version;
+                    item.TechInfo = g.Name + ", pilote de " + Age(months) + " (version " + version + ")";
+                    item.ShortTitle = "Pilote " + g.Vendor;
+                    item.ShortText = "Mise à jour à télécharger soi-même";
+                    item.ShortAction = "Ouvrir le site";
+                    item.DriverRowTitle = g.Name;
+                    item.DriverRowText = version + " · à faire toi-même";
+                    items.Add(item);
+                }
+                else
+                {
+                    var info = new UpdateItem();
+                    info.Category = Category.Info;
+                    info.Title = g.Name;
+                    info.CurrentVersion = version;
+                    info.Subtitle = "Pilote récent" + (g.Date.HasValue ? " (du " + g.Date.Value.ToString("dd/MM/yyyy") + ")" : "");
+                    info.ShortText = version + " · à jour";
+                    items.Add(info);
+                }
+            }
+            return items;
+        }
+
+        static string UrlFor(string vendor)
+        {
+            switch (vendor)
+            {
+                case "NVIDIA": return NvidiaUrl;
+                case "AMD": return AmdUrl;
+                case "Intel": return IntelUrl;
+                default: return null;
+            }
+        }
+
+        /// <summary>« 32.0.15.6094 » (version Windows) → « 560.94 » (version affichée par NVIDIA).</summary>
+        internal static string NvidiaVersion(string windowsVersion)
+        {
+            string[] parts = windowsVersion.Split('.');
+            if (parts.Length < 4) return windowsVersion;
+            string digits = parts[2] + parts[3].PadLeft(4, '0');
+            if (digits.Length < 5) return windowsVersion;
+            digits = digits.Substring(digits.Length - 5);
+            return digits.Substring(0, 3) + "." + digits.Substring(3);
+        }
+
+        static string Age(int months)
+        {
+            if (months < 12) return months + " mois";
+            int years = months / 12;
+            return years == 1 ? "plus d'un an" : "plus de " + years + " ans";
+        }
+    }
+}
