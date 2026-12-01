@@ -52,6 +52,20 @@ static class Tutoriel
             images.Add(bmp);
         }
         SaveOverview(images, Path.Combine(outDir, "tutoriel-complet.png"));
+
+        // Dessins seuls (sans titre ni texte) des étapes 3 à 8, affichés par l'app à sa première ouverture.
+        if (args.Length > 2)
+        {
+            Directory.CreateDirectory(args[2]);
+            var crop = new Rectangle(110, 190, 920, 800);
+            for (int i = 2; i < images.Count; i++)
+                using (var small = new Bitmap(660, 660 * crop.Height / crop.Width))
+                using (Graphics g = Prepare(small))
+                {
+                    g.DrawImage(images[i], new Rectangle(0, 0, small.Width, small.Height), crop, GraphicsUnit.Pixel);
+                    small.Save(Path.Combine(args[2], "tuto-" + (i - 1) + ".png"), ImageFormat.Png);
+                }
+        }
         Console.WriteLine(steps.Count + " images dans " + Path.GetFullPath(outDir));
         return 0;
     }

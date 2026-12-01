@@ -7,6 +7,7 @@ using ScanPilotes;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Ui;
+using ScanPilotes.Services;
 
 // Aperçu de l'interface : affiche un écran de l'app avec de fausses données (rien n'est analysé ni installé).
 // Écrans : home, b (choses à faire), c (tout à jour), d (non vérifié), install, done, detail. Ajouter « dark » pour le mode sombre.
@@ -24,6 +25,7 @@ static class Preview
         float? text = null;
         if (args.Contains("texte150")) text = 1.5f;
         Theme.Init(args.Contains("dark"), args.Contains("contraste") ? true : (bool?)null, text);
+        Tutorial.ShowOnFirstLaunch = false;
         var form = new MainForm(false);
         ScanResult r = Fake(screen);
         typeof(MainForm).GetField("_scan", F).SetValue(form, r);
@@ -33,6 +35,9 @@ static class Preview
             switch (screen)
             {
                 case "home": break;
+                case "tuto1": case "tuto2": case "tuto3": case "tuto4": case "tuto5": case "tuto6":
+                    typeof(MainForm).GetMethod("ShowTutorial", F).Invoke(form, new object[] { screen[4] - '1' });
+                    break;
                 case "install":
                 {
                     List<UpdateItem> items = r.AutoItems.OrderBy(i => i.Category == Category.App ? 0 : 2).ToList();

@@ -739,6 +739,89 @@ namespace ScanPilotes.Ui
 
     // ───────────────────────────── Progression et messages ─────────────────────────────
 
+    /// <summary>Dessin du tutoriel, dans une carte aux coins arrondis.</summary>
+    class TutorialImage : Part, IFixedWidth
+    {
+        readonly Image _image;
+
+        public TutorialImage(Image image, string description)
+        {
+            _image = image;
+            Height = Px(280);
+            AccessibleRole = AccessibleRole.Graphic;
+            AccessibleName = description;
+        }
+
+        public int PreferredWidth(int available)
+        {
+            if (_image == null) return Math.Min(available, Px(320));
+            return Math.Min(available, Height * _image.Width / _image.Height);
+        }
+
+        public bool AlignLeft { get { return false; } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (GraphicsPath path = Theme.RoundRect(r, Px(12)))
+            {
+                if (_image != null)
+                {
+                    g.SetClip(path);
+                    g.DrawImage(_image, r);
+                    g.ResetClip();
+                }
+                using (var p = new Pen(Theme.Border)) g.DrawPath(p, path);
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _image != null) _image.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>Points d'avancement du tutoriel (étape en cours plus longue et en couleur).</summary>
+    class StepDots : Part, IFixedWidth
+    {
+        readonly int _count, _current;
+
+        public StepDots(int count, int current)
+        {
+            _count = count;
+            _current = current;
+            Height = Px(8);
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = "Étape " + (current + 1) + " sur " + count;
+        }
+
+        int Dot { get { return Px(8); } }
+        int Long { get { return Px(24); } }
+        int Space { get { return Px(8); } }
+
+        public int PreferredWidth(int available) { return (_count - 1) * (Dot + Space) + Long; }
+        public bool AlignLeft { get { return false; } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int x = 0;
+            for (int i = 0; i < _count; i++)
+            {
+                int w = i == _current ? Long : Dot;
+                using (var b = new SolidBrush(i == _current ? Theme.Accent : Theme.Waiting))
+                using (GraphicsPath path = Theme.RoundRect(new RectangleF(x, 0, w, Dot), Dot / 2f))
+                    g.FillPath(b, path);
+                x += w + Space;
+            }
+        }
+    }
+
     /// <summary>Barre de progression 8 px, rayon 4, qui avance en douceur (≈ 200 ms).</summary>
     class SlimProgress : Part
     {

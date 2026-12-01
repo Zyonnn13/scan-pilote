@@ -170,6 +170,7 @@ namespace ScanPilotes.Ui
             else
             {
                 if (_autoScan) StartScan();
+                else if (!Tutorial.Seen()) ShowTutorial(0);   // première ouverture
                 CheckForUpdateInBackground();
             }
         }
@@ -198,7 +199,60 @@ namespace ScanPilotes.Ui
                 {
                     Primary("Analyser mon PC", StartScan),
                     Gap(Txt("Rien n’est installé sans ton accord.", Theme.Caption, Theme.TextSecondary, true), 12),
+                    Gap(Links(new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false)), 4),
                 });
+        }
+
+        // ───────────────────────────── Tutoriel (première ouverture) ─────────────────────────────
+
+        void ShowTutorial(int index)
+        {
+            _redraw = () => ShowTutorial(index);
+            Tutorial.Step step = Tutorial.Steps[index];
+            bool last = index == Tutorial.Steps.Length - 1;
+
+            TextBlock text = Txt(step.Text, Theme.Intro, Theme.TextSecondary, true);
+            text.MaxTextWidth = Theme.Px(380);
+            TextBlock title = Txt(step.Title, Theme.Title, Theme.Text, true);
+            title.MaxTextWidth = Theme.Px(400);
+
+            var links = new List<LinkButton>();
+            if (index > 0) links.Add(new LinkButton("Précédent", () => ShowTutorial(index - 1), false));
+            if (!last) links.Add(new LinkButton("Passer", EndTutorial, false));
+
+            SetScreen(null, Padding.Empty,
+                new Control[]
+                {
+                    new TutorialImage(LoadImage(Tutorial.ImageResource(index)), step.Title),
+                    Gap(new StepDots(Tutorial.Steps.Length, index), 20),
+                    Gap(title, 20),
+                    Gap(text, 8),
+                },
+                Theme.Px(24), true,
+                new Control[]
+                {
+                    last ? Primary("C’est parti" + Nbsp + "!", EndTutorial) : Primary("Suivant", () => ShowTutorial(index + 1)),
+                    links.Count > 0 ? Gap(Links(links.ToArray()), 12) : null,
+                });
+        }
+
+        void EndTutorial()
+        {
+            Tutorial.MarkSeen();
+            ShowHome();
+        }
+
+        static Image LoadImage(string resource)
+        {
+            try
+            {
+                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+                    return s != null ? new Bitmap(Image.FromStream(s)) : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         void CheckForUpdateInBackground()
