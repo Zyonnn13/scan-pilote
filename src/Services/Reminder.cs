@@ -126,6 +126,16 @@ namespace ScanPilotes.Services
 
         static int RunSchtasks(string args)
         {
+            // Dans l'app relancée en administrateur, la tâche est créée sans les droits admin :
+            // sinon elle ne pourrait plus être désactivée depuis l'app lancée normalement.
+            if (Program.IsAdmin)
+            {
+                bool timedOut;
+                int? code = Unelevated.Run("\"" + Path.Combine(Environment.SystemDirectory, "schtasks.exe") + "\" " + args,
+                                           TimeSpan.FromSeconds(30), out timedOut);
+                if (code == 0) return 0;
+                Log.Write("schtasks sans droits admin : " + (code.HasValue ? "code " + code : "impossible") + ", nouvel essai avec les droits");
+            }
             try
             {
                 var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), args);
