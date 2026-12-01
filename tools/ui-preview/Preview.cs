@@ -25,7 +25,6 @@ static class Preview
         float? text = null;
         if (args.Contains("texte150")) text = 1.5f;
         Theme.Init(args.Contains("dark"), args.Contains("contraste") ? true : (bool?)null, text);
-        Tutorial.ShowOnFirstLaunch = false;
         var form = new MainForm(false);
         ScanResult r = Fake(screen);
         typeof(MainForm).GetField("_scan", F).SetValue(form, r);

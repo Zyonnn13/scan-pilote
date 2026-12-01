@@ -1,10 +1,7 @@
-using System;
-using Microsoft.Win32;
-
 namespace ScanPilotes.Services
 {
     /// <summary>
-    /// Le tutoriel affiché à la première ouverture : un dessin, un titre et une phrase par étape.
+    /// Le tutoriel (lien « Comment ça marche ? » de l'accueil) : un dessin, un titre et une phrase par étape.
     /// Les dessins (assets\tuto\tuto-N.png) sont créés par tools\tutorial\tutoriel.ps1 et inclus dans l'exe.
     /// </summary>
     public static class Tutorial
@@ -35,38 +32,6 @@ namespace ScanPilotes.Services
         public static string ImageResource(int index)
         {
             return "ScanPilotes.tuto-" + (index + 1) + ".png";
-        }
-
-        const string RegistryPath = @"Software\ScanPilotes";
-
-        /// <summary>Faux pour l'aperçu des écrans (tools\ui-preview), qui ne doit pas afficher le tutoriel tout seul.</summary>
-        public static bool ShowOnFirstLaunch = true;
-
-        public static bool Seen()
-        {
-            if (!ShowOnFirstLaunch) return true;
-            try
-            {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
-                    return k != null && k.GetValue("TutorielVu") != null;
-            }
-            catch
-            {
-                return true;   // en cas de doute, on ne l'impose pas
-            }
-        }
-
-        public static void MarkSeen()
-        {
-            try
-            {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))
-                    k.SetValue("TutorielVu", 1);
-            }
-            catch (Exception ex)
-            {
-                Log.Error("enregistrement du tutoriel vu", ex);
-            }
         }
     }
 }

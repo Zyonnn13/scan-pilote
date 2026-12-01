@@ -371,15 +371,14 @@ namespace ScanPilotes.Ui
             TabStop = true;
             Cursor = Cursors.Hand;
             Font = kind == ButtonKind.Primary ? Theme.ButtonFont : Theme.Body;
-            Height = Px(kind == ButtonKind.Primary ? 48 : kind == ButtonKind.SecondaryWide ? 40 : 32);
+            Height = Px(kind == ButtonKind.Secondary ? 32 : 40);
             AccessibleRole = AccessibleRole.PushButton;
             AccessibleName = text;
         }
 
         public int PreferredWidth(int available)
         {
-            if (_kind == ButtonKind.Primary) return Math.Min(Px(320), available);
-            if (_kind == ButtonKind.SecondaryWide) return available;
+            if (_kind != ButtonKind.Secondary) return Math.Min(available, Math.Max(Px(140), Measure(Text, Font).Width + Px(48)));
             return Math.Min(available, Measure(Text, Font).Width + Px(32) + 2);
         }
 
@@ -497,7 +496,7 @@ namespace ScanPilotes.Ui
     class HBox : Panel, IMeasurable
     {
         readonly int _gap;
-        public bool LeftAligned;
+        public bool LeftAligned, RightAligned;
 
         public HBox(int gap)
         {
@@ -525,7 +524,7 @@ namespace ScanPilotes.Ui
                 total += w;
             }
             total += _gap * Math.Max(0, widths.Count - 1);
-            int x = LeftAligned ? 0 : Math.Max(0, (Width - total) / 2);
+            int x = LeftAligned ? 0 : RightAligned ? Math.Max(0, Width - total) : Math.Max(0, (Width - total) / 2);
             int i = 0;
             foreach (Control c in Controls)
             {
@@ -569,7 +568,7 @@ namespace ScanPilotes.Ui
             return Math.Min(available, TextX + Measure(Text, Font).Width + Px(6));
         }
 
-        public bool AlignLeft { get { return false; } }
+        public bool AlignLeft { get { return true; } }
 
         public int MeasureHeight(int width)
         {
@@ -664,7 +663,7 @@ namespace ScanPilotes.Ui
         }
 
         public int PreferredWidth(int available) { return _size; }
-        public bool AlignLeft { get { return false; } }
+        public bool AlignLeft { get { return true; } }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -676,19 +675,6 @@ namespace ScanPilotes.Ui
                 case HeaderBadge.Success: Icons.Badge(e.Graphics, box, Theme.Green, Glyph.Check, 0.6f, 2.22f); break;
                 case HeaderBadge.Failure: Icons.Badge(e.Graphics, box, Theme.Red, Glyph.Cross, 0.55f, 2.42f); break;
             }
-        }
-    }
-
-    /// <summary>L'icône de l'app en grand (accueil).</summary>
-    class AppIconControl : Part, IFixedWidth
-    {
-        public AppIconControl() { Height = Px(96); }
-        public int PreferredWidth(int available) { return Px(96); }
-        public bool AlignLeft { get { return false; } }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Icons.AppIcon(e.Graphics, new RectangleF(0, 0, Width, Height));
         }
     }
 
@@ -739,23 +725,202 @@ namespace ScanPilotes.Ui
 
     // ───────────────────────────── Progression et messages ─────────────────────────────
 
+    enum StepState { Upcoming, Current, Done }
+
+    /// <summary>
+    /// Barre de gauche : nom de l'app, les 4 étapes (Analyse → Résultat → Installation → Terminé)
+    /// avec celle en cours en couleur, et des liens en bas.
+    /// </summary>
+    class StepSidebar : Panel
+    {
+        public static readonly string[] Names = { "Analyse", "Résultat", "Installation", "Terminé" };
+        readonly SidebarTitle _title = new SidebarTitle();
+        readonly StepItem[] _items = new StepItem[Names.Length];
+        readonly List<Control> _links = new List<Control>();
+
+        public StepSidebar()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
+                   | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
+            BackColor = Theme.Surface;
+            AccessibleRole = AccessibleRole.Grouping;
+            AccessibleName = "Étapes";
+            for (int i = 0; i < Names.Length; i++) _items[i] = new StepItem(i + 1, Names[i]);
+            SuspendLayout();
+            Controls.Add(_title);
+            foreach (StepItem item in _items) Controls.Add(item);
+            ResumeLayout(false);
+        }
+
+        /// <summary>Étape en cours (0 = Analyse … 3 = Terminé), -1 pour n'en montrer aucune.</summary>
+        public void SetStep(int current)
+        {
+            for (int i = 0; i < _items.Length; i++)
+                _items[i].State = current < 0 ? StepState.Upcoming
+                                : i < current ? StepState.Done : i == current ? StepState.Current : StepState.Upcoming;
+        }
+
+        /// <summary>Liens en bas de la barre (« Voir le détail »…), du haut vers le bas.</summary>
+        public void SetLinks(params Control[] links)
+        {
+            foreach (Control c in _links)
+            {
+                Controls.Remove(c);
+                c.Dispose();
+            }
+            _links.Clear();
+            foreach (Control c in links)
+                if (c != null)
+                {
+                    _links.Add(c);
+                    Controls.Add(c);
+                }
+            PerformLayout();
+            Invalidate(true);
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            int pad = Theme.Px(20), w = Math.Max(10, Width - 2 * pad);
+            _title.SetBounds(pad, Theme.Px(22), w, Theme.Px(28));
+            int y = Theme.Px(80);
+            foreach (StepItem item in _items)
+            {
+                item.SetBounds(pad, y, w, Theme.Px(40));
+                y += Theme.Px(44);
+            }
+            int bottom = Height - Theme.Px(18);
+            for (int i = _links.Count - 1; i >= 0; i--)
+            {
+                Control c = _links[i];
+                var f = c as IFixedWidth;
+                int cw = f != null ? Math.Min(w, f.PreferredWidth(w)) : w;
+                c.SetBounds(pad, bottom - c.Height, cw, c.Height);
+                bottom -= c.Height + Theme.Px(2);
+            }
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Theme.Surface);
+            using (var pen = new Pen(Theme.Border)) e.Graphics.DrawLine(pen, Width - 1, 0, Width - 1, Height);
+        }
+    }
+
+    class SidebarTitle : Part
+    {
+        public SidebarTitle()
+        {
+            AccessibleRole = AccessibleRole.StaticText;
+            AccessibleName = "Scan Pilotes";
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int icon = Px(26);
+            Icons.AppIcon(g, new RectangleF(0, (Height - icon) / 2f, icon, icon));
+            TextRenderer.DrawText(g, "Scan Pilotes", Theme.Section, new Rectangle(icon + Px(10), 0, Width - icon - Px(10), Height),
+                                  Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+        }
+    }
+
+    /// <summary>Une étape de la barre de gauche : pastille numérotée (ou coche) et nom.</summary>
+    class StepItem : Part
+    {
+        readonly int _number;
+        readonly string _name;
+        StepState _state;
+
+        public StepItem(int number, string name)
+        {
+            _number = number;
+            _name = name;
+            AccessibleRole = AccessibleRole.StaticText;
+            UpdateAccessibleName();
+        }
+
+        public StepState State
+        {
+            get { return _state; }
+            set
+            {
+                if (_state == value) return;
+                _state = value;
+                UpdateAccessibleName();
+                Invalidate();
+            }
+        }
+
+        void UpdateAccessibleName()
+        {
+            AccessibleName = "Étape " + _number + " : " + _name + (_state == StepState.Done ? ", terminée"
+                           : _state == StepState.Current ? ", en cours" : "");
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int d = Px(26);
+            var dot = new RectangleF(1, (Height - d) / 2f, d - 2, d - 2);
+            Color text;
+            if (_state == StepState.Current)
+            {
+                using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, dot);
+                TextRenderer.DrawText(g, _number.ToString(), Theme.ItemTitle, Rectangle.Round(dot), Theme.OnAccent,
+                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                text = Theme.Text;
+            }
+            else if (_state == StepState.Done)
+            {
+                using (var p = new Pen(Theme.GreenText, Math.Max(1.5f, Px(2)))) g.DrawEllipse(p, dot);
+                float k = dot.Width / 24f;
+                using (var p = new Pen(Theme.GreenText, Math.Max(2f, 2.4f * k)))
+                {
+                    p.StartCap = LineCap.Round;
+                    p.EndCap = LineCap.Round;
+                    p.LineJoin = LineJoin.Round;
+                    g.DrawLines(p, new[]
+                    {
+                        new PointF(dot.X + 7 * k, dot.Y + 12.5f * k), new PointF(dot.X + 10.5f * k, dot.Y + 16 * k),
+                        new PointF(dot.X + 17.5f * k, dot.Y + 8.5f * k),
+                    });
+                }
+                text = Theme.GreenText;
+            }
+            else
+            {
+                using (var p = new Pen(Theme.Neutral, Math.Max(1.5f, Px(1.5f)))) g.DrawEllipse(p, dot);
+                TextRenderer.DrawText(g, _number.ToString(), Theme.Body, Rectangle.Round(dot), Theme.TextSecondary,
+                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                text = Theme.TextSecondary;
+            }
+            TextRenderer.DrawText(g, _name, _state == StepState.Current ? Theme.ItemTitle : Theme.Body,
+                                  new Rectangle(d + Px(12), 0, Width - d - Px(12), Height), text,
+                                  TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+        }
+    }
+
     /// <summary>Dessin du tutoriel, dans une carte aux coins arrondis.</summary>
-    class TutorialImage : Part, IFixedWidth
+    class TutorialImage : Part, IFixedWidth, IMeasurable
     {
         readonly Image _image;
 
         public TutorialImage(Image image, string description)
         {
             _image = image;
-            Height = Px(280);
+            Height = Px(300);
             AccessibleRole = AccessibleRole.Graphic;
             AccessibleName = description;
         }
 
-        public int PreferredWidth(int available)
+        public int PreferredWidth(int available) { return Math.Min(available, Px(380)); }
+
+        public int MeasureHeight(int width)
         {
-            if (_image == null) return Math.Min(available, Px(320));
-            return Math.Min(available, Height * _image.Width / _image.Height);
+            return _image == null ? Px(300) : width * _image.Height / _image.Width;
         }
 
         public bool AlignLeft { get { return false; } }

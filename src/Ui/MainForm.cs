@@ -28,7 +28,8 @@ namespace ScanPilotes.Ui
         const string ReminderText = "Me prévenir chaque semaine s’il y a des mises à jour";
 
         readonly VBox _header, _body, _footer;
-        readonly Panel _bodyHost;
+        readonly Panel _bodyHost, _main;
+        readonly StepSidebar _sidebar;
         readonly ThinScrollBar _scrollBar;
         readonly bool _autoScan;
         bool _installOnShow;
@@ -90,10 +91,21 @@ namespace ScanPilotes.Ui
             _footer.Dock = DockStyle.Bottom;
             _footer.BackColor = Theme.WindowBg;
 
-            // Ordre d'ajout : le corps (Fill) d'abord, pour qu'il prenne la place laissée par l'en-tête et le pied.
-            Controls.Add(_bodyHost);
-            Controls.Add(_header);
-            Controls.Add(_footer);
+            // À droite, la zone de l'écran affiché. Ordre d'ajout : le corps (Fill) d'abord,
+            // pour qu'il prenne la place laissée par l'en-tête et le pied.
+            _main = new Panel();
+            _main.Dock = DockStyle.Fill;
+            _main.BackColor = Theme.WindowBg;
+            _main.Controls.Add(_bodyHost);
+            _main.Controls.Add(_header);
+            _main.Controls.Add(_footer);
+
+            // À gauche, la barre des étapes.
+            _sidebar = new StepSidebar();
+            _sidebar.Dock = DockStyle.Left;
+
+            Controls.Add(_main);
+            Controls.Add(_sidebar);
             ApplyContentWidths();
 
             _body.ScrollChanged += delegate
@@ -114,9 +126,9 @@ namespace ScanPilotes.Ui
         void ApplySizes()
         {
             Rectangle area = Screen.FromControl(this).WorkingArea;
-            int height = Math.Min(Theme.Px(680), area.Height - Theme.Px(60));
+            int height = Math.Min(Theme.Px(540), area.Height - Theme.Px(60));
             MinimumSize = Size.Empty;
-            ClientSize = new Size(Math.Min(Theme.Px(500), area.Width - 40), height);
+            ClientSize = new Size(Math.Min(Theme.Px(800), area.Width - 40), height);
             ApplyMinimumSize();
         }
 
@@ -124,15 +136,16 @@ namespace ScanPilotes.Ui
         void ApplyMinimumSize()
         {
             Rectangle area = Screen.FromControl(this).WorkingArea;
-            MinimumSize = new Size(Math.Min(Theme.Px(420), area.Width - 40), Math.Min(Theme.Px(560), area.Height - 40));
+            MinimumSize = new Size(Math.Min(Theme.Px(640), area.Width - 40), Math.Min(Theme.Px(460), area.Height - 40));
         }
 
         void ApplyContentWidths()
         {
-            _body.MaxContentWidth = Theme.Px(440);
-            _header.MaxContentWidth = Theme.Px(440);
-            _footer.MaxContentWidth = Theme.Px(440);
-            _footer.Padding = new Padding(Theme.Px(30), Theme.Px(16), Theme.Px(30), Theme.Px(24));
+            if (_sidebar != null) _sidebar.Width = Theme.Px(200);
+            _body.MaxContentWidth = Theme.Px(560);
+            _header.MaxContentWidth = Theme.Px(560);
+            _footer.MaxContentWidth = 0;
+            _footer.Padding = new Padding(Theme.Px(32), Theme.Px(14), Theme.Px(28), Theme.Px(18));
         }
 
         void LoadIcon()
@@ -170,7 +183,6 @@ namespace ScanPilotes.Ui
             else
             {
                 if (_autoScan) StartScan();
-                else if (!Tutorial.Seen()) ShowTutorial(0);   // première ouverture
                 CheckForUpdateInBackground();
             }
         }
@@ -180,65 +192,76 @@ namespace ScanPilotes.Ui
         void ShowHome()
         {
             _redraw = ShowHome;
-            TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque.",
-                                  Theme.Intro, Theme.TextSecondary, true);
-            intro.MaxTextWidth = Theme.Px(380);
+            Nav(0, new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false));
+            TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque. " +
+                                  "Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false);
+            intro.MaxTextWidth = Theme.Px(460);
 
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
-                    new AppIconControl(),
-                    Gap(Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, true), 28),
+                    Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, false),
                     Gap(intro, 10),
+                    Gap(Txt("Rien n’est installé sans ton accord.", Theme.Body, Theme.TextSecondary, false), 18),
                     _update == null ? null : Gap(new NoteRow(
                         "Une nouvelle version de Scan Pilotes est disponible (" + _update.Version + ").",
                         "Installer", ApplyUpdate), 24),
                 },
-                Theme.Px(24), true,
-                new Control[]
-                {
-                    Primary("Analyser mon PC", StartScan),
-                    Gap(Txt("Rien n’est installé sans ton accord.", Theme.Caption, Theme.TextSecondary, true), 12),
-                    Gap(Links(new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false)), 4),
-                });
+                Theme.Px(40), false,
+                Bar(Primary("Analyser mon PC", StartScan)));
         }
 
-        // ───────────────────────────── Tutoriel (première ouverture) ─────────────────────────────
+        /// <summary>Barre de gauche : étape en cours (-1 = aucune) et liens en bas.</summary>
+        void Nav(int step, params Control[] links)
+        {
+            _sidebar.SetStep(step);
+            _sidebar.SetLinks(links);
+        }
+
+        /// <summary>Pied de l'écran : liens puis bouton principal, alignés à droite.</summary>
+        static Control[] Bar(RoundButton primary, params LinkButton[] links)
+        {
+            var row = new HBox(Theme.Px(24));
+            row.RightAligned = true;
+            foreach (LinkButton l in links)
+                if (l != null) row.Controls.Add(l);
+            if (primary != null) row.Controls.Add(primary);
+            int h = 0;
+            foreach (Control c in row.Controls) h = Math.Max(h, c.Height);
+            row.Height = h;
+            return new Control[] { row };
+        }
+
+        // ───────────────────────────── Tutoriel (« Comment ça marche ? ») ─────────────────────────────
 
         void ShowTutorial(int index)
         {
             _redraw = () => ShowTutorial(index);
+            Nav(-1);
             Tutorial.Step step = Tutorial.Steps[index];
             bool last = index == Tutorial.Steps.Length - 1;
 
             TextBlock text = Txt(step.Text, Theme.Intro, Theme.TextSecondary, true);
-            text.MaxTextWidth = Theme.Px(380);
+            text.MaxTextWidth = Theme.Px(460);
             TextBlock title = Txt(step.Title, Theme.Title, Theme.Text, true);
-            title.MaxTextWidth = Theme.Px(400);
-
-            var links = new List<LinkButton>();
-            if (index > 0) links.Add(new LinkButton("Précédent", () => ShowTutorial(index - 1), false));
-            if (!last) links.Add(new LinkButton("Passer", EndTutorial, false));
+            title.MaxTextWidth = Theme.Px(540);
 
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
                     new TutorialImage(LoadImage(Tutorial.ImageResource(index)), step.Title),
-                    Gap(new StepDots(Tutorial.Steps.Length, index), 20),
-                    Gap(title, 20),
-                    Gap(text, 8),
+                    Gap(new StepDots(Tutorial.Steps.Length, index), 16),
+                    Gap(title, 14),
+                    Gap(text, 6),
                 },
-                Theme.Px(24), true,
-                new Control[]
-                {
-                    last ? Primary("C’est parti" + Nbsp + "!", EndTutorial) : Primary("Suivant", () => ShowTutorial(index + 1)),
-                    links.Count > 0 ? Gap(Links(links.ToArray()), 12) : null,
-                });
+                Theme.Px(20), true,
+                Bar(last ? Primary("C’est parti" + Nbsp + "!", EndTutorial) : Primary("Suivant", () => ShowTutorial(index + 1)),
+                    last ? null : new LinkButton("Passer", EndTutorial, false),
+                    index > 0 ? new LinkButton("Précédent", () => ShowTutorial(index - 1), false) : null));
         }
 
         void EndTutorial()
         {
-            Tutorial.MarkSeen();
             ShowHome();
         }
 
@@ -313,17 +336,17 @@ namespace ScanPilotes.Ui
                 card.Controls.Add(rows[i]);
             }
 
+            Nav(0);
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
-                    new AnalyseIcon(),
-                    Gap(Txt("Analyse en cours…", Theme.Title, Theme.Text, true), 20),
-                    Gap(Txt("Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, true), 8),
-                    Gap(progress, 28),
+                    Txt("Analyse en cours…", Theme.Title, Theme.Text, false),
+                    Gap(Txt("Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false), 8),
+                    Gap(progress, 24),
                     Gap(card, 20),
                 },
-                Theme.Px(24), true,
-                new Control[] { Links(new LinkButton("Annuler", CancelScan, false)) });
+                Theme.Px(40), false,
+                Bar(null, new LinkButton("Annuler", CancelScan, false)));
             progress.Value = 0.05f;
 
             int finished = 0;
@@ -395,31 +418,29 @@ namespace ScanPilotes.Ui
                 sub = "Windows, les pilotes et tes applications sont à jour. Rien à faire" + Nbsp + "!";
             }
 
-            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, true);
-            subBlock.MaxTextWidth = Theme.Px(400);
+            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
+            subBlock.MaxTextWidth = Theme.Px(480);
 
+            Nav(1, new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false));
             var body = new List<Control>
             {
-                new BadgeIcon(badge, scrolls ? 56 : 72),
-                Gap(Txt(title, Theme.Title, Theme.Text, true), 20),
-                string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 8),
+                new BadgeIcon(badge, 48),
+                Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
+                string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 6),
                 Gap(new TileRow(
                     Tile("Windows", OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked),
                     Tile("Pilotes", OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked),
                     Tile("Applications", OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked)),
-                    scrolls ? 24 : 28),
+                    20),
             };
             foreach (UpdateItem error in errors)
                 body.Add(Gap(new NoteRow(error.Reason, "Réessayer", StartScan), 12));
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
-            if (clean) body.Add(Gap(ReminderToggle(), 24));
+            if (clean) body.Add(Gap(ReminderToggle(), 20));
 
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), !scrolls,
-                new Control[]
-                {
-                    auto.Count > 0 ? Primary("Tout mettre à jour", StartInstall) : Primary("Fermer", Close),
-                    Gap(Links(new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false)), 12),
-                });
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,
+                Bar(auto.Count > 0 ? Primary("Tout mettre à jour", StartInstall) : Primary("Fermer", Close),
+                    new LinkButton("Relancer l’analyse", StartScan, false)));
         }
 
         static TileInfo Tile(string label, OutlineIcon icon, int count, bool isChecked)
@@ -551,9 +572,10 @@ namespace ScanPilotes.Ui
             tips.Add(new DetailRow("Version de Scan Pilotes", AppUpdate.Current.ToString(3), Theme.TextSecondary, null, null));
             AddSection(body, "Pour aller plus loin", null, tips);
 
-            SetScreen(header, new Padding(Theme.Px(30), Theme.Px(12), Theme.Px(30), Theme.Px(16)),
+            _sidebar.SetLinks();   // l'étape en cours ne change pas : on revient où on était
+            SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
                 body.ToArray(), 0, false,
-                new Control[] { Wide("Enregistrer un rapport sur le Bureau", SaveReport) });
+                Bar(Wide("Enregistrer un rapport sur le Bureau", SaveReport)));
         }
 
         void AddSection(List<Control> body, string title, string count, IEnumerable<Control> rows)
@@ -684,6 +706,7 @@ namespace ScanPilotes.Ui
                 first = false;
             }
 
+            Nav(2);
             SetScreen(
                 new Control[]
                 {
@@ -692,7 +715,7 @@ namespace ScanPilotes.Ui
                     Gap(progress, 14),
                     Gap(new InfoBanner("Tu peux continuer à utiliser ton PC, mais ne l’éteins pas."), 14),
                 },
-                new Padding(Theme.Px(30), Theme.Px(20), Theme.Px(30), Theme.Px(16)),
+                new Padding(Theme.Px(32), Theme.Px(32), Theme.Px(32), Theme.Px(16)),
                 new Control[] { card }, 0, false, null);
             progress.Value = 0.03f;
             return rows;
@@ -728,14 +751,14 @@ namespace ScanPilotes.Ui
                     + (s.Failed == 1 ? "1 n’a pas pu s’installer." : s.Failed + " n’ont pas pu s’installer.");
             }
 
-            bool scrolls = failed.Count > 0 || todos.Count > 0;
-            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, true);
-            subBlock.MaxTextWidth = Theme.Px(400);
+            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
+            subBlock.MaxTextWidth = Theme.Px(480);
+            Nav(3, new LinkButton("Voir le détail", () => ShowDetail(ShowDone), false));
             var body = new List<Control>
             {
-                new BadgeIcon(s.Failed == 0 ? HeaderBadge.Success : HeaderBadge.Almost, scrolls ? 56 : 72),
-                Gap(Txt(title, Theme.Title, Theme.Text, true), 20),
-                Gap(subBlock, 8),
+                new BadgeIcon(s.Failed == 0 ? HeaderBadge.Success : HeaderBadge.Almost, 48),
+                Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
+                Gap(subBlock, 6),
             };
 
             if (failed.Count > 0)
@@ -750,25 +773,17 @@ namespace ScanPilotes.Ui
                     card.Controls.Add(row);
                     first = false;
                 }
-                body.Add(Gap(card, 24));
+                body.Add(Gap(card, 20));
                 body.Add(Gap(Txt(reboot ? "Redémarre ton PC, puis relance Scan Pilotes pour réessayer."
                                         : "Relance Scan Pilotes pour réessayer.",
-                                 Theme.Caption, Theme.TextSecondary, true), 12));
+                                 Theme.Body, Theme.TextSecondary, false), 10));
             }
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
-            body.Add(Gap(ReminderToggle(), 24));
+            body.Add(Gap(ReminderToggle(), 20));
 
-            var links = new List<LinkButton>();
-            if (reboot) links.Add(new LinkButton("Plus tard", Close, false));
-            else links.Add(new LinkButton("Relancer l’analyse", StartScan, false));
-            links.Add(new LinkButton("Voir le détail", () => ShowDetail(ShowDone), false));
-
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), !scrolls,
-                new Control[]
-                {
-                    reboot ? Primary("Redémarrer maintenant", AskRestart) : Primary("Fermer", Close),
-                    Gap(Links(links.ToArray()), 12),
-                });
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,
+                Bar(reboot ? Primary("Redémarrer maintenant", AskRestart) : Primary("Fermer", Close),
+                    reboot ? new LinkButton("Plus tard", Close, false) : new LinkButton("Relancer l’analyse", StartScan, false)));
         }
 
         // ───────────────────────────── Actions ─────────────────────────────
@@ -785,15 +800,16 @@ namespace ScanPilotes.Ui
         {
             _redraw = null;
             _installing = true;
-            TextBlock status = Txt("Préparation…", Theme.Intro, Theme.TextSecondary, true);
+            TextBlock status = Txt("Préparation…", Theme.Intro, Theme.TextSecondary, false);
+            Nav(0);
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
-                    new AnalyseIcon(),
-                    Gap(Txt("Installation de l’outil des applications…", Theme.Title, Theme.Text, true), 20),
+                    Txt("Installation de l’outil des applications…", Theme.Title, Theme.Text, false),
                     Gap(status, 8),
+                    Gap(new AnalyseIcon(), 32),
                 },
-                Theme.Px(24), true, null);
+                Theme.Px(40), false, null);
 
             string link = item.Link;
             var thread = new Thread(() =>
@@ -1005,7 +1021,7 @@ namespace ScanPilotes.Ui
         void FitBars()
         {
             // (Visible se relit à false tant que la fenêtre n'est pas affichée : on garde donc l'état dans des variables.)
-            int w = ClientSize.Width;
+            int w = _main.ClientSize.Width;
             bool hasHeader = _header.Controls.Count > 0;
             bool hasFooter = _footer.Controls.Count > 0;
             _header.Visible = hasHeader;
@@ -1028,7 +1044,7 @@ namespace ScanPilotes.Ui
             Fill(_header, header);
             _header.Padding = headerPadding;
             Fill(_body, body);
-            _body.Padding = new Padding(Theme.Px(30), bodyTop, Theme.Px(30), Theme.Px(24));
+            _body.Padding = new Padding(Theme.Px(32), bodyTop, Theme.Px(32), Theme.Px(24));
             _body.CenterVertically = center;
             _body.ResetScroll();
             Fill(_footer, footer);
@@ -1041,9 +1057,10 @@ namespace ScanPilotes.Ui
             PlaceScrollBar();
             Invalidate(true);
 
-            // Au clavier, le premier Tab arrive sur le bouton principal.
-            foreach (Control c in _footer.Controls)
-                if (c is RoundButton) { ActiveControl = c; break; }
+            // Au clavier, le premier Tab arrive sur le bouton principal (dans la barre du bas).
+            foreach (Control row in _footer.Controls)
+                foreach (Control c in row.Controls)
+                    if (c is RoundButton) ActiveControl = c;
         }
 
         static void Fill(VBox box, Control[] controls)
@@ -1100,11 +1117,6 @@ namespace ScanPilotes.Ui
             b.Margin = Padding.Empty;
             b.Click += delegate { onClick(); };
             return b;
-        }
-
-        static HBox Links(params LinkButton[] links)
-        {
-            return Links(links, false);
         }
 
         static HBox Links(LinkButton link, bool leftAligned)

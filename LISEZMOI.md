@@ -10,7 +10,7 @@ Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail blo
 
 **Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée par un éditeur reconnu, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
 
-**À la première ouverture**, l'app montre elle-même un petit tutoriel en 6 étapes (bouton « Suivant », ou « Passer »). On peut le revoir avec « Comment ça marche ? » sur l'accueil.
+Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → Résultat → Installation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
 
 **Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-8.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`, qui refait aussi les dessins de l'app (`assets\tuto`, à recompiler ensuite).
 
@@ -97,7 +97,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 
 ## Design
 
-L'interface suit la maquette faite avec Claude Design (canvas « Scan Pilotes ») : couleurs, tailles, espacements et icônes viennent de sa fiche de style. Elle est utilisable au clavier (Tab, Entrée, Espace), lisible par un lecteur d'écran, et reste nette quand on déplace la fenêtre sur un écran plus ou moins agrandi.
+Les couleurs, polices et icônes viennent de la maquette faite avec Claude Design (canvas « Scan Pilotes »). La mise en page est celle d'un assistant d'installation : fenêtre large, barre des étapes à gauche, contenu à droite, boutons en bas à droite. Elle est utilisable au clavier (Tab, Entrée, Espace), lisible par un lecteur d'écran, et reste nette quand on déplace la fenêtre sur un écran plus ou moins agrandi.
 
 Accessibilité :
 - tous les textes ont un contraste d'au moins 4,5:1 avec leur fond (clair et sombre), et un état n'est jamais indiqué par la couleur seule (coche, croix, point d'exclamation + texte) ;
