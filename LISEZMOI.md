@@ -79,7 +79,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 
 - `build.ps1` crée `dist\ScanPilotes.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque).
 - `test.ps1` lance les tests automatiques (lecture du tableau de winget, versions NVIDIA, identifiants matériels, rappel, numéros de version…).
-- `preview.ps1` affiche un écran avec de fausses données : `home`, `b` (choses à faire), `c` (tout à jour), `d` (non vérifié), `install`, `done`, `detail`, et `dark` pour le mode sombre.
+- `preview.ps1` affiche un écran avec de fausses données : `home`, `b` (choses à faire), `c` (tout à jour), `d` (non vérifié), `install`, `done`, `detail`, et `dark` pour le mode sombre, `contraste` pour le contraste élevé, `texte150` pour le texte agrandi à 150 %.
 
 ## Options de lancement
 
@@ -93,7 +93,12 @@ Rien à installer : le compilateur C# fait partie de Windows.
 
 ## Design
 
-L'interface suit la maquette faite avec Claude Design (canvas « Scan Pilotes ») : couleurs, tailles, espacements et icônes viennent de sa fiche de style. Elle est utilisable au clavier (Tab, Entrée, Espace), lisible par un lecteur d'écran, et reste nette quand on déplace la fenêtre sur un écran plus ou moins agrandi. Les captures sont dans `captures\`.
+L'interface suit la maquette faite avec Claude Design (canvas « Scan Pilotes ») : couleurs, tailles, espacements et icônes viennent de sa fiche de style. Elle est utilisable au clavier (Tab, Entrée, Espace), lisible par un lecteur d'écran, et reste nette quand on déplace la fenêtre sur un écran plus ou moins agrandi.
+
+Accessibilité :
+- tous les textes ont un contraste d'au moins 4,5:1 avec leur fond (clair et sombre), et un état n'est jamais indiqué par la couleur seule (coche, croix, point d'exclamation + texte) ;
+- les **thèmes à contraste élevé** de Windows sont suivis : l'app prend leurs couleurs ;
+- le réglage **Taille du texte** de Windows (Paramètres → Accessibilité) agrandit toute l'interface, sans dépasser de l'écran. Les captures sont dans `captures\`.
 
 ## Organisation du code
 

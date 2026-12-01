@@ -113,10 +113,18 @@ namespace ScanPilotes.Ui
 
         void ApplySizes()
         {
-            int height = Math.Min(Theme.Px(680), Screen.FromControl(this).WorkingArea.Height - Theme.Px(60));
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            int height = Math.Min(Theme.Px(680), area.Height - Theme.Px(60));
             MinimumSize = Size.Empty;
-            ClientSize = new Size(Theme.Px(500), height);
-            MinimumSize = new Size(Theme.Px(420), Theme.Px(560));
+            ClientSize = new Size(Math.Min(Theme.Px(500), area.Width - 40), height);
+            ApplyMinimumSize();
+        }
+
+        /// <summary>Taille minimale, sans dépasser l'écran (texte de Windows agrandi à 200 % sur un petit écran…).</summary>
+        void ApplyMinimumSize()
+        {
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            MinimumSize = new Size(Math.Min(Theme.Px(420), area.Width - 40), Math.Min(Theme.Px(560), area.Height - 40));
         }
 
         void ApplyContentWidths()
@@ -135,6 +143,24 @@ namespace ScanPilotes.Ui
                     if (s != null) Icon = new Icon(s);
             }
             catch { }
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            // Windows a centré la fenêtre avant qu'elle ait sa vraie taille : on la recentre,
+            // et on la garde entière au-dessus de la barre des tâches.
+            if (StartPosition == FormStartPosition.CenterScreen) CenterToScreen();
+            KeepOnScreen();
+        }
+
+        void KeepOnScreen()
+        {
+            Rectangle area = Screen.FromControl(this).WorkingArea;
+            int w = Math.Min(Width, area.Width), h = Math.Min(Height, area.Height);
+            int x = Math.Max(area.Left, Math.Min(Left, area.Right - w));
+            int y = Math.Max(area.Top, Math.Min(Top, area.Bottom - h));
+            Bounds = new Rectangle(x, y, w, h);
         }
 
         protected override void OnShown(EventArgs e)
@@ -845,9 +871,10 @@ namespace ScanPilotes.Ui
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try
+            // Windows 11 : barre de titre de la même couleur que la fenêtre, claire ou sombre.
+            // En contraste élevé, Windows garde ses propres couleurs de barre de titre.
+            if (!Theme.HighContrast) try
             {
-                // Windows 11 : barre de titre de la même couleur que la fenêtre, claire ou sombre.
                 int dark = Theme.Dark ? 1 : 0;
                 DwmSetWindowAttribute(Handle, 20, ref dark, 4);
                 int caption = ColorTranslator.ToWin32(Theme.WindowBg);
@@ -861,7 +888,7 @@ namespace ScanPilotes.Ui
             try
             {
                 float scale = GetDpiForWindow(Handle) / 96f;
-                if (scale > 0 && Math.Abs(scale - Theme.Scale) > 0.01f) Rescale(scale, null);
+                if (scale > 0 && Math.Abs(scale - Theme.DpiScale) > 0.01f) Rescale(scale, null);
             }
             catch { }
         }
@@ -883,14 +910,15 @@ namespace ScanPilotes.Ui
         /// <summary>Fenêtre passée sur un écran d'agrandissement différent : on redessine tout à la bonne taille.</summary>
         void Rescale(float scale, Rectangle? suggested)
         {
-            Log.Write("Agrandissement de l'écran : " + Math.Round(scale * 100) + " %");
+            Log.Write("Agrandissement de l'écran : " + Math.Round(scale * 100) + " %"
+                      + (Theme.TextScale != 1f ? ", taille du texte : " + Math.Round(Theme.TextScale * 100) + " %" : ""));
             Theme.SetScale(scale);
             Font = Theme.Body;
             if (suggested.HasValue)
             {
                 MinimumSize = Size.Empty;
                 Bounds = suggested.Value;
-                MinimumSize = new Size(Theme.Px(420), Theme.Px(560));
+                ApplyMinimumSize();
             }
             else
             {

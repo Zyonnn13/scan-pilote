@@ -635,7 +635,8 @@ namespace ScanPilotes.Ui
                 else
                 {
                     using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, path);
-                    using (var p = new Pen(_hover ? Theme.TextSecondary : Theme.ControlBorder)) g.DrawPath(p, path);
+                    // Contour assez foncé pour qu'on voie la case (contraste d'au moins 3:1 avec le fond).
+                    using (var p = new Pen(_hover ? Theme.Text : Theme.Neutral, Math.Max(1f, Theme.Scale))) g.DrawPath(p, path);
                 }
             }
             DrawText(g, Text, Font, new Rectangle(TextX, Px(4) + (Box - Font.Height) / 2, Width - TextX, Height), Theme.TextSecondary, Wrapped);

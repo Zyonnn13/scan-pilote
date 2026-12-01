@@ -21,7 +21,9 @@ static class Preview
         string screen = args.Length > 0 ? args[0] : "b";
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Theme.Init(args.Contains("dark"));
+        float? text = null;
+        if (args.Contains("texte150")) text = 1.5f;
+        Theme.Init(args.Contains("dark"), args.Contains("contraste") ? true : (bool?)null, text);
         var form = new MainForm(false);
         ScanResult r = Fake(screen);
         typeof(MainForm).GetField("_scan", F).SetValue(form, r);

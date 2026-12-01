@@ -11,9 +11,15 @@ namespace ScanPilotes.Ui
     /// </summary>
     static class Theme
     {
-        /// <summary>Facteur d'agrandissement de l'écran (1 = 100 %, 1.5 = 150 %…).</summary>
+        /// <summary>Facteur d'agrandissement total : écran × taille du texte de Windows (1 = 100 %).</summary>
         public static float Scale = 1f;
+        /// <summary>Agrandissement de l'écran seul (1.5 = 150 %).</summary>
+        public static float DpiScale = 1f;
+        /// <summary>Réglage « Taille du texte » de Windows (Accessibilité), de 1 à 2,25.</summary>
+        public static float TextScale = 1f;
         public static bool Dark;
+        /// <summary>Un thème à contraste élevé de Windows est actif : on utilise ses couleurs.</summary>
+        public static bool HighContrast;
 
         public static Color WindowBg, Surface, Border, ControlBorder, Separator, Text, TextSecondary;
         public static Color Accent, AccentHover, AccentPressed, OnAccent, OnAccentPressed, AccentLight;
@@ -28,7 +34,9 @@ namespace ScanPilotes.Ui
         static extern uint GetDpiForSystem();
 
         /// <param name="forceDark">true/false pour forcer un mode, null pour suivre Windows.</param>
-        public static void Init(bool? forceDark)
+        /// <param name="forceHighContrast">Pour l'aperçu des écrans : forcer le contraste élevé (null = suivre Windows).</param>
+        /// <param name="forceTextScale">Pour l'aperçu des écrans : forcer la taille du texte (null = suivre Windows).</param>
+        public static void Init(bool? forceDark, bool? forceHighContrast = null, float? forceTextScale = null)
         {
             float scale;
             try
@@ -48,9 +56,18 @@ namespace ScanPilotes.Ui
                 }
             }
 
-            Dark = forceDark ?? SystemUsesDarkTheme();
-            if (Dark) DarkPalette();
-            else LightPalette();
+            TextScale = forceTextScale ?? SystemTextScale();
+            HighContrast = forceHighContrast ?? (forceDark == null && System.Windows.Forms.SystemInformation.HighContrast);
+            if (HighContrast)
+            {
+                HighContrastPalette();
+            }
+            else
+            {
+                Dark = forceDark ?? SystemUsesDarkTheme();
+                if (Dark) DarkPalette();
+                else LightPalette();
+            }
             SetScale(scale);
         }
 
@@ -58,9 +75,10 @@ namespace ScanPilotes.Ui
         /// Change l'agrandissement (fenêtre déplacée sur un écran à 150 %…) et recrée les polices.
         /// Les polices sont créées en pixels pour suivre l'écran où se trouve la fenêtre.
         /// </summary>
-        public static void SetScale(float scale)
+        public static void SetScale(float dpiScale)
         {
-            Scale = scale <= 0 ? 1f : scale;
+            DpiScale = dpiScale <= 0 ? 1f : dpiScale;
+            Scale = DpiScale * TextScale;
             Title = Pt("Segoe UI Semibold", 20f);
             Section = Pt("Segoe UI Semibold", 12f);
             Intro = Pt("Segoe UI", 11f);
@@ -83,6 +101,44 @@ namespace ScanPilotes.Ui
             Focus = C(0x1A1A1A); RowHover = C(0xF7F7F7); Disabled = C(0xC8C8C8);
             SecondaryHover = C(0xF7F7F7); SecondaryHoverBorder = C(0xC7C7C7);
             SecondaryPressed = C(0xEFEFEF); SecondaryPressedText = C(0x5C5C5C);
+        }
+
+        /// <summary>
+        /// Thème à contraste élevé de Windows : uniquement les couleurs choisies par l'utilisateur.
+        /// Orange, vert et rouge deviennent la couleur du texte : les icônes (coche, croix, point d'exclamation)
+        /// et les mots (« Installé », « Échec »…) portent déjà le sens.
+        /// </summary>
+        static void HighContrastPalette()
+        {
+            Color bg = SystemColors.Window, fg = SystemColors.WindowText, gray = SystemColors.GrayText;
+            Color hl = SystemColors.Highlight, onHl = SystemColors.HighlightText, link = SystemColors.HotTrack;
+            Dark = bg.GetBrightness() < 0.5f;
+            WindowBg = bg; Surface = bg; Border = fg; ControlBorder = fg; Separator = gray;
+            Text = fg; TextSecondary = fg;
+            Accent = hl; AccentHover = hl; AccentPressed = hl;
+            OnAccent = onHl; OnAccentPressed = onHl; AccentLight = bg;
+            Link = link; LinkHover = link; LinkPressed = link;
+            Orange = fg; OrangeText = fg; OrangeLight = bg;
+            Green = fg; GreenText = fg; Red = fg; RedText = fg;
+            Neutral = fg; Waiting = gray; Track = gray; OnBadge = bg;
+            Focus = fg; RowHover = bg; Disabled = gray;
+            SecondaryHover = bg; SecondaryHoverBorder = hl;
+            SecondaryPressed = bg; SecondaryPressedText = fg;
+        }
+
+        /// <summary>Paramètres → Accessibilité → Taille du texte (100 à 225 %).</summary>
+        static float SystemTextScale()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Accessibility"))
+                {
+                    object v = k != null ? k.GetValue("TextScaleFactor") : null;
+                    if (v is int) return Math.Max(100, Math.Min(225, (int)v)) / 100f;
+                }
+            }
+            catch { }
+            return 1f;
         }
 
         static void DarkPalette()
