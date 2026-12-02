@@ -182,6 +182,16 @@ namespace ScanPilotes.Ui
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            // Windows (ou un installateur) veut redémarrer pendant l'installation : on refuse.
+            if (_installing && e.CloseReason == CloseReason.WindowsShutDown)
+            {
+                e.Cancel = true;
+                _restartBlocked = true;
+                Log.Write("Redémarrage de Windows refusé : installation en cours");
+                return;
+            }
+            if (e.CloseReason != CloseReason.UserClosing)
+                Log.Write("Fenêtre fermée (" + e.CloseReason + ")");
             if (_installing && e.CloseReason == CloseReason.UserClosing)
             {
                 DialogResult answer = MessageBox.Show(this,

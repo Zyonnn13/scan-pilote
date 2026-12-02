@@ -51,8 +51,13 @@ namespace ScanPilotes.Ui
                 .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2)
                 .ToList();
             _installing = true;
+            _restartBlocked = false;
             _redraw = null;
             Log.Write("Installation : début (" + items.Count + " éléments)");
+
+            // Pas de redémarrage surprise pendant l'installation (installateur ou Windows).
+            RestartGuard.BlockWindow(Handle, true);
+            RestartGuard.Start();
 
             // Avant : un point de restauration ; après : les applis du Microsoft Store (pas comptées dans le bilan).
             var restore = new UpdateItem { Title = "Point de restauration (pour revenir en arrière si besoin)" };
@@ -109,8 +114,11 @@ namespace ScanPilotes.Ui
 
                 Log.Write(string.Format("Installation : fin — {0} réussie(s), {1} échec(s), redémarrage {2}",
                     summary.Succeeded, summary.Failed, summary.RebootRequired ? "nécessaire" : "non"));
+                RestartGuard.Stop();
+                if (RestartGuard.Aborted > 0) _restartBlocked = true;
                 Ui(() =>
                 {
+                    RestartGuard.BlockWindow(Handle, false);
                     _installing = false;
                     _install = summary;
                     _reminderOn = null;
@@ -197,6 +205,13 @@ namespace ScanPilotes.Ui
                 Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
                 Gap(subBlock, 6),
             };
+
+            // Prévenir : Windows redémarre de lui-même pour finir les mises à jour si on ne le fait pas.
+            if (reboot)
+                body.Add(Gap(new InfoBanner("Un redémarrage est nécessaire. Si tu ne le fais pas, Windows peut redémarrer tout seul " +
+                                            "(souvent la nuit ou en dehors de tes heures d’activité) : enregistre ton travail."), 16));
+            if (_restartBlocked)
+                body.Add(Gap(new InfoBanner("Un programme a voulu redémarrer le PC pendant l’installation : Scan Pilotes l’en a empêché."), 10));
 
             if (failed.Count > 0)
             {

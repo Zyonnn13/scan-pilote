@@ -252,7 +252,9 @@ namespace ScanPilotes
             {
                 bool ok;
                 Log.Write("Mode automatique : point de restauration — " + SafetySteps.CreateRestorePoint(out ok));
+                RestartGuard.Start();
                 summary = InstallEngine.Run(items, i => { });
+                RestartGuard.Stop();
                 SafetySteps.UpdateStoreApps(out ok);
             }
             Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), redémarrage {2}, {3} à faire",

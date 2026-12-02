@@ -54,6 +54,8 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 | Disque presque plein | espace libre | Bouton « Nettoyer » : vide les fichiers temporaires, puis ouvre le Nettoyage de disque de Windows (ni corbeille ni Téléchargements touchés) |
 | BIOS et pilotes du fabricant | marque du PC | Lien vers l'outil officiel (Lenovo Vantage, MyASUS, HP Support Assistant, Dell SupportAssist, Acer, MSI) dans « Voir le détail » |
 
+**Pendant l'installation**, l'app empêche le PC de redémarrer : elle annule les redémarrages programmés par un installateur et refuse ceux demandés à Windows (qui affiche « Installation des mises à jour en cours »). À la fin, si un redémarrage est nécessaire, elle prévient que Windows peut redémarrer tout seul plus tard.
+
 **Avant d'installer**, l'app crée un **point de restauration** Windows (Windows n'en garde qu'un par 24 h : le plus récent sert alors). Si une mise à jour pose problème : Démarrer → « Créer un point de restauration » → **Restauration du système**.
 
 **Choisir ce qu'on installe** : sur l'écran de résultat, « Choisir » affiche une case par mise à jour (toutes cochées par défaut). « Ne plus proposer » cache une appli pour les prochaines fois ; on la fait revenir dans **Voir le détail → Applis ignorées → Réafficher**.
