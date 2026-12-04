@@ -90,16 +90,16 @@ namespace ScanPilotes.Ui
 
         static void LightPalette()
         {
-            WindowBg = C(0xF3F3F3); Surface = C(0xFFFFFF); Border = C(0xE5E5E5); ControlBorder = C(0xD1D1D1);
+            WindowBg = C(0xF3F3F3); Surface = C(0xFFFFFF); Border = C(0xE5E5E5); ControlBorder = C(0x858585);   // contour des boutons : contraste ≥ 3:1
             Separator = C(0xEDEDED); Text = C(0x1A1A1A); TextSecondary = C(0x5C5C5C);
             Accent = C(0x0F6CBD); AccentHover = C(0x115EA3); AccentPressed = C(0x0F548C);
             OnAccent = C(0xFFFFFF); OnAccentPressed = C(0xE0ECF8); AccentLight = C(0xEBF3FC);
             Link = C(0x0F6CBD); LinkHover = C(0x115EA3); LinkPressed = C(0x0F548C);
             Orange = C(0xF7630C); OrangeText = C(0xBC4B09); OrangeLight = C(0xFDF0E7);
             Green = C(0x107C10); GreenText = C(0x107C10); Red = C(0xC42B1C); RedText = C(0xC42B1C);
-            Neutral = C(0x8A8A8A); Waiting = C(0xC2C2C2); Track = C(0xE0E0E0); OnBadge = C(0xFFFFFF);
+            Neutral = C(0x8A8A8A); Waiting = C(0x8A8A8A); Track = C(0xE0E0E0); OnBadge = C(0xFFFFFF);
             Focus = C(0x1A1A1A); RowHover = C(0xF7F7F7); Disabled = C(0xC8C8C8);
-            SecondaryHover = C(0xF7F7F7); SecondaryHoverBorder = C(0xC7C7C7);
+            SecondaryHover = C(0xF0F6FC); SecondaryHoverBorder = C(0x0F6CBD);
             SecondaryPressed = C(0xEFEFEF); SecondaryPressedText = C(0x5C5C5C);
         }
 
@@ -143,16 +143,16 @@ namespace ScanPilotes.Ui
 
         static void DarkPalette()
         {
-            WindowBg = C(0x202020); Surface = C(0x2B2B2B); Border = C(0x3A3A3A); ControlBorder = C(0x4A4A4A);
+            WindowBg = C(0x202020); Surface = C(0x2B2B2B); Border = C(0x3A3A3A); ControlBorder = C(0x858585);
             Separator = C(0x363636); Text = C(0xFFFFFF); TextSecondary = C(0xC8C8C8);
             Accent = C(0x4CC2FF); AccentHover = C(0x47B1E8); AccentPressed = C(0x42A1D2);
             OnAccent = C(0x000000); OnAccentPressed = C(0x1A1A1A); AccentLight = C(0x1F3A4D);
             Link = C(0x60CDFF); LinkHover = C(0x4CC2FF); LinkPressed = C(0x42A1D2);
             Orange = C(0xFF8A3D); OrangeText = C(0xFFA466); OrangeLight = C(0x46301F);
             Green = C(0x6CCB5F); GreenText = C(0x6CCB5F); Red = C(0xFF99A4); RedText = C(0xFF99A4);
-            Neutral = C(0x9A9A9A); Waiting = C(0x6B6B6B); Track = C(0x3D3D3D); OnBadge = C(0x1A1A1A);
+            Neutral = C(0x9A9A9A); Waiting = C(0x858585); Track = C(0x3D3D3D); OnBadge = C(0x1A1A1A);
             Focus = C(0xFFFFFF); RowHover = C(0x323232); Disabled = C(0x4A4A4A);
-            SecondaryHover = C(0x323232); SecondaryHoverBorder = C(0x555555);
+            SecondaryHover = C(0x1F3A4D); SecondaryHoverBorder = C(0x4CC2FF);
             SecondaryPressed = C(0x272727); SecondaryPressedText = C(0xC8C8C8);
         }
 

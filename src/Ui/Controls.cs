@@ -405,7 +405,7 @@ namespace ScanPilotes.Ui
             }
             else
             {
-                fill = !Enabled ? Theme.SecondaryHover : _down ? Theme.SecondaryPressed : _hover ? Theme.SecondaryHover : Theme.Surface;
+                fill = !Enabled ? Theme.RowHover : _down ? Theme.SecondaryPressed : _hover ? Theme.SecondaryHover : Theme.Surface;
                 border = !Enabled ? Theme.Border : _hover && !_down ? Theme.SecondaryHoverBorder : Theme.ControlBorder;
                 text = _down ? Theme.SecondaryPressedText : Theme.Text;
             }
