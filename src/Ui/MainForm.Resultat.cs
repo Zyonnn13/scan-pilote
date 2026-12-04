@@ -151,7 +151,7 @@ namespace ScanPilotes.Ui
                 "Tu pourras changer d’avis dans « Voir le détail ».",
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != DialogResult.Yes) return;
-            IgnoredApps.Add(item.WingetId);
+            if (!Demo.Enabled) IgnoredApps.Add(item.WingetId);
             _scan.Items.Remove(item);
             RedrawKeepingScroll(ShowResult);
         }

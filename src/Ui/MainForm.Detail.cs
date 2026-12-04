@@ -61,6 +61,20 @@ namespace ScanPilotes.Ui
                 !_scan.AppsChecked ? "non vérifié" : apps.Count > 0 ? apps.Count + " à mettre à jour" : "toutes à jour",
                 apps.Select(i => AutoRow(i)));
 
+            // Historique : ce qui a été installé ces derniers temps (pour voir que le PC est bien suivi).
+            List<History.Entry> history = History.All();
+            if (history.Count > 0)
+            {
+                const int shownMax = 8;
+                int recent = history.Count(h => h.Date >= DateTime.Today.AddMonths(-3));
+                var historyRows = new List<Control>(history.Take(shownMax).Select(h =>
+                    (Control)new DetailRow(h.Title, History.When(h.Date, DateTime.Today), Theme.TextSecondary, null, null)));
+                if (history.Count > shownMax)
+                    historyRows.Add(new DetailRow("Et " + (history.Count - shownMax) + " de plus", "", Theme.TextSecondary,
+                                                  "Tout voir", () => OpenLink(History.FilePath)));
+                AddSection(body, "Mises à jour installées", recent + " ces 3 derniers mois", historyRows);
+            }
+
             // À faire toi-même, puis conseils (dont le rappel hebdomadaire)
             List<UpdateItem> manual = _scan.Of(Category.Manual);
             if (manual.Count > 0)

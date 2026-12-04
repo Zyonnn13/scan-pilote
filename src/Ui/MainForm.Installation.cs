@@ -23,15 +23,23 @@ namespace ScanPilotes.Ui
 
         void StartInstall()
         {
-            if (!_scan.AutoItems.Any(i => i.Selected))
+            StartInstall(null, false);
+        }
+
+        /// <param name="retry">Null : installer ce qui est coché. Sinon : les échecs à réessayer (écran de fin).</param>
+        /// <param name="fromRelaunch">App relancée en administrateur : la question de la batterie a déjà été posée.</param>
+        void StartInstall(List<UpdateItem> retry, bool fromRelaunch)
+        {
+            if (retry == null && !_scan.AutoItems.Any(i => i.Selected))
             {
                 MessageBox.Show(this, "Coche au moins une mise à jour à installer.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (!fromRelaunch && !BatteryOk()) return;
 
             // Windows ne permet d'installer qu'avec l'autorisation administrateur : l'app se relance avec,
             // en gardant le résultat de l'analyse (la fenêtre « Oui / Non » de Windows apparaît ici).
-            if (!Program.IsAdmin)
+            if (!Program.IsAdmin && !Demo.Enabled)
             {
                 if (Program.RelaunchElevatedToInstall(_scan, Location))
                 {
@@ -46,29 +54,82 @@ namespace ScanPilotes.Ui
             }
 
             // Applications d'abord (rapide), puis pilotes, puis Windows (le plus long).
-            List<UpdateItem> items = _scan.AutoItems
-                .Where(i => i.Selected)
+            List<UpdateItem> items = (retry ?? _scan.AutoItems.Where(i => i.Selected))
                 .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2)
                 .ToList();
+            foreach (UpdateItem i in items)
+            {
+                i.State = ItemState.Waiting;
+                i.StateText = null;
+            }
+            bool first = retry == null;
+            InstallSummary previous = _install;
             _installing = true;
             _restartBlocked = false;
             _redraw = null;
-            Log.Write("Installation : début (" + items.Count + " éléments)");
+            Log.Write((first ? "Installation : début (" : "Installation : nouvel essai (") + items.Count + " éléments)");
 
             // Pas de redémarrage surprise pendant l'installation (installateur ou Windows).
-            RestartGuard.BlockWindow(Handle, true);
-            RestartGuard.Start();
+            if (!Demo.Enabled)
+            {
+                RestartGuard.BlockWindow(Handle, true);
+                RestartGuard.Start();
+            }
 
             // Avant : un point de restauration ; après : les applis du Microsoft Store (pas comptées dans le bilan).
+            // Pour un nouvel essai, c'est déjà fait.
             var restore = new UpdateItem { Title = "Point de restauration (pour revenir en arrière si besoin)" };
             var store = new UpdateItem { Title = "Applications du Microsoft Store" };
-            var shown = new List<UpdateItem> { restore };
+            var shown = new List<UpdateItem>();
+            if (first) shown.Add(restore);
             shown.AddRange(items);
-            shown.Add(store);
+            if (first) shown.Add(store);
+
+            // Bouton « Mettre en pause » : l'appli en cours se termine, puis on attend « Reprendre ».
+            var pause = new InstallPause();
+            _pause = pause;
+            var pauseButton = new RoundButton("Mettre en pause", ButtonKind.Secondary);
+            pauseButton.Margin = Padding.Empty;
 
             SlimProgress progress;
-            TextBlock current;
-            Dictionary<UpdateItem, InstallRow> rows = BuildInstallScreen(shown, out progress, out current);
+            TextBlock current, heading;
+            Dictionary<UpdateItem, InstallRow> rows = BuildInstallScreen(shown, pauseButton, out progress, out current, out heading);
+            string currentText = null;
+            Action<string> setButton = text =>
+            {
+                pauseButton.Text = text;
+                pauseButton.AccessibleName = text;
+                if (pauseButton.Parent != null) pauseButton.Parent.PerformLayout();
+                pauseButton.Invalidate();
+            };
+            pauseButton.Click += delegate
+            {
+                if (pause.IsWaiting)
+                {
+                    pause.Resume();
+                    setButton("Mettre en pause");
+                    heading.Text = "Installation en cours…";
+                    current.Text = currentText ?? "Reprise…";
+                }
+                else if (pause.Requested)
+                {
+                    pause.Resume();   // pause annulée avant d'avoir commencé
+                    setButton("Mettre en pause");
+                    current.Text = currentText ?? "";
+                }
+                else
+                {
+                    pause.Request();
+                    setButton("Annuler la pause");
+                    current.Text = "Pause demandée : la mise à jour en cours se termine d’abord…";
+                }
+            };
+            pause.Paused += () => Ui(() =>
+            {
+                setButton("Reprendre");
+                heading.Text = "Installation en pause";
+                current.Text = "En pause. Rien ne s’installe : clique sur « Reprendre » pour continuer.";
+            });
 
             int total = items.Count;
             Action<UpdateItem> changedUi = changed => Ui(() =>
@@ -81,45 +142,92 @@ namespace ScanPilotes.Ui
                 if (changed.State == ItemState.Running)
                 {
                     int index = items.IndexOf(changed);
-                    current.Text = index >= 0 ? (index + 1) + " sur " + total + Nbsp + ": " + changed.Title : changed.Title;
+                    currentText = index >= 0 ? (index + 1) + " sur " + total + Nbsp + ": " + changed.Title : changed.Title;
+                    if (!pause.Requested) current.Text = currentText;
                     _body.ScrollIntoView(row);
                 }
             });
             var thread = new Thread(() =>
             {
                 bool ok;
-                restore.State = ItemState.Running;
-                restore.StateText = "Création…";
-                changedUi(restore);
-                restore.StateText = SafetySteps.CreateRestorePoint(out ok);
-                restore.State = ok ? ItemState.Done : ItemState.Failed;
-                changedUi(restore);
+                if (first)
+                {
+                    restore.State = ItemState.Running;
+                    restore.StateText = "Création…";
+                    changedUi(restore);
+                    if (Demo.Enabled)
+                    {
+                        Thread.Sleep(1200);
+                        restore.StateText = "Créé (démo)";
+                        ok = true;
+                    }
+                    else restore.StateText = SafetySteps.CreateRestorePoint(out ok);
+                    restore.State = ok ? ItemState.Done : ItemState.Failed;
+                    changedUi(restore);
+                }
 
                 // App relancée en administrateur : on retrouve les mises à jour Windows à partir de leur identifiant.
-                try { WindowsUpdateScanner.Resolve(items); }
-                catch (Exception ex) { Log.Error("recherche des mises à jour Windows à installer", ex); }
+                if (!Demo.Enabled)
+                {
+                    try { WindowsUpdateScanner.Resolve(items); }
+                    catch (Exception ex) { Log.Error("recherche des mises à jour Windows à installer", ex); }
+                }
 
-                InstallSummary summary = InstallEngine.Run(items, changedUi);
+                // Nouvel essai : on ferme d'abord les applis qui étaient ouvertes (l'utilisateur a dit oui).
+                foreach (UpdateItem open in items.Where(i => i.InUse))
+                {
+                    open.State = ItemState.Running;
+                    open.StateText = "Fermeture de l’appli…";
+                    changedUi(open);
+                    if (Demo.Enabled) Thread.Sleep(800);
+                    else RunningApps.Close(open.Title);
+                    open.State = ItemState.Waiting;
+                    open.StateText = null;
+                    changedUi(open);
+                }
 
-                store.State = ItemState.Running;
-                store.StateText = "Demande au Store…";
-                changedUi(store);
-                store.StateText = SafetySteps.UpdateStoreApps(out ok);
-                store.State = ok ? ItemState.Done : ItemState.Failed;
-                changedUi(store);
+                InstallSummary summary = InstallEngine.Run(items, changedUi, pause);
+                pause.WaitIfRequested();
 
-                // Première installation : on active le rappel hebdomadaire (désactivable sur l'écran suivant),
-                // puisque tout l'intérêt est que ton ami n'ait plus à y penser.
-                if (!Reminder.WasChosen() && !Reminder.IsEnabled()) Reminder.Enable();
+                if (first)
+                {
+                    store.State = ItemState.Running;
+                    store.StateText = "Demande au Store…";
+                    changedUi(store);
+                    if (Demo.Enabled)
+                    {
+                        Thread.Sleep(1000);
+                        store.StateText = "Demandé (démo)";
+                        ok = true;
+                    }
+                    else store.StateText = SafetySteps.UpdateStoreApps(out ok);
+                    store.State = ok ? ItemState.Done : ItemState.Failed;
+                    changedUi(store);
+
+                    // Première installation : on active le rappel hebdomadaire (désactivable sur l'écran suivant),
+                    // puisque tout l'intérêt est que ton ami n'ait plus à y penser.
+                    if (!Demo.Enabled && !Reminder.WasChosen() && !Reminder.IsEnabled()) Reminder.Enable();
+                }
+                else if (previous != null)
+                {
+                    // Nouvel essai : le bilan compte aussi ce qui avait réussi la première fois.
+                    summary.Succeeded += previous.Succeeded;
+                    summary.Failed = _scan.AutoItems.Count(i => i.State == ItemState.Failed);
+                    summary.RebootRequired |= previous.RebootRequired;
+                }
 
                 Log.Write(string.Format("Installation : fin — {0} réussie(s), {1} échec(s), redémarrage {2}",
                     summary.Succeeded, summary.Failed, summary.RebootRequired ? "nécessaire" : "non"));
-                RestartGuard.Stop();
-                if (RestartGuard.Aborted > 0) _restartBlocked = true;
+                if (!Demo.Enabled)
+                {
+                    RestartGuard.Stop();
+                    if (RestartGuard.Aborted > 0) _restartBlocked = true;
+                }
                 Ui(() =>
                 {
-                    RestartGuard.BlockWindow(Handle, false);
+                    if (!Demo.Enabled) RestartGuard.BlockWindow(Handle, false);
                     _installing = false;
+                    _pause = null;
                     _install = summary;
                     _reminderOn = null;
                     ShowDone();
@@ -129,10 +237,41 @@ namespace ScanPilotes.Ui
             thread.Start();
         }
 
-        Dictionary<UpdateItem, InstallRow> BuildInstallScreen(List<UpdateItem> items, out SlimProgress progress, out TextBlock current)
+        /// <summary>Portable sur batterie faible : on conseille de brancher le chargeur avant d'installer.</summary>
+        bool BatteryOk()
+        {
+            int? battery = Power.OnBattery();
+            if (!battery.HasValue || battery.Value >= Power.WarnPercent) return true;
+            DialogResult answer = MessageBox.Show(this,
+                "Ton PC est sur batterie (" + battery.Value + Nbsp + "%)." +
+                "\n\nSi le PC s’éteint pendant une mise à jour de Windows, il peut ne plus démarrer correctement : " +
+                "branche le chargeur avant d’installer.\n\nInstaller quand même" + Nbsp + "?",
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            return answer == DialogResult.Yes;
+        }
+
+        /// <summary>Écran de fin : réessaie les échecs (en fermant d'abord les applis qui étaient ouvertes).</summary>
+        void RetryFailed()
+        {
+            List<UpdateItem> items = _scan.AutoItems.Where(i => i.State == ItemState.Failed && !i.Permanent).ToList();
+            if (items.Count == 0) return;
+            List<string> open = items.Where(i => i.InUse).Select(i => i.Title).ToList();
+            if (open.Count > 0)
+            {
+                DialogResult answer = MessageBox.Show(this,
+                    "Pour réessayer, Scan Pilotes va fermer" + Nbsp + ": " + string.Join(", ", open) + "." +
+                    "\n\nPense à enregistrer ce qui est ouvert dedans. Continuer" + Nbsp + "?",
+                    AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (answer != DialogResult.Yes) return;
+            }
+            StartInstall(items, false);
+        }
+
+        Dictionary<UpdateItem, InstallRow> BuildInstallScreen(List<UpdateItem> items, RoundButton pauseButton, out SlimProgress progress, out TextBlock current, out TextBlock heading)
         {
             progress = new SlimProgress();
             current = Txt("Préparation…", Theme.Intro, Theme.Text, false);
+            heading = Txt("Installation en cours…", Theme.Title, Theme.Text, false);
             var rows = new Dictionary<UpdateItem, InstallRow>();
             var card = new CardBox();
             bool first = true;
@@ -155,13 +294,13 @@ namespace ScanPilotes.Ui
             SetScreen(
                 new Control[]
                 {
-                    Txt("Installation en cours…", Theme.Title, Theme.Text, false),
+                    heading,
                     Gap(current, 6),
                     Gap(progress, 14),
                     Gap(new InfoBanner("Tu peux continuer à utiliser ton PC, mais ne l’éteins pas."), 14),
                 },
                 new Padding(Theme.Px(32), Theme.Px(32), Theme.Px(32), Theme.Px(16)),
-                new Control[] { card }, 0, false, null);
+                new Control[] { card }, 0, false, Bar(pauseButton));
             progress.Value = 0.03f;
             return rows;
         }
@@ -226,9 +365,27 @@ namespace ScanPilotes.Ui
                     first = false;
                 }
                 body.Add(Gap(card, 20));
-                body.Add(Gap(Txt(reboot ? "Redémarre ton PC, puis relance Scan Pilotes pour réessayer."
-                                        : "Relance Scan Pilotes pour réessayer.",
-                                 Theme.Body, Theme.TextSecondary, false), 10));
+
+                // « Réessayer » tout de suite (les applis ouvertes seront fermées, après accord).
+                int retryable = failed.Count(i => !i.Permanent);
+                if (retryable > 0)
+                {
+                    var retry = new RoundButton(retryable == failed.Count ? "Réessayer" : "Réessayer (" + retryable + ")", ButtonKind.Secondary);
+                    retry.LeftAligned = true;
+                    retry.Margin = Padding.Empty;
+                    retry.Click += delegate { RetryFailed(); };
+                    body.Add(Gap(retry, 12));
+                    if (reboot)
+                        body.Add(Gap(Txt("Si ça échoue encore, redémarre ton PC, puis relance Scan Pilotes.",
+                                         Theme.Body, Theme.TextSecondary, false), 8));
+                }
+                List<string> permanent = failed.Where(i => i.Permanent).Select(i => "« " + i.Title + " »").ToList();
+                if (permanent.Count > 0)
+                    body.Add(Gap(Txt(string.Join(", ", permanent)
+                                     + (permanent.Count == 1 ? " ne pourra pas être mise à jour par Scan Pilotes : à la prochaine analyse, elle passera"
+                                                             : " ne pourront pas être mises à jour par Scan Pilotes : à la prochaine analyse, elles passeront")
+                                     + " dans « À faire toi-même », avec ce qu’il faut faire.",
+                                     Theme.Body, Theme.TextSecondary, false), 10));
             }
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
             body.Add(Gap(ReminderToggle(), 20));

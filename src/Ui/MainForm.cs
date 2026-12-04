@@ -37,6 +37,7 @@ namespace ScanPilotes.Ui
         ScanResult _scan;
         InstallSummary _install;
         bool _installing;
+        InstallPause _pause;
         int _scanToken;
         AppUpdateInfo _update;
         bool? _reminderOn;
@@ -183,7 +184,7 @@ namespace ScanPilotes.Ui
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            if (_installOnShow) StartInstall();
+            if (_installOnShow) StartInstall(null, true);
             else
             {
                 if (_autoScan) StartScan();

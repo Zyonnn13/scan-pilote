@@ -33,6 +33,7 @@ namespace ScanPilotes
         ///   --auto                       mode « tout seul » (tâche du samedi) : installe et affiche un bilan
         ///   --mode-auto oui|non          (administrateur) active ou désactive le mode « tout seul »
         ///   --portable                   utilise ce fichier sans proposer de l'installer
+        ///   --demo                       fausse analyse et fausses installations (pour tester les écrans, rien n'est installé)
         ///   --desinstaller [--silencieux] désinstalle l'app (bouton « Désinstaller » de Windows)
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
         /// </summary>
@@ -40,6 +41,7 @@ namespace ScanPilotes
         static int Main(string[] args)
         {
             Web.Init();
+            Demo.Enabled = args.Contains(Demo.Arg);
             AppDomain.CurrentDomain.UnhandledException += (s, e) =>
             {
                 var ex = e.ExceptionObject as Exception;
@@ -86,7 +88,13 @@ namespace ScanPilotes
             };
             bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : (bool?)null;
             Theme.Init(dark);
-            Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)"));
+            Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
+                      + (Demo.Enabled ? " — mode démo" : ""));
+            if (Demo.Enabled)
+            {
+                Application.Run(new MainForm(args.Contains("--analyser")));
+                return 0;
+            }
             if (job != null && IsAdmin)
             {
                 // Relance pour installer : pas d'écran de lancement, l'installation démarre tout de suite.
@@ -233,6 +241,14 @@ namespace ScanPilotes
             Log.Write("Mode automatique : début" + (IsAdmin ? "" : " (sans droits admin : simple rappel)"));
             if (!IsAdmin) return RunReminder();
 
+            // Portable sur batterie faible : pas d'installation (une coupure au milieu peut tout abîmer), juste le rappel.
+            int? battery = Power.OnBattery();
+            if (battery.HasValue && battery.Value < Power.WarnPercent)
+            {
+                Log.Write("Mode automatique : batterie à " + battery.Value + " %, pas d’installation aujourd’hui");
+                return RunReminder();
+            }
+
             try
             {
                 AppUpdateInfo update = AppUpdate.Check();
@@ -253,22 +269,25 @@ namespace ScanPilotes
                 bool ok;
                 Log.Write("Mode automatique : point de restauration — " + SafetySteps.CreateRestorePoint(out ok));
                 RestartGuard.Start();
-                summary = InstallEngine.Run(items, i => { });
+                summary = InstallEngine.Run(items, i => { }, null, true);   // sans toucher aux applis ouvertes
                 RestartGuard.Stop();
                 SafetySteps.UpdateStoreApps(out ok);
             }
-            Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), redémarrage {2}, {3} à faire",
-                summary.Succeeded, summary.Failed, summary.RebootRequired ? "nécessaire" : "non", todos));
+            Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), {2} ouverte(s) laissée(s) de côté, redémarrage {3}, {4} à faire",
+                summary.Succeeded, summary.Failed, summary.Skipped, summary.RebootRequired ? "nécessaire" : "non", todos));
             if (items.Count == 0 && todos == 0) return 0;
 
             string title, text;
             ToolTipIcon kind = ToolTipIcon.Info;
             if (summary.Succeeded > 0)
                 title = summary.Succeeded == 1 ? "1 mise à jour installée" : summary.Succeeded + " mises à jour installées";
+            else if (summary.Failed == 0 && summary.Skipped > 0)
+                title = summary.Skipped == 1 ? "1 appli à mettre à jour était ouverte" : summary.Skipped + " applis à mettre à jour étaient ouvertes";
             else
                 title = items.Count > 0 ? "Les mises à jour n’ont pas pu s’installer" : "Il reste des choses à faire sur ton PC";
             if (summary.RebootRequired) text = "Redémarre ton PC pour terminer.";
             else if (summary.Failed > 0) { text = (summary.Failed == 1 ? "1 n’a" : summary.Failed + " n’ont") + " pas pu s’installer. Clique pour voir."; kind = ToolTipIcon.Warning; }
+            else if (summary.Skipped > 0) text = "Elles seront mises à jour la prochaine fois. Clique pour le faire maintenant.";
             else if (todos > 0) text = "Il reste des choses à faire toi-même. Clique pour voir.";
             else text = "Ton PC est à jour.";
 

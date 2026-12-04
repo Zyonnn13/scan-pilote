@@ -43,8 +43,93 @@ static class Tests
         Amd();
         UninstallEntry();
         NewChecks();
+        Reinstall();
+        Pause();
+        Improvements();
         Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
         return _failed == 0 ? 0 : 1;
+    }
+
+    // ── échecs répétés, applis ouvertes, Windows Update, historique ────────
+
+    static void Improvements()
+    {
+        var item = new UpdateItem { Title = "Parsec", WingetId = "Parsec.Parsec" };
+        string message;
+        bool reboot;
+        WingetInstaller.Interpret(item, 0x8A150114, out message, out reboot);
+        Check(item.Permanent && !item.InUse, "winget : « se met à jour elle-même » = échec permanent");
+        WingetInstaller.Interpret(item, 0x8A150101, out message, out reboot);
+        Check(item.InUse && !item.Permanent && message.Contains("Réessayer"), "winget : appli ouverte, « Réessayer » la fermera");
+        Equal(0x8A150101u, WingetInstaller.Code(item), "code winget relu");
+        Check(!ManualApps.IsPermanent(0x8A150006), "installeur en échec : pas permanent");
+
+        var entry = new ManualApps.Entry { Id = "Parsec.Parsec", Title = "Parsec", Code = 0x8A150114 };
+        ManualApps.Entry back = ManualApps.Parse(ManualApps.Format(entry));
+        Check(back.Id == "Parsec.Parsec" && back.Title == "Parsec" && back.Code == 0x8A150114, "à faire soi-même : écriture puis lecture");
+        UpdateItem todo = ManualApps.Todo(entry);
+        Check(todo.Category == Category.Manual && !todo.IsAuto && todo.Action == ActionKind.IgnoreApp, "à faire soi-même : plus installé automatiquement");
+        Check(todo.Subtitle.Contains("ouvre-la"), "à faire soi-même : explication « se met à jour elle-même »");
+
+        Check(RunningApps.NameMatches("Discord", "Discord"), "appli ouverte : même nom");
+        Check(RunningApps.NameMatches("Microsoft Visual Studio Code (User)", "Microsoft Visual Studio"), "appli ouverte : nom raccourci par winget");
+        Check(!RunningApps.NameMatches("Discord PTB", "Disc"), "appli ouverte : nom trop court refusé");
+        Equal(@"C:\Program Files\Discord", RunningApps.Folder(@"""C:\Program Files\Discord\""", null), "appli ouverte : dossier d'installation");
+        Equal(@"C:\Users\x\AppData\Local\Discord", RunningApps.Folder(null, @"C:\Users\x\AppData\Local\Discord\app.exe,0"), "appli ouverte : dossier de l'icône");
+        Check(RunningApps.Folder(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), null) == null, "appli ouverte : Program Files trop large");
+        Check(RunningApps.Folder(@"C:\Jeux", null) == null, "appli ouverte : dossier de premier niveau trop large");
+
+        Check(WindowsUpdateInstaller.Message(0x80240022).Contains("Redémarre"), "Windows Update : 0x80240022 expliqué");
+        Check(WindowsUpdateInstaller.Message(0x80070070).Contains("espace"), "Windows Update : disque plein");
+        Check(WindowsUpdateInstaller.Message(0x12345678) == null, "Windows Update : code inconnu");
+
+        History.Entry h = History.Parse(History.Format(new History.Entry { Date = new DateTime(2026, 12, 4), Title = "Google Chrome" }));
+        Check(h != null && h.Title == "Google Chrome" && h.Date == new DateTime(2026, 12, 4), "historique : écriture puis lecture");
+        Check(History.Parse("n'importe quoi") == null, "historique : ligne abîmée ignorée");
+        var today = new DateTime(2026, 12, 4);
+        Equal("aujourd’hui", History.When(today, today), "historique : aujourd'hui");
+        Equal("hier", History.When(today.AddDays(-1), today), "historique : hier");
+        Equal("2 novembre", History.When(new DateTime(2026, 11, 2), today), "historique : date");
+        Equal("2 novembre 2025", History.When(new DateTime(2025, 11, 2), today), "historique : autre année");
+    }
+
+    // ── appli désinstallée par une mise à jour, pause ───────────────────────
+
+    static void Reinstall()
+    {
+        var found = new WingetResult { ExitCode = 0, Output = "Nom     ID              Version\n-------------------------------\nVirtualBox  Oracle.VirtualBox  7.2.6\n" };
+        Equal<bool?>(true, WingetInstaller.ListResult("Oracle.VirtualBox", found), "winget list : appli présente");
+        var missing = new WingetResult { ExitCode = unchecked((int)0x8A150014), Output = "Aucun package installé ne correspond." };
+        Equal<bool?>(false, WingetInstaller.ListResult("Oracle.VirtualBox", missing), "winget list : appli disparue");
+        var odd = new WingetResult { ExitCode = 1, Output = "" };
+        Equal<bool?>(null, WingetInstaller.ListResult("Oracle.VirtualBox", odd), "winget list : réponse inattendue = on ne sait pas");
+        Equal<bool?>(null, WingetInstaller.ListResult("Oracle.VirtualBox", new WingetResult { TimedOut = true }), "winget list : trop long = on ne sait pas");
+
+        Check(WingetInstaller.NothingChanged(0x8A150101), "appli ouverte : rien n'a été touché");
+        Check(!WingetInstaller.NothingChanged(0x8A150006), "installeur en échec : il faut vérifier l'appli");
+        Check(!WingetInstaller.NothingChanged(0), "réussite : on vérifie quand même");
+
+        LostApps.Entry e = LostApps.Parse("Oracle.VirtualBox\tOracle VirtualBox 7.2.8");
+        Check(e != null && e.Id == "Oracle.VirtualBox" && e.Title == "Oracle VirtualBox 7.2.8", "applis à réinstaller : lecture");
+        Equal("Git.Git", LostApps.Parse("Git.Git").Title, "applis à réinstaller : sans nom, on garde l'identifiant");
+        Check(LostApps.Parse("  ") == null, "applis à réinstaller : ligne vide ignorée");
+    }
+
+    static void Pause()
+    {
+        var pause = new InstallPause();
+        bool paused = false;
+        pause.Paused += () => paused = true;
+        pause.WaitIfRequested();
+        Check(!paused, "pause : rien demandé, on continue");
+
+        pause.Request();
+        var t = new System.Threading.Thread(pause.WaitIfRequested);
+        t.Start();
+        for (int i = 0; i < 200 && !(pause.IsWaiting && paused); i++) System.Threading.Thread.Sleep(10);
+        Check(pause.IsWaiting && paused, "pause : on attend avant l'élément suivant");
+        pause.Resume();
+        Check(t.Join(2000) && !pause.IsWaiting, "pause : « Reprendre » relance l'installation");
     }
 
     // ── sécurité, mode automatique, fabricant, choix ────────────────────────

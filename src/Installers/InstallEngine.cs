@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using ScanPilotes.Scanners;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Installers
 {
@@ -8,18 +10,98 @@ namespace ScanPilotes.Installers
     {
         public int Succeeded;
         public int Failed;
+        /// <summary>Applis laissées de côté parce qu'elles étaient ouvertes (mode « tout seul »).</summary>
+        public int Skipped;
         public bool RebootRequired;
+    }
+
+    /// <summary>
+    /// Bouton « Pause » : on ne coupe jamais une installation en cours (ça peut casser l'appli),
+    /// on attend qu'elle se termine, puis on s'arrête avant la suivante jusqu'à « Reprendre ».
+    /// </summary>
+    public class InstallPause
+    {
+        readonly object _lock = new object();
+        bool _requested, _waiting;
+
+        /// <summary>Appelé (depuis le thread d'installation) quand la pause commence vraiment.</summary>
+        public event Action Paused;
+
+        public bool Requested { get { lock (_lock) return _requested; } }
+
+        public void Request()
+        {
+            lock (_lock) _requested = true;
+        }
+
+        public void Resume()
+        {
+            lock (_lock)
+            {
+                _requested = false;
+                Monitor.PulseAll(_lock);
+            }
+        }
+
+        /// <summary>Si une pause est demandée : prévient, puis attend « Reprendre ».</summary>
+        public void WaitIfRequested()
+        {
+            lock (_lock)
+            {
+                if (!_requested) return;
+                _waiting = true;
+            }
+            Log.Write("Installation : en pause");
+            Action paused = Paused;
+            if (paused != null) paused();
+            lock (_lock)
+            {
+                while (_requested) Monitor.Wait(_lock);
+                _waiting = false;
+            }
+            Log.Write("Installation : reprise");
+        }
+
+        /// <summary>Vrai pendant l'attente (rien ne s'installe : on peut fermer sans risque).</summary>
+        public bool IsWaiting { get { lock (_lock) return _waiting; } }
     }
 
     /// <summary>Installe les éléments un par un et signale chaque changement d'état.</summary>
     public static class InstallEngine
     {
         /// <param name="changed">Appelé (depuis un autre thread) à chaque changement d'état d'un élément.</param>
-        public static InstallSummary Run(List<UpdateItem> items, Action<UpdateItem> changed)
+        /// <param name="pause">Peut être null (mode automatique, tests).</param>
+        /// <param name="skipOpenApps">Mode « tout seul » : ne pas toucher aux applis ouvertes (on s'en sert peut-être).</param>
+        public static InstallSummary Run(List<UpdateItem> items, Action<UpdateItem> changed, InstallPause pause = null,
+                                         bool skipOpenApps = false)
         {
             var summary = new InstallSummary();
             foreach (UpdateItem item in items)
             {
+                if (pause != null) pause.WaitIfRequested();
+                item.InUse = false;
+                item.Permanent = false;
+
+                // Batterie presque vide : une coupure en pleine installation peut tout abîmer.
+                if (Power.IsLow(Power.StopPercent))
+                {
+                    item.State = ItemState.Failed;
+                    item.StateText = "Pas installé : la batterie est presque vide. Branche le chargeur, puis réessaie.";
+                    item.ErrorCode = "batterie faible";
+                    summary.Failed++;
+                    Log.Write("Installation « " + item.Title + " » : sautée, batterie faible");
+                    changed(item);
+                    continue;
+                }
+
+                if (skipOpenApps && item.Source == Source.Winget && !item.Reinstall && !Demo.Enabled && RunningApps.IsRunning(item.Title))
+                {
+                    item.StateText = "Pas mise à jour : l’appli était ouverte (ce sera pour la prochaine fois).";
+                    summary.Skipped++;
+                    Log.Write("Installation « " + item.Title + " » : sautée, l’appli est ouverte");
+                    changed(item);
+                    continue;
+                }
                 item.State = ItemState.Running;
                 item.StateText = "Préparation…";
                 item.ErrorCode = null;
@@ -37,7 +119,9 @@ namespace ScanPilotes.Installers
                 string message;
                 try
                 {
-                    if (item.Source == Source.Winget)
+                    if (Demo.Enabled)
+                        ok = Demo.Install(item, status, out message, out reboot);
+                    else if (item.Source == Source.Winget)
                         ok = WingetInstaller.Install(item, status, out message, out reboot);
                     else
                         ok = WindowsUpdateInstaller.Install(item, status, out message, out reboot);
@@ -49,8 +133,12 @@ namespace ScanPilotes.Installers
                     message = "L’installation a échoué. Tu pourras réessayer plus tard.";
                 }
 
-                ScanPilotes.Services.Log.Write("Installation « " + item.Title + " » : " + message
+                Log.Write("Installation « " + item.Title + " » : " + message
                     + (string.IsNullOrEmpty(item.ErrorCode) ? "" : " (" + item.ErrorCode + ")"));
+                if (ok && message != WingetInstaller.AlreadyUpToDate) History.Add(item.Title);
+                // Échec qui se reproduira à chaque fois : la prochaine analyse la mettra dans « À faire toi-même ».
+                if (!ok && item.Permanent && !item.Reinstall && item.Source == Source.Winget)
+                    ManualApps.Add(item.WingetId, item.Title, WingetInstaller.Code(item));
                 item.State = ok ? ItemState.Done : ItemState.Failed;
                 item.StateText = message;
                 if (ok) summary.Succeeded++;

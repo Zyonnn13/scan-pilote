@@ -70,8 +70,9 @@ namespace ScanPilotes.Services
         /// <summary>
         /// Lance la ligne de commande sans droits administrateur et attend la fin.
         /// Renvoie le code de sortie, ou null si le lancement est impossible ou trop long.
+        /// Si « kill » est faux, un programme trop long n'est pas arrêté (il continue en arrière-plan).
         /// </summary>
-        public static int? Run(string commandLine, TimeSpan timeout, out bool timedOut)
+        public static int? Run(string commandLine, TimeSpan timeout, out bool timedOut, bool kill = true)
         {
             timedOut = false;
             IntPtr shell = GetShellWindow();
@@ -103,7 +104,7 @@ namespace ScanPilotes.Services
                     if (WaitForSingleObject(pi.hProcess, ms) != 0)
                     {
                         timedOut = true;
-                        TerminateProcess(pi.hProcess, 1);
+                        if (kill) TerminateProcess(pi.hProcess, 1);
                         return null;
                     }
                     uint code;

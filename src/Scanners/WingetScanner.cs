@@ -36,7 +36,11 @@ namespace ScanPilotes.Scanners
             }
         }
 
-        public static WingetResult Run(string args, TimeSpan timeout)
+        /// <param name="kill">
+        /// Arrêter winget s'il dépasse le délai. Jamais pendant une installation : certaines mises à jour
+        /// désinstallent d'abord l'ancienne version, et les couper au milieu laisse l'appli supprimée.
+        /// </param>
+        public static WingetResult Run(string args, TimeSpan timeout, bool kill = true)
         {
             Process process = null;
             foreach (string exe in new[] { "winget", WindowsAppsPath })
@@ -65,12 +69,12 @@ namespace ScanPilotes.Scanners
                 reader.Start();
 
                 bool exited = process.WaitForExit((int)timeout.TotalMilliseconds);
-                if (!exited)
+                if (!exited && kill)
                 {
                     try { process.Kill(); }
                     catch { }
                 }
-                reader.Join(5000);
+                if (exited || kill) reader.Join(5000);
 
                 var result = new WingetResult();
                 result.TimedOut = !exited;
@@ -89,7 +93,7 @@ namespace ScanPilotes.Scanners
         /// Même chose, mais sans les droits administrateur (pour les applis installées « pour moi seul »).
         /// La sortie passe par un fichier temporaire.
         /// </summary>
-        public static WingetResult RunUnelevated(string args, TimeSpan timeout)
+        public static WingetResult RunUnelevated(string args, TimeSpan timeout, bool kill = true)
         {
             string output = Path.Combine(Path.GetTempPath(), "scanpilotes-winget-" + Guid.NewGuid().ToString("N") + ".txt");
             string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
@@ -97,7 +101,7 @@ namespace ScanPilotes.Scanners
             try
             {
                 bool timedOut;
-                int? code = Unelevated.Run(line, timeout, out timedOut);
+                int? code = Unelevated.Run(line, timeout, out timedOut, kill);
                 var result = new WingetResult();
                 result.TimedOut = timedOut;
                 result.ExitCode = code ?? -1;
@@ -170,7 +174,40 @@ namespace ScanPilotes.Scanners
             int before = items.Count;
             items.RemoveAll(i => ignored.Any(id => string.Equals(id, i.WingetId, StringComparison.OrdinalIgnoreCase)));
             if (items.Count < before) ScanPilotes.Services.Log.Write("winget : " + (before - items.Count) + " appli(s) ignorée(s) à la demande");
+
+            // Applis que winget ne saura jamais mettre à jour : « À faire toi-même » au lieu d'un échec à chaque fois.
+            items = ScanPilotes.Services.ManualApps.Apply(items);
+            items.AddRange(LostItems(items));
             return items;
+        }
+
+        /// <summary>
+        /// Applis qu'une mise à jour a désinstallées sans réussir à les remettre : proposées à la réinstallation,
+        /// sauf si elles sont revenues entre-temps (réinstallées à la main).
+        /// </summary>
+        static List<UpdateItem> LostItems(List<UpdateItem> found)
+        {
+            var lost = new List<UpdateItem>();
+            foreach (ScanPilotes.Services.LostApps.Entry e in ScanPilotes.Services.LostApps.All())
+            {
+                if (found.Any(i => string.Equals(i.WingetId, e.Id, StringComparison.OrdinalIgnoreCase))
+                    || ScanPilotes.Installers.WingetInstaller.IsInstalled(e.Id) == true)
+                {
+                    ScanPilotes.Services.LostApps.Remove(e.Id);
+                    continue;
+                }
+                var item = new UpdateItem();
+                item.Category = Category.App;
+                item.Source = Source.Winget;
+                item.Title = e.Title;
+                item.WingetId = e.Id;
+                item.Reinstall = true;
+                item.Important = true;
+                item.Priority = 20;
+                item.Subtitle = "Désinstallée par une mise à jour qui a échoué : à réinstaller";
+                lost.Add(item);
+            }
+            return lost;
         }
 
         /// <summary>

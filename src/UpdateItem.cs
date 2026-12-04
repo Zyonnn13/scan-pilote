@@ -10,7 +10,7 @@ namespace ScanPilotes
     public enum Source { None, WindowsUpdate, Winget }
 
     /// <summary>Ce que fait le bouton d'un élément « à faire toi-même ».</summary>
-    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk }
+    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk, IgnoreApp }
 
     public enum ItemState { Waiting, Running, Done, Failed }
 
@@ -63,6 +63,12 @@ namespace ScanPilotes
         /// <summary>Identifiant Windows Update, pour retrouver la mise à jour dans l'app relancée en administrateur.</summary>
         public string UpdateId;
         public string WingetId;
+        /// <summary>Appli désinstallée par une mise à jour ratée : à réinstaller (« winget install »).</summary>
+        public bool Reinstall;
+        /// <summary>Échec parce que l'appli était ouverte : « Réessayer » la fermera d'abord.</summary>
+        public bool InUse;
+        /// <summary>Échec qui se reproduira à chaque fois : l'appli passe dans « À faire toi-même ».</summary>
+        public bool Permanent;
 
         public ItemState State = ItemState.Waiting;
         public string StateText;

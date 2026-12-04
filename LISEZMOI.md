@@ -56,6 +56,18 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 
 **Pendant l'installation**, l'app empêche le PC de redémarrer : elle annule les redémarrages programmés par un installateur et refuse ceux demandés à Windows (qui affiche « Installation des mises à jour en cours »). À la fin, si un redémarrage est nécessaire, elle prévient que Windows peut redémarrer tout seul plus tard.
 
+**Bouton « Mettre en pause »** pendant l'installation : la mise à jour en cours se termine d'abord (la couper au milieu pourrait casser l'appli), puis plus rien ne s'installe jusqu'à **« Reprendre »**. En pause, on peut fermer la fenêtre sans risque.
+
+**Applis désinstallées par une mise à jour** : certaines mises à jour (VirtualBox…) désinstallent l'ancienne version avant d'installer la nouvelle. L'app vérifie donc après chaque mise à jour que l'appli est toujours là ; sinon elle la réinstalle tout de suite. Si ça échoue aussi, l'appli est proposée à la réinstallation à chaque analyse jusqu'à ce qu'elle soit revenue. Une installation trop longue (plus de 45 min) n'est plus jamais coupée.
+
+**Bouton « Réessayer »** sur l'écran de fin pour les échecs. Si une appli était ouverte, l'app demande la permission de la fermer, puis réessaie. Les applis que winget ne pourra jamais mettre à jour (« se met à jour elle-même », installateur incompatible, introuvable) ne sont plus retentées à chaque fois : à l'analyse suivante, elles passent dans **« À faire toi-même »** avec l'explication et un bouton « Ne plus me le rappeler ».
+
+**Batterie** : sur un portable débranché à moins de 40 %, l'app conseille de brancher le chargeur avant d'installer ; sous 15 %, elle s'arrête entre deux mises à jour. Le mode « tout seul » n'installe rien sur batterie faible (simple rappel), et ne touche pas aux applis ouvertes (elles seront mises à jour la fois suivante).
+
+**Historique** : « Voir le détail » liste les mises à jour installées (fichier `%LOCALAPPDATA%\ScanPilotes\historique.txt`).
+
+**Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
+
 **Avant d'installer**, l'app crée un **point de restauration** Windows (Windows n'en garde qu'un par 24 h : le plus récent sert alors). Si une mise à jour pose problème : Démarrer → « Créer un point de restauration » → **Restauration du système**.
 
 **Choisir ce qu'on installe** : sur l'écran de résultat, « Choisir » affiche une case par mise à jour (toutes cochées par défaut). « Ne plus proposer » cache une appli pour les prochaines fois ; on la fait revenir dans **Voir le détail → Applis ignorées → Réafficher**.

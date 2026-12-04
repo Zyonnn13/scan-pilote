@@ -10,25 +10,97 @@ namespace ScanPilotes.Installers
         const uint InUse = 0x8A150101, FileInUse = 0x8A150103, NoNetwork = 0x8A150107, DiskFull = 0x8A150105;
         const uint NoApplicableUpgrade = 0x8A15002B, RebootToFinish = 0x8A150109, RebootForInstall = 0x8A15010A;
         const uint TechnologyMismatch = 0x8A15008E, UpgradeNotSupported = 0x8A150114, NotFound = 0x8A150014;
+        const uint AnotherInstall = 0x8A150102;
+
+        /// <summary>
+        /// Délai d'une installation. Passé ce délai, on n'attend plus, mais on n'arrête pas winget :
+        /// le couper au milieu peut laisser l'appli désinstallée.
+        /// </summary>
+        static readonly TimeSpan InstallTimeout = TimeSpan.FromMinutes(45);
 
         public static bool Install(UpdateItem item, Action<string> status, out string message, out bool reboot)
         {
             reboot = false;
-            status("Installation…");
+            if (item.Reinstall) return Reinstall(item, status, false, out message, out reboot);
 
+            // Certaines mises à jour désinstallent l'ancienne version avant d'installer la nouvelle :
+            // on note si l'appli est bien là avant, pour vérifier qu'elle l'est encore après.
+            status("Préparation…");
+            bool? before = IsInstalled(item.WingetId);
+
+            status("Installation…");
             string args = "upgrade --id \"" + item.WingetId + "\" --exact --silent --source winget"
                         + " --accept-package-agreements --accept-source-agreements --disable-interactivity";
             if (item.CurrentVersion != null && item.CurrentVersion.StartsWith("<"))
                 args += " --include-unknown";
 
-            WingetResult r = Winget.Run(args, TimeSpan.FromMinutes(20));
+            WingetResult r = RunWithRetries(item, args, status);
+            if (r.TimedOut) return TooLong(item, out message);
+
+            uint code = unchecked((uint)r.ExitCode);
+            bool ok = Interpret(item, code, out message, out reboot);
+            if (before != true || NothingChanged(code)) return ok;
+
+            status("Vérification…");
+            if (IsInstalled(item.WingetId) != false) return ok;
+
+            Log.Write("winget " + item.WingetId + " : l’appli a disparu après la mise à jour (code 0x" + code.ToString("X8") + ")");
+            return Reinstall(item, status, true, out message, out reboot);
+        }
+
+        /// <summary>
+        /// Réinstalle une appli qu'une mise à jour a désinstallée (« winget install »).
+        /// En cas d'échec, l'appli est gardée dans LostApps pour être proposée à la prochaine analyse.
+        /// </summary>
+        static bool Reinstall(UpdateItem item, Action<string> status, bool afterUpdate, out string message, out bool reboot)
+        {
+            reboot = false;
+            status("Réinstallation…");
+            string args = "install --id \"" + item.WingetId + "\" --exact --silent --source winget"
+                        + " --accept-package-agreements --accept-source-agreements --disable-interactivity";
+            WingetResult r = RunWithRetries(item, args, status);
+            if (r.TimedOut) return TooLong(item, out message);
+
+            uint code = unchecked((uint)r.ExitCode);
+            bool ok = Interpret(item, code, out message, out reboot);
+            if (ok)
+            {
+                status("Vérification…");
+                ok = IsInstalled(item.WingetId) != false;
+            }
+            Log.Write("Réinstallation de " + item.WingetId + " : " + (ok ? "réussie" : "échec") + " (code 0x" + code.ToString("X8") + ")");
+
+            if (ok)
+            {
+                LostApps.Remove(item.WingetId);
+                message = reboot ? "Installé, redémarrage nécessaire" : afterUpdate ? "Installé (réinstallé après la mise à jour)" : "Réinstallé";
+                item.Reinstall = false;
+                return true;
+            }
+
+            LostApps.Add(item.WingetId, item.Title);
+            item.Reinstall = true;      // « Réessayer » la réinstallera
+            item.Permanent = false;
+            if (item.ErrorCode == null) item.ErrorCode = "absente après réinstallation";
+            message = (afterUpdate ? "La mise à jour a désinstallé " + item.Title + " et la réinstallation a échoué. " : "La réinstallation a échoué. ")
+                    + "Scan Pilotes la proposera à la prochaine analyse ; sinon, installe-la depuis le site de l’éditeur.";
+            return false;
+        }
+
+        /// <summary>
+        /// Lance winget, puis réessaie si besoin : par le nom de l'appli (winget ne retrouve pas toujours
+        /// l'identifiant), puis sans les droits administrateur (applis installées « pour moi seul »).
+        /// </summary>
+        static WingetResult RunWithRetries(UpdateItem item, string args, Action<string> status)
+        {
+            WingetResult r = Winget.Run(args, InstallTimeout, false);
             Log.Write("winget " + item.WingetId + " : code 0x" + unchecked((uint)r.ExitCode).ToString("X8") + (r.TimedOut ? " (trop long)" : ""));
 
             // winget ne retrouve parfois pas une appli par son identifiant (ex. PowerShell), mais bien par son nom.
             if (unchecked((uint)r.ExitCode) == NotFound && !r.TimedOut && !item.Title.EndsWith("…"))
             {
                 args = args.Replace("--id \"" + item.WingetId + "\"", "--name \"" + item.Title + "\"");
-                r = Winget.Run(args, TimeSpan.FromMinutes(20));
+                r = Winget.Run(args, InstallTimeout, false);
                 Log.Write("winget « " + item.Title + " » (par le nom) : code 0x" + unchecked((uint)r.ExitCode).ToString("X8"));
             }
 
@@ -37,21 +109,56 @@ namespace ScanPilotes.Installers
             if (!IsSuccess(r) && !r.TimedOut && Program.IsAdmin && IsWorthRetryingUnelevated(r))
             {
                 status("Nouvel essai sans les droits administrateur…");
-                WingetResult retry = Winget.RunUnelevated(args, TimeSpan.FromMinutes(20));
+                WingetResult retry = Winget.RunUnelevated(args, InstallTimeout, false);
                 if (retry != null)
                 {
                     Log.Write("winget " + item.WingetId + " sans droits admin : code 0x" + unchecked((uint)retry.ExitCode).ToString("X8"));
                     r = retry;
                 }
             }
+            return r;
+        }
 
-            if (r.TimedOut)
+        static bool TooLong(UpdateItem item, out string message)
+        {
+            item.ErrorCode = "délai dépassé";
+            message = "L’installation prend beaucoup de temps : elle continue en arrière-plan. Relance Scan Pilotes plus tard pour vérifier.";
+            return false;
+        }
+
+        /// <summary>
+        /// Vrai si l'appli est installée, faux si winget ne la trouve plus, null si on ne sait pas
+        /// (winget ne répond pas, ou répond quelque chose d'inattendu).
+        /// </summary>
+        public static bool? IsInstalled(string wingetId)
+        {
+            if (string.IsNullOrEmpty(wingetId)) return null;
+            try
             {
-                item.ErrorCode = "délai dépassé";
-                message = "L’installation a pris trop de temps. Tu pourras réessayer plus tard.";
-                return false;
+                WingetResult r = Winget.Run("list --id \"" + wingetId + "\" --exact --accept-source-agreements --disable-interactivity",
+                                            TimeSpan.FromMinutes(2));
+                return ListResult(wingetId, r);
             }
-            return Interpret(item, unchecked((uint)r.ExitCode), out message, out reboot);
+            catch (Exception ex)
+            {
+                Log.Error("winget list " + wingetId, ex);
+                return null;
+            }
+        }
+
+        internal static bool? ListResult(string wingetId, WingetResult r)
+        {
+            if (r.TimedOut) return null;
+            if ((r.Output ?? "").IndexOf(wingetId, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return unchecked((uint)r.ExitCode) == NotFound ? (bool?)false : null;
+        }
+
+        /// <summary>Codes pour lesquels winget n'a rien touché : inutile de vérifier que l'appli est toujours là.</summary>
+        internal static bool NothingChanged(uint code)
+        {
+            return code == NoApplicableUpgrade || code == InUse || code == FileInUse || code == NoNetwork
+                || code == DiskFull || code == TechnologyMismatch || code == UpgradeNotSupported || code == NotFound
+                || code == AnotherInstall;
         }
 
         static bool IsSuccess(WingetResult r)
@@ -67,18 +174,31 @@ namespace ScanPilotes.Installers
                 && code != TechnologyMismatch && code != UpgradeNotSupported && code != NotFound;
         }
 
+        public const string AlreadyUpToDate = "Déjà à jour";
+
+        /// <summary>Le code de winget gardé dans ErrorCode (« 0x8A150114 »), ou 0.</summary>
+        public static uint Code(UpdateItem item)
+        {
+            uint code = 0;
+            if (item.ErrorCode != null && item.ErrorCode.StartsWith("0x"))
+                uint.TryParse(item.ErrorCode.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out code);
+            return code;
+        }
+
         /// <summary>Traduit le code de sortie de winget en message pour l'utilisateur.</summary>
         internal static bool Interpret(UpdateItem item, uint code, out string message, out bool reboot)
         {
             reboot = false;
             item.ErrorCode = code == 0 ? null : "0x" + code.ToString("X8");
+            item.InUse = code == InUse || code == FileInUse;
+            item.Permanent = ManualApps.IsPermanent(code);
             switch (code)
             {
                 case 0:
                     message = "Installé";
                     return true;
                 case NoApplicableUpgrade:
-                    message = "Déjà à jour";
+                    message = AlreadyUpToDate;
                     return true;
                 case RebootToFinish:
                 case RebootForInstall:
@@ -87,7 +207,7 @@ namespace ScanPilotes.Installers
                     return true;
                 case InUse:
                 case FileInUse:
-                    message = item.Title + " était ouvert. Ferme-le, puis réessaie.";
+                    message = item.Title + " était ouvert : clique sur « Réessayer », Scan Pilotes le fermera pour toi.";
                     return false;
                 case NoNetwork:
                     message = "Pas de connexion Internet.";
@@ -104,7 +224,7 @@ namespace ScanPilotes.Installers
                 case NotFound:
                     message = "L’outil de mise à jour ne retrouve pas cette appli : mets-la à jour depuis l’appli elle-même.";
                     return false;
-                case 0x8A150102:
+                case AnotherInstall:
                     message = "Une autre installation était déjà en cours. Réessaie dans quelques minutes.";
                     return false;
                 case 0x8A150106:

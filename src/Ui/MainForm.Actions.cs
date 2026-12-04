@@ -27,6 +27,25 @@ namespace ScanPilotes.Ui
             else if (item.Action == ActionKind.OpenLink) OpenLink(item.Link);
             else if (item.Action == ActionKind.InstallWinget) InstallWinget(item);
             else if (item.Action == ActionKind.CleanDisk) CleanDisk();
+            else if (item.Action == ActionKind.IgnoreApp) StopReminding(item);
+        }
+
+        /// <summary>Appli à mettre à jour soi-même : « Ne plus me le rappeler ».</summary>
+        void StopReminding(UpdateItem item)
+        {
+            string name = item.ShortTitle ?? item.Title;
+            DialogResult answer = MessageBox.Show(this,
+                "Ne plus te rappeler de mettre à jour « " + name + " »" + Nbsp + "?\n\n" +
+                "Tu pourras changer d’avis dans « Voir le détail ».",
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes) return;
+            if (!Demo.Enabled)
+            {
+                IgnoredApps.Add(item.WingetId);
+                ManualApps.Remove(item.WingetId);
+            }
+            _scan.Items.Remove(item);
+            if (_redraw != null) RedrawKeepingScroll(_redraw);
         }
 
         /// <summary>Active ou désactive le mode « tout seul » (Windows demande l'accord administrateur).</summary>
@@ -192,7 +211,10 @@ namespace ScanPilotes.Ui
             }
             if (e.CloseReason != CloseReason.UserClosing)
                 Log.Write("Fenêtre fermée (" + e.CloseReason + ")");
-            if (_installing && e.CloseReason == CloseReason.UserClosing)
+            // En pause, rien ne s'installe : on peut fermer sans risque.
+            if (_installing && e.CloseReason == CloseReason.UserClosing && _pause != null && _pause.IsWaiting)
+                Log.Write("Fenêtre fermée pendant une pause de l’installation");
+            else if (_installing && e.CloseReason == CloseReason.UserClosing)
             {
                 DialogResult answer = MessageBox.Show(this,
                     "Une installation est en cours. Si tu fermes maintenant, la mise à jour en cours risque d’être interrompue.\n\nFermer quand même" + Nbsp + "?",

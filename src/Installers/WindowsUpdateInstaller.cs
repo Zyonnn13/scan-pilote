@@ -100,9 +100,7 @@ namespace ScanPilotes.Installers
             {
                 Log.Error("Windows Update « " + item.Title + " »", ex);
                 uint code = WindowsUpdateScanner.ErrorCode(ex);
-                message = code == 0x80240016
-                    ? Friendly(item, code, "Windows installe déjà autre chose. Réessaie plus tard.")
-                    : Friendly(item, code, "L’installation a échoué. Tu pourras réessayer plus tard.");
+                message = Friendly(item, code, "L’installation a échoué. Tu pourras réessayer plus tard.");
                 return false;
             }
         }
@@ -164,9 +162,55 @@ namespace ScanPilotes.Installers
         static string Friendly(UpdateItem item, uint code, string fallback)
         {
             item.ErrorCode = "0x" + code.ToString("X8");
-            if (code == 0x80070070 || code == 0x8024A105) return "Pas assez d’espace sur le disque.";
+            return Message(code) ?? fallback;
+        }
+
+        /// <summary>Message clair pour les erreurs courantes de Windows Update, ou null si le code est inconnu.</summary>
+        internal static string Message(uint code)
+        {
             if (WindowsUpdateScanner.IsNetworkError(code)) return "Pas de connexion Internet.";
-            return fallback;
+            switch (code)
+            {
+                case 0x80070070:
+                case 0x8024A105:
+                    return "Pas assez d’espace sur le disque. Libère de la place, puis réessaie.";
+                case 0x80240016:
+                    return "Windows installe déjà autre chose. Réessaie plus tard.";
+                case 0x80240022:   // toutes les mises à jour ont échoué
+                case 0x80070643:   // erreur de l'installateur (souvent Defender ou .NET)
+                case 0x8024200D:   // téléchargement incomplet
+                case 0x80242016:   // étape après redémarrage pas terminée
+                case 0x8024001E:   // Windows Update s'arrêtait
+                case 0x8024A10A:
+                    return "Windows Update n’a pas réussi à l’installer cette fois. Redémarre le PC, puis réessaie.";
+                case 0x80240017:
+                    return "Cette mise à jour ne concerne plus ce PC : rien à faire.";
+                case 0x8024000B:
+                case 0x8024000C:
+                    return "L’installation a été annulée. Tu pourras réessayer plus tard.";
+                case 0x80070422:
+                    return "Le service Windows Update est désactivé sur ce PC : Paramètres → Windows Update ne marchera pas non plus.";
+                case 0x8024002E:
+                    return "Windows Update est bloqué sur ce PC (réglage de l’ordinateur).";
+                case 0x80246007:
+                case 0x80246008:
+                case 0x80246017:
+                case 0x80240438:
+                    return "Le téléchargement s’est mal passé. Réessaie plus tard.";
+                case 0x800F0922:
+                    return "Windows n’a pas pu terminer l’installation. Redémarre le PC, puis réessaie (avec le PC branché et connecté à Internet).";
+                case 0x800F081F:
+                case 0x800F0831:
+                case 0x80073712:
+                case 0x800F0988:
+                    return "Des fichiers de Windows sont abîmés. Ouvre Paramètres → Windows Update et lance la mise à jour depuis là ; si ça bloque encore, envoie le rapport à quelqu’un pour t’aider.";
+                case 0x80070005:
+                    return "Windows a refusé l’accès. Redémarre le PC, puis réessaie.";
+                case 0x80070020:
+                    return "Un fichier était utilisé par un autre programme. Redémarre le PC, puis réessaie.";
+                default:
+                    return null;
+            }
         }
     }
 }

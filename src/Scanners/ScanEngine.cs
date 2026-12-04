@@ -56,6 +56,7 @@ namespace ScanPilotes.Scanners
         /// <param name="onStep">Appelé (depuis un autre thread) quand une étape démarre ou se termine. Peut être null.</param>
         public static ScanResult Run(Action<int, ItemState> onStep)
         {
+            if (Demo.Enabled) return Demo.Scan(onStep);
             Log.Write("Analyse : début");
             var result = new ScanResult();
             try { result.System = SystemScanner.GetInfo(); }
