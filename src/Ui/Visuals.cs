@@ -321,7 +321,15 @@ namespace ScanPilotes.Ui
             Graphics g = e.Graphics;
             int x = TextX, w = Width - x - Pad;
             int y = (Height - TextHeight) / 2;
-            DrawText(g, _state.PcName, Theme.ItemTitle, new Rectangle(x, y, w, Theme.ItemTitle.Height), Theme.Text, OneLine);
+            // « Nom du PC · santé moyenne »
+            string health = "santé " + ScoreRing.Verdict(_state.Score).ToLowerInvariant();
+            int healthW = Measure(health, Theme.Body).Width + Px(4);
+            int sep = Measure(" · ", Theme.Body).Width;
+            int nameW = Math.Min(Measure(_state.PcName, Theme.ItemTitle).Width + Px(2), Math.Max(Px(40), w - healthW - sep));
+            DrawText(g, _state.PcName, Theme.ItemTitle, new Rectangle(x, y, nameW, Theme.ItemTitle.Height), Theme.Text, OneLine);
+            DrawText(g, " · ", Theme.Body, new Rectangle(x + nameW, y, sep, Theme.ItemTitle.Height), Theme.TextSecondary, OneLine);
+            DrawText(g, health, Theme.Body, new Rectangle(x + nameW + sep, y, Math.Max(0, w - nameW - sep), Theme.ItemTitle.Height),
+                     ScoreRing.TextColorFor(_state.Score), OneLine);
             y += Theme.ItemTitle.Height + Px(4);
             DrawText(g, _when, Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), _whenColor, OneLine);
             y += Theme.Caption.Height + Px(6);

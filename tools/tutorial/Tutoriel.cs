@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -355,6 +355,7 @@ static class Tutoriel
         g.DrawLine(new Pen(Hex(0xE5E5E5), 2), side.Right, side.Y, side.Right, side.Bottom);
         AppIcon(g, new Rectangle(side.X + 24, side.Y + 26, 32, 32));
         Text(g, "Scan Pilotes", 17, Ink, new Rectangle(side.X + 66, side.Y + 22, 170, 40), false, true);
+        bool appSteps = names.Length == 4 && names[0] == "Analyse";   // la barre de l'app : une icône par étape
         for (int i = 0; i < names.Length; i++)
         {
             var dot = new Rectangle(side.X + 26, side.Y + 96 + i * 54, 32, 32);
@@ -368,17 +369,58 @@ static class Tutoriel
             else if (i == step)
             {
                 g.FillEllipse(new SolidBrush(Accent), dot);
-                Text(g, (i + 1).ToString(), 14, Color.White, dot, true, true);
+                if (appSteps) StepGlyph(g, dot, i, Color.White);
+                else Text(g, (i + 1).ToString(), 14, Color.White, dot, true, true);
                 Text(g, names[i], 16, Ink, label, false, true);
             }
             else
             {
                 using (var p = new Pen(Hex(0x8A8A8A), 2)) g.DrawEllipse(p, dot);
-                Text(g, (i + 1).ToString(), 14, Gray, dot, true);
+                if (appSteps) StepGlyph(g, dot, i, Gray);
+                else Text(g, (i + 1).ToString(), 14, Gray, dot, true);
                 Text(g, names[i], 16, Gray, label, false);
             }
         }
         return new Rectangle(side.Right, title.Bottom, win.Right - side.Right, win.Bottom - title.Bottom);
+    }
+
+    /// <summary>Icône d'une étape (loupe, liste, flèche, coche), comme dans l'app.</summary>
+    static void StepGlyph(Graphics g, Rectangle dot, int step, Color color)
+    {
+        GraphicsState state = g.Save();
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float k = dot.Width * 0.56f / 24f;
+        g.TranslateTransform(dot.X + dot.Width * 0.22f, dot.Y + dot.Height * 0.22f);
+        g.ScaleTransform(k, k);
+        using (var p = new Pen(color, 2.4f))
+        {
+            p.StartCap = LineCap.Round;
+            p.EndCap = LineCap.Round;
+            p.LineJoin = LineJoin.Round;
+            switch (step)
+            {
+                case 0:
+                    g.DrawEllipse(p, 5, 5, 11, 11);
+                    g.DrawLine(p, 14.6f, 14.6f, 19, 19);
+                    break;
+                case 1:
+                    foreach (float y in new[] { 6.5f, 12f, 17.5f })
+                    {
+                        g.DrawLine(p, 9.5f, y, 19.5f, y);
+                        g.FillEllipse(new SolidBrush(color), 3.4f, y - 1.6f, 3.2f, 3.2f);
+                    }
+                    break;
+                case 2:
+                    g.DrawLine(p, 12, 3.5f, 12, 15);
+                    g.DrawLines(p, new[] { new PointF(7, 10.5f), new PointF(12, 15.5f), new PointF(17, 10.5f) });
+                    g.DrawLine(p, 5, 20, 19, 20);
+                    break;
+                default:
+                    g.DrawLines(p, new[] { new PointF(5, 12.5f), new PointF(9.8f, 17.3f), new PointF(19, 7.5f) });
+                    break;
+            }
+        }
+        g.Restore(state);
     }
 
     /// <summary>Bouton principal, en bas à droite de la zone de contenu.</summary>

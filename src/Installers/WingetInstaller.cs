@@ -21,6 +21,13 @@ namespace ScanPilotes.Installers
         public static bool Install(UpdateItem item, Action<string> status, out string message, out bool reboot)
         {
             reboot = false;
+            if (!Winget.IsSafeId(item.WingetId))
+            {
+                Log.Write("Identifiant winget refusé (forme inattendue) : " + item.WingetId);
+                item.ErrorCode = "identifiant refusé";
+                message = "Pas installé : son identifiant n’a pas la forme attendue (refusé par sécurité).";
+                return false;
+            }
             if (item.Reinstall) return Reinstall(item, status, false, out message, out reboot);
 
             // Certaines mises à jour désinstallent l'ancienne version avant d'installer la nouvelle :
@@ -97,7 +104,7 @@ namespace ScanPilotes.Installers
             Log.Write("winget " + item.WingetId + " : code 0x" + unchecked((uint)r.ExitCode).ToString("X8") + (r.TimedOut ? " (trop long)" : ""));
 
             // winget ne retrouve parfois pas une appli par son identifiant (ex. PowerShell), mais bien par son nom.
-            if (unchecked((uint)r.ExitCode) == NotFound && !r.TimedOut && !item.Title.EndsWith("…"))
+            if (unchecked((uint)r.ExitCode) == NotFound && !r.TimedOut && !item.Title.EndsWith("…") && Winget.IsSafeName(item.Title))
             {
                 args = args.Replace("--id \"" + item.WingetId + "\"", "--name \"" + item.Title + "\"");
                 r = Winget.Run(args, InstallTimeout, false);
@@ -132,7 +139,7 @@ namespace ScanPilotes.Installers
         /// </summary>
         public static bool? IsInstalled(string wingetId)
         {
-            if (string.IsNullOrEmpty(wingetId)) return null;
+            if (!Winget.IsSafeId(wingetId)) return null;
             try
             {
                 WingetResult r = Winget.Run("list --id \"" + wingetId + "\" --exact --accept-source-agreements --disable-interactivity",

@@ -84,7 +84,7 @@ namespace ScanPilotes.Installers
                 item.Permanent = false;
 
                 // Mode « tout seul » : on n'installe rien pendant un jeu en plein écran (on attend un peu, puis on remet à plus tard).
-                if (skipOpenApps && !Demo.Enabled && (gameRunning || !GameMode.WaitUntilFree(TimeSpan.FromMinutes(45), "l'installation")))
+                if (skipOpenApps && !Demo.Enabled && (gameRunning || !GameMode.WaitUntilFree(TimeSpan.FromMinutes(20), "l'installation")))
                 {
                     gameRunning = true;
                     item.StateText = "Pas installé : un jeu était en plein écran (ce sera pour la prochaine fois).";
@@ -150,6 +150,8 @@ namespace ScanPilotes.Installers
                 // Échec qui se reproduira à chaque fois : la prochaine analyse la mettra dans « À faire toi-même ».
                 if (!ok && item.Permanent && !item.Reinstall && item.Source == Source.Winget)
                     ManualApps.Add(item.WingetId, item.Title, WingetInstaller.Code(item));
+                // Mise à jour de Windows qui échoue encore et encore : après 2 fois, on renverra vers Windows Update.
+                WindowsFailures.Record(item, ok);
                 item.State = ok ? ItemState.Done : ItemState.Failed;
                 item.StateText = message;
                 if (ok) summary.Succeeded++;

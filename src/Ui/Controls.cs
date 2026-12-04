@@ -1277,6 +1277,62 @@ namespace ScanPilotes.Ui
             if (e.Button == MouseButtons.Left && i >= 0 && _tiles[i].Click != null) _tiles[i].Click();
         }
 
+        // Au clavier : Tab arrive sur les tuiles, les flèches passent de l'une à l'autre, Entrée ouvre.
+        int _focus = -1;
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (Array.Exists(_tiles, t => t.Click != null) && !TabStop) MakeFocusable();
+        }
+
+        int NextClickable(int from, int step)
+        {
+            for (int i = from + step; i >= 0 && i < _tiles.Length; i += step)
+                if (_tiles[i].Click != null) return i;
+            return from;
+        }
+
+        protected override void OnGotFocus(EventArgs e)
+        {
+            if (_focus < 0) _focus = NextClickable(-1, 1);
+            AnnounceFocus();
+            base.OnGotFocus(e);
+        }
+
+        void AnnounceFocus()
+        {
+            if (_focus < 0 || _focus >= _tiles.Length) return;
+            TileInfo t = _tiles[_focus];
+            AccessibleName = t.Label + " : " + (t.Value ?? (!t.Checked ? "non vérifié" : t.Count == 0 ? "à jour" : ValueText(t)))
+                           + ". Entrée pour voir la liste, flèches pour changer de tuile.";
+            AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
+        }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            return keyData == Keys.Left || keyData == Keys.Right || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Left || e.KeyCode == Keys.Right)
+            {
+                _focus = NextClickable(_focus, e.KeyCode == Keys.Left ? -1 : 1);
+                AnnounceFocus();
+                Invalidate();
+                e.Handled = true;
+                return;
+            }
+            if ((e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) && _focus >= 0 && _tiles[_focus].Click != null)
+            {
+                e.Handled = true;
+                _tiles[_focus].Click();
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
         public int MeasureHeight(int width)
         {
             return Px(12) + Px(20) + Px(10) + Math.Max(Px(16), Theme.ButtonFont.Height) + Px(14);
@@ -1332,6 +1388,7 @@ namespace ScanPilotes.Ui
                 Icons.Status(g, new RectangleF(x + pad, lineY + (lineH - badge) / 2f, badge, badge), status, 0, true);
                 int valueX = status == StatusIcon.None ? (int)(x + pad) : (int)(x + pad + badge + Px(6));
                 DrawText(g, value, Theme.ButtonFont, new Rectangle(valueX, lineY, (int)(x + w - pad) - valueX + Px(4), lineH), color, OneLine);
+                if (i == _focus) DrawFocus(g, new RectangleF(x + Px(2), Px(2), w - Px(4), Height - Px(4)), Px(6));
             }
         }
     }

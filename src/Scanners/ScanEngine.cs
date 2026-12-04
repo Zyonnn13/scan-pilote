@@ -72,7 +72,7 @@ namespace ScanPilotes.Scanners
                 () =>
                 {
                     DateTime? l;
-                    List<UpdateItem> list = WindowsUpdateScanner.Scan(out l);
+                    List<UpdateItem> list = WindowsFailures.Apply(WindowsUpdateScanner.Scan(out l));
                     last = l;
                     return list;
                 },

@@ -52,7 +52,12 @@ namespace ScanPilotes.Ui
                     Tile("Applis", OutlineIcon.Apps, last.Apps, last.AppsChecked),
                     Problems(Tile("Sécurité", OutlineIcon.Shield, last.Security, true))), 8));
             }
-            body.Add(Gap(Txt("Rien n’est installé sans ton accord.", Theme.Body, Theme.TextSecondary, false), last != null ? 16 : 18));
+            // Bilan du mois : pour voir que l'app travaille.
+            int month = History.All().Count(h => h.Date.Year == DateTime.Today.Year && h.Date.Month == DateTime.Today.Month);
+            if (last != null && month > 0)
+                body.Add(Gap(Txt("Ce mois-ci, Scan Pilotes a installé " + Plural(month, "mise à jour", "mises à jour") + ".",
+                                 Theme.Body, Theme.GreenText, false), 14));
+            body.Add(Gap(Txt("Rien n’est installé sans ton accord.", Theme.Body, Theme.TextSecondary, false), last != null ? (month > 0 ? 4 : 16) : 18));
             if (_update != null)
                 body.Add(Gap(new NoteRow("Une nouvelle version de Scan Pilotes est disponible (" + _update.Version + ").",
                                          "Installer", ApplyUpdate), 20));

@@ -37,6 +37,7 @@ namespace ScanPilotes
         ///   --desinstaller [--silencieux] désinstalle l'app (bouton « Désinstaller » de Windows)
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
         ///   --icone                      icône près de l'horloge (lancée avec Windows), verte ou orange selon l'état du PC
+        ///   --verifier                   analyse sans fenêtre ni notification (lancée une fois par jour par l'icône)
         /// </summary>
         [STAThread]
         static int Main(string[] args)
@@ -59,6 +60,7 @@ namespace ScanPilotes
             }
 
             if (args.Contains(TrayApp.Arg) && !Demo.Enabled) return TrayApp.Run();
+            if (args.Contains(TrayApp.CheckArg) && !Demo.Enabled) return TrayApp.RunCheck();
             if (args.Contains("--rappel")) return RunReminder();
             if (args.Contains("--auto")) return RunAuto();
             int modeIndex = Array.IndexOf(args, AutoMode.ArgSet);
@@ -265,7 +267,8 @@ namespace ScanPilotes
             }
 
             // Un jeu en plein écran : on attend qu'il se termine avant de commencer (2 heures au plus).
-            if (!GameMode.WaitUntilFree(TimeSpan.FromHours(2), "le mode automatique"))
+            // (1 heure au plus : Windows arrête la tâche au bout de quelques heures, il ne faut pas qu'il la coupe en pleine installation.)
+            if (!GameMode.WaitUntilFree(TimeSpan.FromHours(1), "le mode automatique"))
                 return 0;
 
             ScanResult result = ScanEngine.Run(null);

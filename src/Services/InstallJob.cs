@@ -65,11 +65,26 @@ namespace ScanPilotes.Services
             if (scan == null) return null;
             if (scan.Items == null) scan.Items = new List<UpdateItem>();
             if (scan.System == null) scan.System = new SystemInfo();
+            // Sécurité : ce fichier vient d'un dossier modifiable sans droits admin, et l'app qui le lit les a.
+            // On ne garde que des identifiants winget valides et des liens de forme connue.
+            scan.Items.RemoveAll(i => i == null || (i.Source == Source.Winget && !Winget.IsSafeId(i.WingetId)));
+            foreach (UpdateItem item in scan.Items)
+                if (!IsSafeLink(item.Link)) item.Link = null;
             // Le format JSON garde les dates en UTC.
             scan.Date = scan.Date.ToLocalTime();
             if (scan.LastWindowsUpdate.HasValue) scan.LastWindowsUpdate = scan.LastWindowsUpdate.Value.ToLocalTime();
             if (scan.System.BiosDate.HasValue) scan.System.BiosDate = scan.System.BiosDate.Value.ToLocalTime();
             return scan;
+        }
+
+        /// <summary>Liens que l'app ouvre elle-même : sites web, réglages de Windows, Store, Sécurité Windows.</summary>
+        internal static bool IsSafeLink(string link)
+        {
+            if (link == null) return true;
+            foreach (string scheme in new[] { "https://", "http://", "ms-settings:", "ms-windows-store:", "windowsdefender:" })
+                if (link.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+                    return link.IndexOfAny(new[] { '"', '\r', '\n' }) < 0;
+            return false;
         }
 
         static JavaScriptSerializer Serializer()

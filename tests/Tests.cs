@@ -33,6 +33,7 @@ static class Tests
     static int Main()
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
+        Log.Disabled = true;
         WingetParser();
         WingetCodes();
         Gpu();
@@ -107,6 +108,36 @@ static class Tests
         Check(WhatsNew.ShouldShow(null, new Version(1, 6, 0)), "quoi de neuf : mise à jour depuis la 1.5");
         Check(WhatsNew.ShouldShow("1.5.0", new Version(1, 6, 0)), "quoi de neuf : version vue plus ancienne");
         Check(!WhatsNew.ShouldShow("1.6.0", new Version(1, 6, 2)), "quoi de neuf : correctif sans nouveauté");
+
+        // Sécurité : rien d'inattendu ne doit arriver dans une commande lancée en administrateur.
+        Check(Winget.IsSafeId("Google.Chrome") && Winget.IsSafeId("7zip.7zip") && Winget.IsSafeId("Microsoft.VCRedist.2015+.x64")
+              && Winget.IsSafeId("9NBLGGH4NNS1") && Winget.IsSafeId("Oracle.VirtualBox"), "sécurité : vrais identifiants acceptés");
+        Check(!Winget.IsSafeId("x\" --override \"cmd /c calc") && !Winget.IsSafeId("a b") && !Winget.IsSafeId("a\\b")
+              && !Winget.IsSafeId("") && !Winget.IsSafeId(null) && !Winget.IsSafeId("-x") && !Winget.IsSafeId("a&b"),
+              "sécurité : identifiants piégés refusés");
+        Check(Winget.IsSafeName("VLC media player") && !Winget.IsSafeName("x\" --override \"y") && !Winget.IsSafeName("a\\"),
+              "sécurité : noms d'applis");
+        Check(LostApps.Parse("x\" --override \"cmd\tPiège") == null && LostApps.Parse("Oracle.VirtualBox\tVirtualBox") != null,
+              "sécurité : liste à réinstaller filtrée");
+        Check(InstallJob.IsSafeLink("https://www.nvidia.com/") && InstallJob.IsSafeLink("ms-settings:windowsupdate") && InstallJob.IsSafeLink(null)
+              && !InstallJob.IsSafeLink(@"C:\Windows\System32\cmd.exe") && !InstallJob.IsSafeLink("file:///C:/x.exe"),
+              "sécurité : liens du fichier d'installation");
+        var trap = new ScanResult();
+        trap.Items.Add(new UpdateItem { Category = Category.App, Source = Source.Winget, Title = "Piège", WingetId = "x\" --override \"calc" });
+        trap.Items.Add(new UpdateItem { Category = Category.App, Source = Source.Winget, Title = "Chrome", WingetId = "Google.Chrome" });
+        trap.Items.Add(UpdateItem.Todo("Lien", "", 1, ActionKind.OpenLink, "Ouvrir", @"C:\evil.exe"));
+        System.Drawing.Point loc;
+        ScanResult trapBack = InstallJob.Deserialize(InstallJob.Serialize(trap, System.Drawing.Point.Empty), out loc);
+        Check(trapBack.Items.Count == 2 && trapBack.Items[0].WingetId == "Google.Chrome" && trapBack.Items[1].Link == null,
+              "sécurité : fichier d'installation nettoyé");
+
+        WindowsFailures.Entry wf = WindowsFailures.Parse("abc-123\t2\tCorrectif");
+        Check(wf != null && wf.Count == 2 && wf.Title == "Correctif" && WindowsFailures.Parse("abc") == null, "échecs Windows Update : lecture");
+        UpdateItem wfTodo = WindowsFailures.Todo(new UpdateItem { Title = "Correctif", UpdateId = "abc-123", Source = Source.WindowsUpdate });
+        Check(wfTodo.Category == Category.Manual && wfTodo.Link == "ms-settings:windowsupdate", "échecs Windows Update : renvoi vers Windows Update");
+
+        Check(TrayApp.NeedsCheck(null, now) && TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-30) }, now)
+              && !TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-3) }, now), "icône : vérification une fois par jour");
     }
 
     static byte[] Palette(params int[] colors)
@@ -245,7 +276,7 @@ static class Tests
         Check(auto.Contains("<RunLevel>HighestAvailable</RunLevel>"), "mode auto : avec les droits administrateur");
         Check(auto.Contains("<Arguments>--auto</Arguments>"), "mode auto : argument");
         Check(auto.Contains("2026-12-05T12:30:00"), "mode auto : samedi 12 h 30");
-        Check(auto.Contains("PT4H"), "mode auto : jusqu'à 4 h d'installation");
+        Check(auto.Contains("PT8H"), "mode auto : jusqu'à 8 h (jamais coupé en pleine installation)");
         Check(Reminder.TaskXml("x.exe", new DateTime(2026, 12, 1)).Contains("<RunLevel>LeastPrivilege</RunLevel>"), "rappel : toujours sans droits");
 
         Equal("Lenovo Vantage", SystemScanner.ManufacturerTool("LENOVO")[0], "fabricant : Lenovo");

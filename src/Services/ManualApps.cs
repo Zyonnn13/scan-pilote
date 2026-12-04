@@ -51,7 +51,7 @@ namespace ScanPilotes.Services
             if (string.IsNullOrWhiteSpace(value)) return null;
             string[] parts = value.Split('\t');
             string id = parts[0].Trim();
-            if (id.Length == 0) return null;
+            if (!ScanPilotes.Scanners.Winget.IsSafeId(id)) return null;
             uint code = 0;
             if (parts.Length > 2) uint.TryParse(parts[2].Trim(), out code);
             return new Entry

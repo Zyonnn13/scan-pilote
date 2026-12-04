@@ -18,13 +18,18 @@ namespace ScanPilotes.Services
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScanPilotes"); }
         }
 
+        /// <summary>Tests automatiques : rien n'est écrit (le vrai journal sert à dépanner).</summary>
+        public static bool Disabled;
+
+        /// <summary>Le mode démo écrit à part, pour ne pas mélanger de fausses installations au vrai journal.</summary>
         public static string FilePath
         {
-            get { return Path.Combine(Folder, "journal.txt"); }
+            get { return Path.Combine(Folder, Demo.Enabled ? "journal-demo.txt" : "journal.txt"); }
         }
 
         public static void Write(string message)
         {
+            if (Disabled) return;
             try
             {
                 lock (Lock)

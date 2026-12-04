@@ -18,6 +18,9 @@ namespace ScanPilotes.Ui
     static class TrayApp
     {
         public const string Arg = "--icone";
+        /// <summary>Vérification discrète (sans fenêtre ni notification) lancée une fois par jour par l'icône.</summary>
+        public const string CheckArg = "--verifier";
+        const string CheckMutexName = @"Local\ScanPilotes-verification";
         const string MutexName = @"Local\ScanPilotes-icone";
         const string QuitEventName = @"Local\ScanPilotes-icone-quitter";
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -136,6 +139,18 @@ namespace ScanPilotes.Ui
                     refresh();
                     icon.Visible = true;
 
+                    // La première fois : Windows 11 range les nouvelles icônes sous la flèche « ^ », on explique comment la garder visible.
+                    if (!Settings.TrayTipShown)
+                    {
+                        Settings.TrayTipShown = true;
+                        icon.BalloonTipTitle = "Scan Pilotes est près de l’horloge";
+                        icon.BalloonTipText = "Verte : ton PC est à jour. Orange : il y a quelque chose à faire. "
+                                            + "Si tu ne la vois pas, clique sur la flèche ^ et glisse-la dans la barre des tâches.";
+                        icon.BalloonTipIcon = ToolTipIcon.Info;
+                        icon.ShowBalloonTip(15000);
+                    }
+                    DateTime started = DateTime.UtcNow, lastCheck = DateTime.MinValue;
+
                     // Toutes les 30 secondes : nouvel état, réglage coupé, ou nouvelle version installée à relancer.
                     timer.Interval = 30000;
                     timer.Tick += (s, e) =>
@@ -156,6 +171,15 @@ namespace ScanPilotes.Ui
                             return;
                         }
                         refresh();
+
+                        // Une fois par jour, une vérification discrète garde la couleur juste
+                        // (pas juste après l'allumage, ni pendant un jeu, ni sur batterie faible).
+                        if (DateTime.UtcNow - started > TimeSpan.FromMinutes(10) && DateTime.UtcNow - lastCheck > TimeSpan.FromHours(6)
+                            && NeedsCheck(PcState.Load(), DateTime.Now) && !GameMode.IsBusy() && !Power.IsLow(Power.WarnPercent))
+                        {
+                            lastCheck = DateTime.UtcNow;
+                            StartCheck();
+                        }
                     };
                     timer.Start();
 
@@ -173,6 +197,42 @@ namespace ScanPilotes.Ui
                     icon.Visible = false;
                     if (handle != IntPtr.Zero) DestroyIcon(handle);
                 }
+            }
+            return 0;
+        }
+
+        internal static bool NeedsCheck(PcState state, DateTime now)
+        {
+            return state == null || (now - state.Date) > TimeSpan.FromHours(24);
+        }
+
+        static void StartCheck()
+        {
+            try
+            {
+                string exe = Installation.IsInstalled ? Installation.InstalledExe : Application.ExecutablePath;
+                using (Process p = Process.Start(new ProcessStartInfo(exe, CheckArg) { UseShellExecute = false, CreateNoWindow = true }))
+                    try { p.PriorityClass = ProcessPriorityClass.BelowNormal; }
+                    catch { }
+                Log.Write("Icône près de l'horloge : vérification du jour lancée");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("vérification du jour", ex);
+            }
+        }
+
+        /// <summary>« --verifier » : analyse sans fenêtre ni notification, pour mettre à jour l'état du PC (et la couleur de l'icône).</summary>
+        public static int RunCheck()
+        {
+            bool created;
+            using (var mutex = new Mutex(true, CheckMutexName, out created))
+            {
+                if (!created) return 0;
+                Log.Write("Vérification du jour : début");
+                ScanPilotes.Scanners.ScanResult result = ScanPilotes.Scanners.ScanEngine.Run(null);
+                PcState.Save(result);
+                Log.Write("Vérification du jour : " + result.AutoItems.Count + " mise(s) à jour, " + result.Todos.Count + " à faire");
             }
             return 0;
         }

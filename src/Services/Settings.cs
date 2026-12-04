@@ -65,6 +65,13 @@ namespace ScanPilotes.Services
             set { SetBool("IconeHorloge", value); }
         }
 
+        /// <summary>L'astuce « glisse l'icône près de l'horloge » a déjà été montrée.</summary>
+        public static bool TrayTipShown
+        {
+            get { return GetBool("AstuceIconeVue", false); }
+            set { SetBool("AstuceIconeVue", value); }
+        }
+
         /// <summary>Jour du rappel et du mode automatique (samedi par défaut).</summary>
         public static DayOfWeek ScheduleDay
         {

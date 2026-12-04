@@ -42,7 +42,7 @@ namespace ScanPilotes.Services
             if (string.IsNullOrWhiteSpace(value)) return null;
             string[] parts = value.Split('\t');
             string id = parts[0].Trim();
-            if (id.Length == 0) return null;
+            if (!ScanPilotes.Scanners.Winget.IsSafeId(id)) return null;   // modifiable sans droits admin : on vérifie
             return new Entry { Id = id, Title = parts.Length > 1 && parts[1].Trim().Length > 0 ? parts[1].Trim() : id };
         }
 

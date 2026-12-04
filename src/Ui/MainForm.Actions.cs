@@ -177,14 +177,43 @@ namespace ScanPilotes.Ui
             }
         }
 
+        string ReportText()
+        {
+            return Report.Build(_scan)
+                + Environment.NewLine + "Journal (dernières lignes)" + Environment.NewLine
+                + "--------------------------" + Environment.NewLine + Log.Tail(6000);
+        }
+
+        /// <summary>
+        /// Pour demander de l'aide : le rapport est copié, et un nouvel e-mail s'ouvre (on colle le rapport dedans).
+        /// Un lien « mailto » ne peut pas joindre de fichier, d'où le copier-coller.
+        /// </summary>
+        void EmailReport()
+        {
+            try
+            {
+                Clipboard.SetText(ReportText());
+                MessageBox.Show(this,
+                    "Le rapport est copié.\n\nUn nouvel e-mail va s’ouvrir : écris l’adresse de la personne qui t’aide, " +
+                    "clique dans le message et colle le rapport (Ctrl + V).",
+                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                OpenLink("mailto:?subject=" + Uri.EscapeDataString("Rapport Scan Pilotes")
+                         + "&body=" + Uri.EscapeDataString("Bonjour, voici le rapport de Scan Pilotes de mon PC :\r\n\r\n"));
+            }
+            catch (Exception ex)
+            {
+                Log.Error("envoi du rapport", ex);
+                MessageBox.Show(this, "Le rapport n’a pas pu être copié. Utilise « Enregistrer un rapport sur le Bureau ».",
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         void SaveReport()
         {
             try
             {
                 string path = Report.DefaultPath();
-                string text = Report.Build(_scan)
-                    + Environment.NewLine + "Journal (dernières lignes)" + Environment.NewLine
-                    + "--------------------------" + Environment.NewLine + Log.Tail(6000);
+                string text = ReportText();
                 File.WriteAllText(path, text, new UTF8Encoding(true));
                 MessageBox.Show(this,
                     "Rapport enregistré sur le Bureau" + Nbsp + ": " + Path.GetFileName(path) +

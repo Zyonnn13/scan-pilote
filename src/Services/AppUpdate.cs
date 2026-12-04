@@ -126,6 +126,17 @@ namespace ScanPilotes.Services
                 throw new InvalidDataException("Le fichier téléchargé n'est pas authentique, il n'a pas été installé.");
             }
 
+            // Pas de retour en arrière : la version écrite dans l'exe signé doit être plus récente (une vieille version
+            // signée, peut-être avec un défaut corrigé depuis, ne peut pas être réinstallée en se faisant passer pour une nouvelle).
+            Version signedVersion = FileVersion(downloaded);
+            if (signedVersion == null || !IsNewer(signedVersion, Current)
+                || (info.Version != null && Normalize(signedVersion) != Normalize(info.Version)))
+            {
+                File.Delete(downloaded);
+                Log.Write("Mise à jour de l'app refusée : version " + signedVersion + " (annoncée " + info.Version + ", installée " + Current + ")");
+                throw new InvalidDataException("Le fichier téléchargé n'est pas une version plus récente, il n'a pas été installé.");
+            }
+
             if (File.Exists(old)) File.Delete(old);
             File.Move(exe, old);
             File.Move(downloaded, exe);
@@ -144,6 +155,19 @@ namespace ScanPilotes.Services
 
             Log.Write("Mise à jour de l'app installée : " + info.Version);
             if (restart) Process.Start(exe);
+        }
+
+        static Version FileVersion(string path)
+        {
+            try
+            {
+                Version v;
+                return Version.TryParse(FileVersionInfo.GetVersionInfo(path).FileVersion, out v) ? v : null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>Vrai si « signature » est une signature RSA-SHA256 de « data » faite avec la clé privée correspondante.</summary>

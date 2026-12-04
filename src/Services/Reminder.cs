@@ -122,7 +122,7 @@ namespace ScanPilotes.Services
                 + "  <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>" + (highest ? "HighestAvailable" : "LeastPrivilege") + "</RunLevel></Principal></Principals>\r\n"
                 + "  <Settings><StartWhenAvailable>true</StartWhenAvailable><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
                 + "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>"
-                + "<ExecutionTimeLimit>" + (highest ? "PT4H" : "PT3H") + "</ExecutionTimeLimit><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>\r\n"
+                + "<ExecutionTimeLimit>" + (highest ? "PT8H" : "PT3H") + "</ExecutionTimeLimit><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>\r\n"
                 + "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><Arguments>" + SecurityElement.Escape(arguments) + "</Arguments></Exec></Actions>\r\n"
                 + "</Task>\r\n";
         }

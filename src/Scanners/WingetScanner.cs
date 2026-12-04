@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using ScanPilotes.Services;
 
@@ -26,6 +27,26 @@ namespace ScanPilotes.Scanners
     public static class Winget
     {
         static readonly List<Process> Running = new List<Process>();
+
+        /// <summary>Forme d'un identifiant winget (« Google.Chrome », « 7zip.7zip », « 9NBLGGH4NNS1 »).</summary>
+        static readonly Regex SafeIdPattern = new Regex(@"^[A-Za-z0-9][A-Za-z0-9._+\-]{0,127}$");
+
+        /// <summary>
+        /// Sécurité : un identifiant est mis dans une commande lancée avec les droits administrateur.
+        /// Il peut venir d'endroits modifiables sans ces droits (registre, fichier temporaire) : tout ce qui
+        /// n'a pas la forme d'un vrai identifiant (guillemets, espaces, barres obliques…) est refusé.
+        /// </summary>
+        public static bool IsSafeId(string id)
+        {
+            return id != null && SafeIdPattern.IsMatch(id);
+        }
+
+        /// <summary>Un nom d'appli utilisable entre guillemets dans une commande (« --name "…" »).</summary>
+        public static bool IsSafeName(string name)
+        {
+            return !string.IsNullOrWhiteSpace(name) && name.Length <= 200
+                && name.IndexOfAny(new[] { '"', '\\', '\r', '\n', '\t', '%', '^', '&', '|', '<', '>' }) < 0;
+        }
 
         static string WindowsAppsPath
         {

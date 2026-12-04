@@ -80,7 +80,19 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - **Couleur d'accentuation de Windows** pour les boutons et les liens, seulement si elle reste lisible (désactivable dans Paramètres → Apparence).
 - **Icône près de l'horloge** (`--icone`, lancée avec Windows quand l'app est installée) : verte si tout est à jour, orange s'il y a quelque chose à faire, grise si jamais vérifié ; un clic ouvre l'app. Désactivable dans Paramètres ou par clic droit.
 - **Mode jeu** : pendant un jeu, une vidéo ou une présentation en plein écran, le mode « tout seul » attend avant d'installer et le rappel attend avant de notifier (2 h au plus).
-- **Quoi de neuf** sur l'accueil après une mise à jour de l'app.
+- **Quoi de neuf** sur l'accueil après une mise à jour de l'app, et le **bilan du mois** (« Ce mois-ci, Scan Pilotes a installé 14 mises à jour »).
+- L'icône près de l'horloge lance **une vérification discrète par jour** (`--verifier`, sans fenêtre ni notification) pour que sa couleur reste juste.
+- **Mises à jour de Windows qui échouent à chaque fois** : après 2 échecs, l'app ne les retente plus et propose « Ouvrir Windows Update ».
+- **Envoyer le rapport par e-mail** (Voir le détail) : le rapport est copié et un nouvel e-mail s'ouvre, il suffit de le coller.
+- Les tuiles s'utilisent aussi au clavier (Tab, flèches, Entrée). Le mode démo écrit dans un journal à part (`journal-demo.txt`).
+
+**Sécurité** :
+- l'analyse se fait sans droits administrateur ; ils ne sont demandés (par Windows) que pour installer ;
+- tout ce qui arrive dans une commande lancée en administrateur est vérifié : les identifiants winget doivent avoir la forme d'un vrai identifiant, les noms d'applis ne peuvent contenir ni guillemets ni caractères spéciaux, et les liens transmis à la fenêtre administrateur doivent être des liens web ou des réglages de Windows (rien de tout ça ne peut être détourné en commande, même si un programme modifiait le registre ou le fichier transmis) ;
+- les liens s'ouvrent sans les droits administrateur ;
+- une mise à jour de l'app n'est installée que si elle est signée avec la clé de l'auteur **et** plus récente que la version installée (pas de retour à une vieille version) ;
+- le mode « tout seul » lance une copie protégée dans `Program Files` et la tâche planifiée ne peut plus le couper en pleine installation (8 h au plus, attentes pour les jeux raccourcies).
+- À faire soi-même : garder une copie de la clé privée (`%APPDATA%\ScanPilotes-signature\cle-privee.xml`) hors du PC, et activer la double authentification sur GitHub.
 
 **Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 
@@ -148,6 +160,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--sans-lancement` | N'affiche pas l'écran de lancement bleu (environ 1 seconde ; un clic ou une touche le passe) |
 | `--clair` / `--sombre` | Force le mode clair ou sombre (par défaut, l'app suit le thème de Windows) |
 | `--icone` | Icône près de l'horloge (lancée avec Windows) |
+| `--verifier` | Analyse sans fenêtre ni notification (lancée une fois par jour par l'icône) |
 | `--demo` | Fausse analyse et fausses installations, pour tester les écrans |
 
 ## Design
@@ -173,7 +186,8 @@ src/
 │   ├── WingetScanner.cs          applications (winget)
 │   ├── GpuScanner.cs             carte graphique + dernière version NVIDIA / AMD
 │   ├── DeviceScanner.cs          périphériques en erreur
-│   └── SecurityScanner.cs        antivirus, pare-feu, mises à jour automatiques
+│   ├── SecurityScanner.cs        antivirus, pare-feu, mises à jour automatiques
+│   └── HealthScanner.cs          santé des disques, sauvegarde, programmes au démarrage
 ├── Installers/
 │   ├── InstallEngine.cs          installe un par un et suit l'avancement
 │   ├── WindowsUpdateInstaller.cs téléchargement / installation avec pourcentage
@@ -191,12 +205,24 @@ src/
 │   ├── IgnoredApps.cs            applis « ne plus proposer »
 │   ├── DiskCleanup.cs            bouton « Nettoyer »
 │   ├── Unelevated.cs             lancer un programme sans les droits administrateur
-│   └── Web.cs                    requêtes web (TLS 1.2)
+│   ├── Web.cs                    requêtes web (TLS 1.2)
+│   ├── Settings.cs               réglages de l'écran « Paramètres »
+│   ├── PcState.cs                état du PC à la dernière vérification et note de santé
+│   ├── History.cs                historique des mises à jour installées
+│   ├── LostApps.cs / ManualApps.cs  applis à réinstaller / à mettre à jour soi-même
+│   ├── WindowsFailures.cs        mises à jour de Windows qui échouent à répétition
+│   ├── RunningApps.cs            retrouver et fermer une appli ouverte
+│   ├── GameMode.cs               attente pendant un jeu en plein écran
+│   ├── Power.cs                  batterie
+│   ├── WhatsNew.cs               « Quoi de neuf »
+│   └── Demo.cs                   mode démo (--demo)
 └── Ui/
     ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette
     ├── Controls.cs               boutons, liens, cartes, tuiles, case à cocher, barre de défilement fine…
     ├── MainForm.cs               la fenêtre (barre des étapes, défilement, agrandissement)
-    ├── MainForm.*.cs             un fichier par écran : Accueil, Resultat, Detail, Installation, Actions
+    ├── MainForm.*.cs             un fichier par écran : Accueil, Resultat, Detail, Installation, Parametres, Actions
+    ├── Visuals.cs                anneau de la note, coche animée, cartes de l'accueil, icônes des applis, fondus
+    ├── TrayApp.cs                icône près de l'horloge (--icone) et vérification du jour (--verifier)
     ├── InstallerForm.cs          l'installateur (Bienvenue → Installation → Terminé)
     └── SplashForm.cs             l'écran de lancement bleu
 tests/Tests.cs                    tests automatiques
