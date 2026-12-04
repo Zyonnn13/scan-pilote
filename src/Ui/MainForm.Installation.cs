@@ -302,6 +302,8 @@ namespace ScanPilotes.Ui
                 new Padding(Theme.Px(32), Theme.Px(32), Theme.Px(32), Theme.Px(16)),
                 new Control[] { card }, 0, false, Bar(pauseButton));
             progress.Value = 0.03f;
+            // Pas de focus sur « Mettre en pause » : un appui sur Entrée ou Espace ne doit pas l'activer par mégarde.
+            ActiveControl = null;
             return rows;
         }
 
