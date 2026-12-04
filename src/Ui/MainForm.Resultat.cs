@@ -30,29 +30,24 @@ namespace ScanPilotes.Ui
             bool clean = auto.Count == 0 && todos.Count == 0 && errors.Count == 0;
             bool scrolls = todos.Count > 0;
 
-            HeaderBadge badge;
             string title, sub;
             if (auto.Count > 0)
             {
-                badge = HeaderBadge.Updates;
                 title = Plural(auto.Count, "mise à jour à faire", "mises à jour à faire");
                 sub = LastUpdateText();
             }
             else if (todos.Count > 0)
             {
-                badge = HeaderBadge.Almost;
                 title = "Presque à jour";
                 sub = "Il reste " + Plural(todos.Count, "chose", "choses") + " à faire toi-même.";
             }
             else if (errors.Count > 0)
             {
-                badge = HeaderBadge.Almost;
                 title = "Vérification incomplète";
                 sub = "Certaines vérifications n’ont pas pu se faire.";
             }
             else
             {
-                badge = HeaderBadge.Success;
                 title = "Ton PC est à jour";
                 sub = "Windows, les pilotes et tes applications sont à jour. Rien à faire" + Nbsp + "!";
             }
@@ -62,16 +57,21 @@ namespace ScanPilotes.Ui
 
             Nav(1, new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false),
                    new LinkButton("Paramètres", () => ShowSettings(ShowResult), false));
+            var ring = new ScoreRing(PcState.From(_scan).Score, 56, !_instant);
+            ring.ShowLabel = true;
+            int security = _scan.Items.Count(i => i.Security);
             var body = new List<Control>
             {
-                new BadgeIcon(badge, 48),
+                ring,
                 Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
                 string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 6),
+                // Un clic sur une tuile ouvre la liste correspondante dans le détail.
                 Gap(new TileRow(
-                    Tile("Windows", OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked),
-                    Tile("Pilotes", OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked),
-                    Tile("Applis", OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked),
-                    Problems(Tile("Sécurité", OutlineIcon.Shield, _scan.Items.Count(i => i.Security), true))),
+                    Opens(Tile("Windows", OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked), "Windows"),
+                    Opens(Tile("Pilotes", OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked), "Pilotes"),
+                    Opens(Tile("Applis", OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked), "Applications"),
+                    security > 0 ? Opens(Problems(Tile("Sécurité", OutlineIcon.Shield, security, true)), "À faire toi-même")
+                                 : Problems(Tile("Sécurité", OutlineIcon.Shield, 0, true))),
                     20),
             };
             foreach (UpdateItem error in errors)
@@ -98,6 +98,12 @@ namespace ScanPilotes.Ui
                 Bar(primary, new LinkButton("Relancer l’analyse", StartScan, false)));
         }
 
+        TileInfo Opens(TileInfo t, string section)
+        {
+            t.Click = () => ShowDetail(ShowResult, section);
+            return t;
+        }
+
         static TileInfo Problems(TileInfo t)
         {
             t.Problems = true;
@@ -108,7 +114,9 @@ namespace ScanPilotes.Ui
         void RedrawKeepingScroll(Action screen)
         {
             int y = _body.ScrollY;
-            screen();
+            _instant = true;
+            try { screen(); }
+            finally { _instant = false; }
             _body.ScrollY = y;
         }
 
@@ -129,6 +137,7 @@ namespace ScanPilotes.Ui
                     RedrawKeepingScroll(ShowResult);
                 });
                 toggle.Font = Theme.Body;
+                toggle.IconItem = item;
                 toggle.Height = Theme.Px(26);
                 row.Controls.Add(toggle);
                 if (item.Source == Source.Winget && item.WingetId != null)

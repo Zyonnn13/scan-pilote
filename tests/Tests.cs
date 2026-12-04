@@ -5,6 +5,8 @@ using ScanPilotes;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Services;
+using ScanPilotes.Ui;
+using System.Drawing;
 
 // Tests automatiques des parties « logiques » (sans fenêtre, sans Internet, sans rien installer).
 // Lancer avec : .\test.ps1
@@ -47,8 +49,76 @@ static class Tests
         Pause();
         Improvements();
         Health();
+        Design();
         Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
         return _failed == 0 ? 0 : 1;
+    }
+
+    // ── 1.6 : note de santé, couleur de Windows, icônes, jour et heure, quoi de neuf ──
+
+    static void Design()
+    {
+        Equal(100, PcState.ComputeScore(0, 0, 0, 0, 0), "note : rien à faire = 100");
+        Equal(90, PcState.ComputeScore(1, 0, 0, 0, 0), "note : 1 mise à jour de Windows = -10");
+        Equal(80, PcState.ComputeScore(10, 0, 0, 0, 0), "note : Windows plafonné à -20");
+        Equal(85, PcState.ComputeScore(0, 0, 40, 0, 0), "note : applis plafonnées à -15");
+        Equal(60, PcState.ComputeScore(0, 0, 0, 5, 0), "note : sécurité plafonnée à -40");
+        Equal(0, PcState.ComputeScore(9, 9, 99, 9, 9), "note : jamais en dessous de 0");
+        Equal(0, PcState.Level(90), "note : 90 = vert");
+        Equal(1, PcState.Level(89), "note : 89 = orange");
+        Equal(2, PcState.Level(69), "note : 69 = rouge");
+        var now = new DateTime(2026, 12, 4, 15, 0, 0);
+        Equal("aujourd’hui à 09:05", PcState.Ago(new DateTime(2026, 12, 4, 9, 5, 0), now), "dernière vérification : aujourd'hui");
+        Equal("hier", PcState.Ago(new DateTime(2026, 12, 3, 23, 0, 0), now), "dernière vérification : hier");
+        Equal("il y a 9 jours", PcState.Ago(new DateTime(2026, 11, 25), now), "dernière vérification : jours");
+        Check(new PcState { Date = now.AddDays(-9) }.IsOld(now) && !new PcState { Date = now.AddDays(-2) }.IsOld(now), "à revérifier après 8 jours");
+
+        var scan = new ScanResult();
+        scan.Items.Add(new UpdateItem { Category = Category.App, Source = Source.Winget, Title = "A", State = ItemState.Done });
+        scan.Items.Add(new UpdateItem { Category = Category.App, Source = Source.Winget, Title = "B" });
+        scan.Items.Add(new UpdateItem { Category = Category.Windows, Source = Source.WindowsUpdate, Title = "W" });
+        PcState st = PcState.From(scan);
+        Equal(1, st.Apps, "état : les applis installées ne comptent plus");
+        Equal(89, st.Score, "état : note après installation");
+
+        // Palette d'accentuation bleue par défaut de Windows 11
+        byte[] blue = Palette(0x99EBFF, 0x4CC2FF, 0x0091F8, 0x0078D4, 0x0067C0, 0x003E92, 0x001A68, 0xF7630C);
+        Color[] light = Theme.AccentColors(blue, false, Color.FromArgb(0xF3, 0xF3, 0xF3), Color.White);
+        Check(light != null && light[0] == Color.FromArgb(0x00, 0x67, 0xC0), "accent clair : bleu foncé de Windows");
+        Color[] dark = Theme.AccentColors(blue, true, Color.FromArgb(0x20, 0x20, 0x20), Color.FromArgb(0x2B, 0x2B, 0x2B));
+        Check(dark != null && dark[0] == Color.FromArgb(0x4C, 0xC2, 0xFF), "accent sombre : bleu clair de Windows");
+        byte[] yellow = Palette(0xFFF7B0, 0xFFF080, 0xFFE94D, 0xFFE100, 0xF2D600, 0xE0C600, 0xC9B200, 0);
+        Check(Theme.AccentColors(yellow, false, Color.FromArgb(0xF3, 0xF3, 0xF3), Color.White) == null, "accent jaune illisible : couleur par défaut");
+        Check(Theme.AccentColors(null, false, Color.White, Color.White) == null, "pas de palette : couleur par défaut");
+        Check(Math.Abs(Theme.Contrast(Color.Black, Color.White) - 21) < 0.01, "contraste noir / blanc = 21");
+
+        string path;
+        int index;
+        Check(AppIcons.ParseIconPath("\"C:\\Program Files\\App\\app.exe\",0", out path, out index) && path == @"C:\Program Files\App\app.exe" && index == 0, "icône : chemin entre guillemets");
+        Check(AppIcons.ParseIconPath(@"C:\App\app.exe,-101", out path, out index) && path == @"C:\App\app.exe" && index == -101, "icône : numéro négatif");
+        Check(AppIcons.ParseIconPath(@"C:\App\app.ico", out path, out index) && path == @"C:\App\app.ico" && index == 0, "icône : fichier .ico");
+        Check(!AppIcons.ParseIconPath("  ", out path, out index), "icône : vide");
+
+        Check(GameMode.IsBusyState(3) && GameMode.IsBusyState(2) && !GameMode.IsBusyState(5), "mode jeu : plein écran détecté");
+
+        string wed = Reminder.TaskXml("x.exe", new DateTime(2026, 12, 1, 15, 0, 0), "--rappel", false, DayOfWeek.Wednesday, 18, 0);
+        Check(wed.Contains("<StartBoundary>2026-12-02T18:00:00</StartBoundary>") && wed.Contains("<Wednesday />"), "rappel : mercredi 18 h");
+
+        Check(WhatsNew.ShouldShow(null, new Version(1, 6, 0)), "quoi de neuf : mise à jour depuis la 1.5");
+        Check(WhatsNew.ShouldShow("1.5.0", new Version(1, 6, 0)), "quoi de neuf : version vue plus ancienne");
+        Check(!WhatsNew.ShouldShow("1.6.0", new Version(1, 6, 2)), "quoi de neuf : correctif sans nouveauté");
+    }
+
+    static byte[] Palette(params int[] colors)
+    {
+        var bytes = new byte[32];
+        for (int i = 0; i < 8; i++)
+        {
+            bytes[i * 4] = (byte)(colors[i] >> 16);
+            bytes[i * 4 + 1] = (byte)(colors[i] >> 8);
+            bytes[i * 4 + 2] = (byte)colors[i];
+        }
+        return bytes;
     }
 
     // ── santé du PC, historique lisible ─────────────────────────────────────

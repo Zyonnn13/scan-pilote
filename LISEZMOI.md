@@ -32,7 +32,7 @@ Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → R�
    La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
 6. Redémarrer si l'app le demande.
 
-Après la première installation, **le rappel hebdomadaire s'active tout seul** : chaque samedi midi (ou dès que le PC est allumé), l'app vérifie en silence et affiche une notification seulement s'il y a des mises à jour. Un clic sur la notification ouvre l'app. Ça se désactive avec la case « Me prévenir chaque semaine… » ou dans **Voir le détail**. L'app s'ajoute aussi au menu Démarrer.
+Après la première installation, **le rappel hebdomadaire s'active tout seul** : chaque samedi midi par défaut (jour et heure réglables dans **Paramètres**), ou dès que le PC est allumé, l'app vérifie en silence et affiche une notification seulement s'il y a des mises à jour. Un clic sur la notification ouvre l'app. Ça se désactive avec la case « Me prévenir chaque semaine… » ou dans **Voir le détail**. L'app s'ajoute aussi au menu Démarrer.
 
 S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rapport sur le Bureau** et t'envoyer le fichier `.txt` (il contient la fin du journal).
 
@@ -69,7 +69,18 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 
 **Historique** : « Voir le détail » liste les mises à jour installées (fichier `%LOCALAPPDATA%\ScanPilotes\historique.txt`).
 
-**Paramètres** (lien en bas à gauche) : rappel hebdomadaire, mode « tout seul », point de restauration et applis du Store pendant l'installation, conseils sauvegarde et démarrage, apparence (comme Windows, clair ou sombre), applis ignorées ou à mettre à jour soi-même, recherche d'une nouvelle version, historique, journal et désinstallation.
+**Paramètres** (lien en bas à gauche) : rappel hebdomadaire, mode « tout seul », point de restauration et applis du Store pendant l'installation, conseils sauvegarde et démarrage, apparence (comme Windows, clair ou sombre), couleur de Windows, mode jeu, icône près de l'horloge, jour et heure des vérifications, applis ignorées ou à mettre à jour soi-même, recherche d'une nouvelle version, historique, journal et désinstallation.
+
+**Depuis la 1.6** :
+- **Note de santé du PC** sur 100 (anneau vert, orange ou rouge) : la sécurité compte le plus, puis Windows, les pilotes, les choses à faire (disque, sauvegarde, redémarrage) et les applis. L'écran de fin montre ce qu'elle a gagné.
+- **Accueil** : carte « état du PC » (note, nom du PC, dernière vérification, ce qui reste à faire) et les 4 tuiles de la dernière analyse.
+- **Vraies icônes des applis** dans les listes, lues dans les programmes installés (sans Internet).
+- **Tuiles cliquables** sur le résultat : ouvrent la liste correspondante dans le détail.
+- **Icônes des étapes** dans la barre de gauche et nom du PC en bas ; **fondus** entre les écrans (coupés si Windows coupe les animations).
+- **Couleur d'accentuation de Windows** pour les boutons et les liens, seulement si elle reste lisible (désactivable dans Paramètres → Apparence).
+- **Icône près de l'horloge** (`--icone`, lancée avec Windows quand l'app est installée) : verte si tout est à jour, orange s'il y a quelque chose à faire, grise si jamais vérifié ; un clic ouvre l'app. Désactivable dans Paramètres ou par clic droit.
+- **Mode jeu** : pendant un jeu, une vidéo ou une présentation en plein écran, le mode « tout seul » attend avant d'installer et le rappel attend avant de notifier (2 h au plus).
+- **Quoi de neuf** sur l'accueil après une mise à jour de l'app.
 
 **Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 
@@ -77,7 +88,7 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 
 **Choisir ce qu'on installe** : sur l'écran de résultat, « Choisir » affiche une case par mise à jour (toutes cochées par défaut). « Ne plus proposer » cache une appli pour les prochaines fois ; on la fait revenir dans **Voir le détail → Applis ignorées → Réafficher**.
 
-**Mode « tout seul »** (Voir le détail → *Installer tout seul le samedi* → Activer, Windows demande l'accord une fois) : chaque samedi à 12 h 30, l'app installe tout sans rien demander (point de restauration compris) et affiche un bilan. Par sécurité, la tâche lance une copie placée dans `Program Files` (modifiable seulement par un administrateur), qui ne se met à jour qu'avec une version signée venant de GitHub.
+**Mode « tout seul »** (Paramètres → *Installer tout seul chaque semaine* → Activer, Windows demande l'accord une fois) : chaque semaine au jour et à l'heure choisis (samedi midi par défaut), l'app installe tout sans rien demander (point de restauration compris) et affiche un bilan. Par sécurité, la tâche lance une copie placée dans `Program Files` (modifiable seulement par un administrateur), qui ne se met à jour qu'avec une version signée venant de GitHub.
 
 Chaque vérification a un temps maximum (8 min pour Windows Update) : passé ce délai, elle est notée « Non vérifié » au lieu de bloquer l'écran.
 
@@ -136,6 +147,8 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--desinstaller` | Désinstalle l'app (ce que lance le bouton « Désinstaller » de Windows) ; `--silencieux` sans aucune question |
 | `--sans-lancement` | N'affiche pas l'écran de lancement bleu (environ 1 seconde ; un clic ou une touche le passe) |
 | `--clair` / `--sombre` | Force le mode clair ou sombre (par défaut, l'app suit le thème de Windows) |
+| `--icone` | Icône près de l'horloge (lancée avec Windows) |
+| `--demo` | Fausse analyse et fausses installations, pour tester les écrans |
 
 ## Design
 

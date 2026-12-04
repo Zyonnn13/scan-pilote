@@ -47,11 +47,17 @@ namespace ScanPilotes.Ui
 
         /// <summary>Redessine l'écran affiché (après un changement d'agrandissement). Null pendant l'analyse et l'installation.</summary>
         Action _redraw;
+        /// <summary>Note de santé juste après l'analyse (-1 : inconnue), pour montrer ce qu'elle a gagné à la fin.</summary>
+        int _scoreAtScan = -1;
+        /// <summary>Le prochain écran remplace le même écran (case cochée…) : pas de fondu.</summary>
+        bool _instant;
+        FadeOverlay _fade;
 
         /// <summary>App relancée en administrateur : reprend l'analyse faite sans droits et installe tout de suite.</summary>
         public MainForm(ScanResult scan, Point location) : this(false)
         {
             _scan = scan;
+            _scoreAtScan = PcState.From(scan).Score;
             _installOnShow = true;
             Rectangle area = Screen.FromPoint(location).WorkingArea;
             if (area.Contains(location))
@@ -125,6 +131,8 @@ namespace ScanPilotes.Ui
             };
 
             Application.AddMessageFilter(this);
+            PcState last = PcState.Load();
+            _sidebar.SetPcName(last != null ? last.PcName : Environment.MachineName);
             ShowHome();
         }
 
@@ -189,6 +197,7 @@ namespace ScanPilotes.Ui
             {
                 if (_autoScan) StartScan();
                 CheckForUpdateInBackground();
+                TrayApp.Sync();
             }
         }
 
@@ -263,7 +272,12 @@ namespace ScanPilotes.Ui
                 ApplySizes();
             }
             ApplyContentWidths();
-            if (_redraw != null) _redraw();   // pendant l'analyse ou l'installation, l'écran suivant sera à la bonne taille
+            if (_redraw != null)   // pendant l'analyse ou l'installation, l'écran suivant sera à la bonne taille
+            {
+                _instant = true;
+                try { _redraw(); }
+                finally { _instant = false; }
+            }
             else FitBars();
         }
 
@@ -308,6 +322,9 @@ namespace ScanPilotes.Ui
 
         void SetScreen(Control[] header, Padding headerPadding, Control[] body, int bodyTop, bool center, Control[] footer)
         {
+            // Fondu : on garde l'image de l'écran affiché, pour l'effacer doucement sur le nouveau.
+            if (_fade != null) _fade.Finish();
+            Bitmap before = _instant ? null : CaptureMain();
             SuspendLayout();
             Fill(_header, header);
             _header.Padding = headerPadding;
@@ -324,11 +341,46 @@ namespace ScanPilotes.Ui
             _body.PerformLayout();
             PlaceScrollBar();
             Invalidate(true);
+            if (before != null) StartFade(before);
 
             // Au clavier, le premier Tab arrive sur le bouton principal (dans la barre du bas).
             foreach (Control row in _footer.Controls)
                 foreach (Control c in row.Controls)
                     if (c is RoundButton) ActiveControl = c;
+        }
+
+        Bitmap CaptureMain()
+        {
+            if (!Theme.Animations || !Visible || !_main.IsHandleCreated || WindowState == FormWindowState.Minimized
+                || _main.Width <= 0 || _main.Height <= 0)
+                return null;
+            try
+            {
+                var bmp = new Bitmap(_main.Width, _main.Height);
+                _main.DrawToBitmap(bmp, new Rectangle(Point.Empty, _main.Size));
+                return bmp;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        void StartFade(Bitmap before)
+        {
+            Bitmap after = CaptureMain();
+            if (after == null || after.Size != before.Size)
+            {
+                before.Dispose();
+                if (after != null) after.Dispose();
+                return;
+            }
+            _fade = new FadeOverlay(before, after);
+            _fade.Bounds = new Rectangle(Point.Empty, _main.ClientSize);
+            _fade.Disposed += (s, e) => { if (_fade == s) _fade = null; };
+            _main.Controls.Add(_fade);
+            _fade.BringToFront();
+            _fade.Start();
         }
 
         static void Fill(VBox box, Control[] controls)

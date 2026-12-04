@@ -94,30 +94,35 @@ namespace ScanPilotes.Services
             Log.Write("Rappel hebdomadaire : désactivé (code " + code + ")");
         }
 
-        /// <summary>Définition de la tâche planifiée : chaque samedi à 12 h, sans droits administrateur.</summary>
+        /// <summary>Définition de la tâche planifiée : chaque semaine au jour et à l'heure choisis (samedi midi par défaut), sans droits administrateur.</summary>
         internal static string TaskXml(string exe, DateTime now)
         {
-            return TaskXml(exe, now, "--rappel", false, 12, 0);
+            return TaskXml(exe, now, "--rappel", false, Settings.ScheduleDay, Settings.ScheduleHour, 0);
+        }
+
+        internal static string TaskXml(string exe, DateTime now, string arguments, bool highest, int hour, int minute)
+        {
+            return TaskXml(exe, now, arguments, highest, DayOfWeek.Saturday, hour, minute);
         }
 
         /// <summary>
-        /// Tâche du samedi : « highest » = avec les droits administrateur (mode « tout seul »), sinon sans.
+        /// Tâche de la semaine : « highest » = avec les droits administrateur (mode « tout seul »), sinon sans.
         /// </summary>
-        internal static string TaskXml(string exe, DateTime now, string arguments, bool highest, int hour, int minute)
+        internal static string TaskXml(string exe, DateTime now, string arguments, bool highest, DayOfWeek day, int hour, int minute)
         {
             DateTime start = now.Date.AddHours(hour).AddMinutes(minute);
-            while (start.DayOfWeek != DayOfWeek.Saturday || start <= now) start = start.AddDays(1);
+            while (start.DayOfWeek != day || start <= now) start = start.AddDays(1);
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
                 + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
                 + "  <RegistrationInfo><Description>" + (highest
                     ? "Installe chaque semaine les mises à jour du PC (Scan Pilotes, mode automatique)."
                     : "Vérifie chaque semaine si le PC a des mises à jour à faire (Scan Pilotes).") + "</Description></RegistrationInfo>\r\n"
                 + "  <Triggers><CalendarTrigger><StartBoundary>" + start.ToString("yyyy-MM-dd'T'HH:mm:ss") + "</StartBoundary>"
-                + "<ScheduleByWeek><DaysOfWeek><Saturday /></DaysOfWeek><WeeksInterval>1</WeeksInterval></ScheduleByWeek></CalendarTrigger></Triggers>\r\n"
+                + "<ScheduleByWeek><DaysOfWeek><" + day + " /></DaysOfWeek><WeeksInterval>1</WeeksInterval></ScheduleByWeek></CalendarTrigger></Triggers>\r\n"
                 + "  <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>" + (highest ? "HighestAvailable" : "LeastPrivilege") + "</RunLevel></Principal></Principals>\r\n"
                 + "  <Settings><StartWhenAvailable>true</StartWhenAvailable><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
                 + "<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>"
-                + "<ExecutionTimeLimit>" + (highest ? "PT4H" : "PT1H") + "</ExecutionTimeLimit><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>\r\n"
+                + "<ExecutionTimeLimit>" + (highest ? "PT4H" : "PT3H") + "</ExecutionTimeLimit><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy></Settings>\r\n"
                 + "  <Actions Context=\"Author\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><Arguments>" + SecurityElement.Escape(arguments) + "</Arguments></Exec></Actions>\r\n"
                 + "</Task>\r\n";
         }

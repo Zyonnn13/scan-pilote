@@ -55,7 +55,7 @@ namespace ScanPilotes.Ui
             if (on)
             {
                 DialogResult answer = MessageBox.Show(this,
-                    "Chaque samedi midi, Scan Pilotes installera les mises à jour tout seul, sans rien demander, " +
+                    "Chaque semaine (" + Settings.ScheduleText + "), Scan Pilotes installera les mises à jour tout seul, sans rien demander, " +
                     "puis affichera un petit bilan. Un point de restauration est créé avant.\n\n" +
                     "Windows va demander ton accord une seule fois. Activer" + Nbsp + "?",
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);

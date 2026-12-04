@@ -76,11 +76,22 @@ namespace ScanPilotes.Installers
                                          bool skipOpenApps = false)
         {
             var summary = new InstallSummary();
+            bool gameRunning = false;
             foreach (UpdateItem item in items)
             {
                 if (pause != null) pause.WaitIfRequested();
                 item.InUse = false;
                 item.Permanent = false;
+
+                // Mode « tout seul » : on n'installe rien pendant un jeu en plein écran (on attend un peu, puis on remet à plus tard).
+                if (skipOpenApps && !Demo.Enabled && (gameRunning || !GameMode.WaitUntilFree(TimeSpan.FromMinutes(45), "l'installation")))
+                {
+                    gameRunning = true;
+                    item.StateText = "Pas installé : un jeu était en plein écran (ce sera pour la prochaine fois).";
+                    summary.Skipped++;
+                    changed(item);
+                    continue;
+                }
 
                 // Batterie presque vide : une coupure en pleine installation peut tout abîmer.
                 if (Power.IsLow(Power.StopPercent))

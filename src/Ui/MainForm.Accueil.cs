@@ -26,22 +26,39 @@ namespace ScanPilotes.Ui
             _redraw = ShowHome;
             Nav(0, new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false),
                    new LinkButton("Paramètres", () => ShowSettings(ShowHome), false));
+            PcState last = PcState.Load();
             TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque. " +
                                   "Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false);
             intro.MaxTextWidth = Theme.Px(460);
 
-            SetScreen(null, Padding.Empty,
-                new Control[]
+            var body = new List<Control>
+            {
+                Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, false),
+                Gap(intro, 10),
+            };
+            if (WhatsNew.ShouldShow())
+                body.Add(Gap(new WhatsNewCard(WhatsNew.Title, WhatsNew.Lines, () =>
                 {
-                    Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, false),
-                    Gap(intro, 10),
-                    Gap(Txt("Rien n’est installé sans ton accord.", Theme.Body, Theme.TextSecondary, false), 18),
-                    _update == null ? null : Gap(new NoteRow(
-                        "Une nouvelle version de Scan Pilotes est disponible (" + _update.Version + ").",
-                        "Installer", ApplyUpdate), 24),
-                },
-                Theme.Px(40), false,
-                Bar(Primary("Analyser mon PC", StartScan)));
+                    WhatsNew.MarkSeen();
+                    RedrawKeepingScroll(ShowHome);
+                }), 20));
+            if (last != null)
+            {
+                // État de la dernière vérification : note, ce qu'il reste à faire, et les 4 tuiles.
+                body.Add(Gap(new PcStateCard(last), 20));
+                body.Add(Gap(new TileRow(
+                    Tile("Windows", OutlineIcon.Windows, last.Windows, last.WindowsChecked),
+                    Tile("Pilotes", OutlineIcon.Chip, last.Drivers, last.WindowsChecked),
+                    Tile("Applis", OutlineIcon.Apps, last.Apps, last.AppsChecked),
+                    Problems(Tile("Sécurité", OutlineIcon.Shield, last.Security, true))), 8));
+            }
+            body.Add(Gap(Txt("Rien n’est installé sans ton accord.", Theme.Body, Theme.TextSecondary, false), last != null ? 16 : 18));
+            if (_update != null)
+                body.Add(Gap(new NoteRow("Une nouvelle version de Scan Pilotes est disponible (" + _update.Version + ").",
+                                         "Installer", ApplyUpdate), 20));
+
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(last != null ? 32 : 40), false,
+                Bar(Primary(last != null ? "Vérifier maintenant" : "Analyser mon PC", StartScan)));
         }
 
         /// <summary>Barre de gauche : étape en cours (-1 = aucune) et liens en bas.</summary>
@@ -196,10 +213,15 @@ namespace ScanPilotes.Ui
                         progress.Value = Math.Max(0.05f, finished / (float)rows.Length);
                     }
                 }));
+                AppIcons.Preload(result.Items);   // les icônes des applis seront prêtes pour l'écran suivant
                 Ui(() =>
                 {
                     if (token != _scanToken) return;
                     _scan = result;
+                    PcState state = PcState.From(result);
+                    PcState.Save(state);
+                    _scoreAtScan = state.Score;
+                    _sidebar.SetPcName(state.PcName);
                     ShowResult();
                 });
             });

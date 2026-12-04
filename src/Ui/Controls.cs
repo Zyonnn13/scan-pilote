@@ -545,6 +545,8 @@ namespace ScanPilotes.Ui
     {
         readonly Action<bool> _changed;
         bool _checked, _hover;
+        /// <summary>Icône de l'appli à côté de la case (liste « Choisir »). Peut être null.</summary>
+        public UpdateItem IconItem;
 
         public ToggleRow(string text, bool isChecked, Action<bool> changed)
         {
@@ -561,7 +563,8 @@ namespace ScanPilotes.Ui
         public bool Checked { get { return _checked; } }
 
         int Box { get { return Px(18); } }
-        int TextX { get { return Box + Px(10); } }
+        int IconSize { get { return Px(20); } }
+        int TextX { get { return Box + Px(10) + (IconItem != null ? IconSize + Px(8) : 0); } }
 
         public int PreferredWidth(int available)
         {
@@ -638,6 +641,8 @@ namespace ScanPilotes.Ui
                     using (var p = new Pen(_hover ? Theme.Text : Theme.Neutral, Math.Max(1f, Theme.Scale))) g.DrawPath(p, path);
                 }
             }
+            if (IconItem != null)
+                AppIcons.Draw(g, new RectangleF(Box + Px(10), Px(4) + (Box - IconSize) / 2f, IconSize, IconSize), IconItem);
             DrawText(g, Text, Font, new Rectangle(TextX, Px(4) + (Box - Font.Height) / 2, Width - TextX, Height), Theme.TextSecondary, Wrapped);
             DrawFocus(g, RectangleF.Inflate(box, Px(2), Px(2)), Px(6));
         }
@@ -734,7 +739,9 @@ namespace ScanPilotes.Ui
     class StepSidebar : Panel
     {
         public static readonly string[] AppSteps = { "Analyse", "Résultat", "Installation", "Terminé" };
+        static readonly OutlineIcon[] AppStepIcons = { OutlineIcon.Magnifier, OutlineIcon.List, OutlineIcon.Download, OutlineIcon.Check };
         readonly SidebarTitle _title = new SidebarTitle();
+        PcLabel _pc;
         readonly StepItem[] _items;
         readonly List<Control> _links = new List<Control>();
 
@@ -748,7 +755,8 @@ namespace ScanPilotes.Ui
             AccessibleRole = AccessibleRole.Grouping;
             AccessibleName = "Étapes";
             _items = new StepItem[names.Length];
-            for (int i = 0; i < names.Length; i++) _items[i] = new StepItem(i + 1, names[i]);
+            for (int i = 0; i < names.Length; i++)
+                _items[i] = new StepItem(i + 1, names[i], names == AppSteps ? AppStepIcons[i] : (OutlineIcon?)null);
             SuspendLayout();
             Controls.Add(_title);
             foreach (StepItem item in _items) Controls.Add(item);
@@ -761,6 +769,25 @@ namespace ScanPilotes.Ui
             for (int i = 0; i < _items.Length; i++)
                 _items[i].State = current < 0 ? StepState.Upcoming
                                 : i < current ? StepState.Done : i == current ? StepState.Current : StepState.Upcoming;
+        }
+
+        /// <summary>Nom du PC, affiché tout en bas (null pour le masquer).</summary>
+        public void SetPcName(string name)
+        {
+            if (_pc != null && name != null && _pc.Text == name) return;
+            if (_pc != null)
+            {
+                Controls.Remove(_pc);
+                _pc.Dispose();
+                _pc = null;
+            }
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                _pc = new PcLabel(name);
+                Controls.Add(_pc);
+            }
+            PerformLayout();
+            Invalidate(true);
         }
 
         /// <summary>Liens en bas de la barre (« Voir le détail »…), du haut vers le bas.</summary>
@@ -793,6 +820,11 @@ namespace ScanPilotes.Ui
                 y += Theme.Px(44);
             }
             int bottom = Height - Theme.Px(18);
+            if (_pc != null)
+            {
+                _pc.SetBounds(pad, bottom - _pc.Height, w, _pc.Height);
+                bottom -= _pc.Height + Theme.Px(12);
+            }
             for (int i = _links.Count - 1; i >= 0; i--)
             {
                 Control c = _links[i];
@@ -834,12 +866,14 @@ namespace ScanPilotes.Ui
     {
         readonly int _number;
         readonly string _name;
+        readonly OutlineIcon? _icon;
         StepState _state;
 
-        public StepItem(int number, string name)
+        public StepItem(int number, string name, OutlineIcon? icon)
         {
             _number = number;
             _name = name;
+            _icon = icon;
             AccessibleRole = AccessibleRole.StaticText;
             UpdateAccessibleName();
         }
@@ -872,8 +906,9 @@ namespace ScanPilotes.Ui
             if (_state == StepState.Current)
             {
                 using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, dot);
-                TextRenderer.DrawText(g, _number.ToString(), Theme.ItemTitle, Rectangle.Round(dot), Theme.OnAccent,
-                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                if (_icon.HasValue) Icons.Outline(g, RectangleF.Inflate(dot, -dot.Width * 0.22f, -dot.Height * 0.22f), _icon.Value, Theme.OnAccent, 2.3f);
+                else TextRenderer.DrawText(g, _number.ToString(), Theme.ItemTitle, Rectangle.Round(dot), Theme.OnAccent,
+                                           TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 text = Theme.Text;
             }
             else if (_state == StepState.Done)
@@ -896,8 +931,9 @@ namespace ScanPilotes.Ui
             else
             {
                 using (var p = new Pen(Theme.Neutral, Math.Max(1.5f, Px(1.5f)))) g.DrawEllipse(p, dot);
-                TextRenderer.DrawText(g, _number.ToString(), Theme.Body, Rectangle.Round(dot), Theme.TextSecondary,
-                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                if (_icon.HasValue) Icons.Outline(g, RectangleF.Inflate(dot, -dot.Width * 0.24f, -dot.Height * 0.24f), _icon.Value, Theme.TextSecondary, 2.1f);
+                else TextRenderer.DrawText(g, _number.ToString(), Theme.Body, Rectangle.Round(dot), Theme.TextSecondary,
+                                           TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 text = Theme.TextSecondary;
             }
             TextRenderer.DrawText(g, _name, _state == StepState.Current ? Theme.ItemTitle : Theme.Body,
@@ -1169,6 +1205,12 @@ namespace ScanPilotes.Ui
         public bool Checked;
         /// <summary>Compte des problèmes (rouge, « N problème(s) ») au lieu de choses à faire (orange).</summary>
         public bool Problems;
+        /// <summary>Texte, couleur et icône imposés (tuiles du bilan de fin) au lieu du compte.</summary>
+        public string Value;
+        public Color ValueColor;
+        public StatusIcon Status;
+        /// <summary>Clic sur la tuile (ouvre la liste correspondante) ; null : pas cliquable.</summary>
+        public Action Click;
     }
 
     /// <summary>Les tuiles du résumé : Windows / Pilotes / Applications / Sécurité.</summary>
@@ -1181,6 +1223,7 @@ namespace ScanPilotes.Ui
         }
 
         readonly TileInfo[] _tiles;
+        int _hover = -1;
 
         public TileRow(params TileInfo[] tiles)
         {
@@ -1188,8 +1231,50 @@ namespace ScanPilotes.Ui
             AccessibleRole = AccessibleRole.StaticText;
             var parts = new List<string>();
             foreach (TileInfo t in tiles)
-                parts.Add(t.Label + " : " + (!t.Checked ? "non vérifié" : t.Count == 0 ? (t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
+                parts.Add(t.Label + " : " + (t.Value != null ? t.Value
+                          : !t.Checked ? "non vérifié" : t.Count == 0 ? (t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
             AccessibleName = string.Join(" ; ", parts);
+        }
+
+        float TileWidth { get { return (Width - Px(8) * (_tiles.Length - 1)) / (float)_tiles.Length; } }
+
+        int TileAt(Point p)
+        {
+            if (p.Y < 0 || p.Y >= Height) return -1;
+            float w = TileWidth, gap = Px(8);
+            for (int i = 0; i < _tiles.Length; i++)
+            {
+                float x = i * (w + gap);
+                if (p.X >= x && p.X < x + w) return i;
+            }
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            int i = TileAt(e.Location);
+            if (i >= 0 && _tiles[i].Click == null) i = -1;
+            if (i != _hover)
+            {
+                _hover = i;
+                Cursor = i >= 0 ? Cursors.Hand : Cursors.Default;
+                Invalidate();
+            }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            _hover = -1;
+            Invalidate();
+            base.OnMouseLeave(e);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            int i = TileAt(e.Location);
+            if (e.Button == MouseButtons.Left && i >= 0 && _tiles[i].Click != null) _tiles[i].Click();
         }
 
         public int MeasureHeight(int width)
@@ -1201,29 +1286,42 @@ namespace ScanPilotes.Ui
         {
             Graphics g = e.Graphics;
             int gap = Px(8);
-            float w = (Width - gap * (_tiles.Length - 1)) / (float)_tiles.Length;
+            float w = TileWidth;
             for (int i = 0; i < _tiles.Length; i++)
             {
                 TileInfo t = _tiles[i];
                 float x = i * (w + gap);
+                bool hover = i == _hover;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 using (GraphicsPath path = Theme.RoundRect(new RectangleF(x + 0.5f, 0.5f, w - 1, Height - 1), Px(8)))
                 {
-                    using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, path);
-                    using (var p = new Pen(Theme.Border)) g.DrawPath(p, path);
+                    using (var b = new SolidBrush(hover ? Theme.SecondaryHover : Theme.Surface)) g.FillPath(b, path);
+                    using (var p = new Pen(hover ? Theme.SecondaryHoverBorder : Theme.Border)) g.DrawPath(p, path);
+                }
+                if (t.Click != null)
+                {
+                    // Petite flèche « › » : la tuile s'ouvre.
+                    float a = Px(5), cx = x + w - Px(14), cy = Px(12) + Px(10);
+                    using (var p = new Pen(hover ? Theme.Link : Theme.TextSecondary, Math.Max(1.2f, Px(1.5f))))
+                    {
+                        p.StartCap = LineCap.Round;
+                        p.EndCap = LineCap.Round;
+                        g.DrawLines(p, new[] { new PointF(cx - a / 2, cy - a), new PointF(cx + a / 2, cy), new PointF(cx - a / 2, cy + a) });
+                    }
                 }
 
                 float pad = Px(12);
                 float icon = Px(20);
                 Icons.Outline(g, new RectangleF(x + pad, pad, icon, icon), t.Icon, Theme.TextSecondary, 1.8f);
                 int labelX = (int)(x + pad + icon + Px(8));
-                DrawText(g, t.Label, Theme.Caption, new Rectangle(labelX, (int)pad, (int)(x + w - pad) - labelX, (int)icon),
+                DrawText(g, t.Label, Theme.Caption, new Rectangle(labelX, (int)pad, (int)(x + w - pad) - labelX - (t.Click != null ? Px(10) : 0), (int)icon),
                          Theme.TextSecondary, OneLine);
 
                 string value;
                 Color color;
                 StatusIcon status;
-                if (!t.Checked) { value = "Non vérifié"; color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
+                if (t.Value != null) { value = t.Value; color = t.ValueColor; status = t.Status; }
+                else if (!t.Checked) { value = "Non vérifié"; color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
                 else if (t.Count == 0) { value = t.Problems ? "OK" : "À jour"; color = Theme.GreenText; status = StatusIcon.Done; }
                 else if (t.Problems) { value = ValueText(t); color = Theme.RedText; status = StatusIcon.Failed; }
                 else { value = ValueText(t); color = Theme.OrangeText; status = StatusIcon.Todo; }
@@ -1232,7 +1330,7 @@ namespace ScanPilotes.Ui
                 int lineH = Math.Max(Px(16), Theme.ButtonFont.Height);
                 float badge = Px(16);
                 Icons.Status(g, new RectangleF(x + pad, lineY + (lineH - badge) / 2f, badge, badge), status, 0, true);
-                int valueX = (int)(x + pad + badge + Px(6));
+                int valueX = status == StatusIcon.None ? (int)(x + pad) : (int)(x + pad + badge + Px(6));
                 DrawText(g, value, Theme.ButtonFont, new Rectangle(valueX, lineY, (int)(x + w - pad) - valueX + Px(4), lineH), color, OneLine);
             }
         }
@@ -1305,14 +1403,19 @@ namespace ScanPilotes.Ui
     class InstallRow : Part
     {
         readonly string _title;
+        readonly UpdateItem _item;
         readonly Timer _timer;
         ItemState _state = ItemState.Waiting;
         string _status = "En attente";
         float _angle;
 
-        public InstallRow(string title)
+        public InstallRow(string title) : this(title, null) { }
+
+        /// <param name="item">Pour afficher l'icône de l'appli (ou du type de mise à jour). Peut être null.</param>
+        public InstallRow(string title, UpdateItem item)
         {
             _title = title ?? "";
+            _item = item;
             Height = Px(52);
             _timer = new Timer();
             _timer.Interval = 30;
@@ -1345,6 +1448,12 @@ namespace ScanPilotes.Ui
             }
             Icons.Status(g, new RectangleF(Px(16), (Height - s) / 2f, s, s), icon, _angle, false);
             int x = Px(16) + Px(20) + Px(12);
+            if (_item != null)
+            {
+                float a = Px(24);
+                AppIcons.Draw(g, new RectangleF(x, (Height - a) / 2f, a, a), _item);
+                x += (int)a + Px(12);
+            }
             int w = Width - x - Px(16);
             int titleH = Theme.Body.Height;
             int statusH = Theme.Caption.Height;
@@ -1464,6 +1573,7 @@ namespace ScanPilotes.Ui
     class SectionTitle : Part
     {
         readonly string _title, _count;
+        public string Title { get { return _title; } }
 
         public SectionTitle(string title, string count)
         {

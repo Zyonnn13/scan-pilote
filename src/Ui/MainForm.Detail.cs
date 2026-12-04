@@ -23,6 +23,12 @@ namespace ScanPilotes.Ui
 
         void ShowDetail(Action back)
         {
+            ShowDetail(back, null);
+        }
+
+        /// <param name="section">Titre de la section à montrer en haut (tuile cliquée sur le résultat), ou null.</param>
+        void ShowDetail(Action back, string section)
+        {
             _redraw = () => ShowDetail(back);
             var header = new Control[]
             {
@@ -86,9 +92,24 @@ namespace ScanPilotes.Ui
             AddSection(body, "Pour aller plus loin", null, tips);
 
             _sidebar.SetLinks();   // l'étape en cours ne change pas : on revient où on était
-            SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
-                body.ToArray(), 0, false,
-                Bar(Wide("Enregistrer un rapport sur le Bureau", SaveReport)));
+            Control target = section == null ? null
+                : body.OfType<SectionTitle>().FirstOrDefault(t => t.Title == section);
+            // Le fondu se fait une fois l'écran placé sur la section.
+            bool wasInstant = _instant;
+            Bitmap before = target != null && !wasInstant ? CaptureMain() : null;
+            if (target != null) _instant = true;
+            try
+            {
+                SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
+                    body.ToArray(), 0, false,
+                    Bar(Wide("Enregistrer un rapport sur le Bureau", SaveReport)));
+            }
+            finally
+            {
+                _instant = wasInstant;
+            }
+            if (target != null) _body.ScrollY = target.Top - Theme.Px(16);
+            if (before != null) StartFade(before);
         }
 
         void AddSection(List<Control> body, string title, string count, IEnumerable<Control> rows)

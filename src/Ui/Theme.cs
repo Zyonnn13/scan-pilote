@@ -36,7 +36,7 @@ namespace ScanPilotes.Ui
         /// <param name="forceDark">true/false pour forcer un mode, null pour suivre Windows.</param>
         /// <param name="forceHighContrast">Pour l'aperçu des écrans : forcer le contraste élevé (null = suivre Windows).</param>
         /// <param name="forceTextScale">Pour l'aperçu des écrans : forcer la taille du texte (null = suivre Windows).</param>
-        public static void Init(bool? forceDark, bool? forceHighContrast = null, float? forceTextScale = null)
+        public static void Init(bool? forceDark, bool? forceHighContrast = null, float? forceTextScale = null, bool windowsAccent = false)
         {
             float scale;
             try
@@ -67,6 +67,7 @@ namespace ScanPilotes.Ui
                 Dark = forceDark ?? SystemUsesDarkTheme();
                 if (Dark) DarkPalette();
                 else LightPalette();
+                if (windowsAccent) ApplyWindowsAccent();
             }
             SetScale(scale);
         }
@@ -156,6 +157,94 @@ namespace ScanPilotes.Ui
             SecondaryPressed = C(0x272727); SecondaryPressedText = C(0xC8C8C8);
         }
 
+        /// <summary>
+        /// Couleur d'accentuation choisie dans Windows (Personnalisation → Couleurs), comme les applis de Windows 11 :
+        /// foncée en mode clair, claire en mode sombre. Gardée seulement si le texte reste bien lisible dessus.
+        /// </summary>
+        static void ApplyWindowsAccent()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent"))
+                {
+                    var palette = k != null ? k.GetValue("AccentPalette") as byte[] : null;
+                    Color[] colors = AccentColors(palette, Dark, WindowBg, Surface);
+                    if (colors == null) return;
+                    Accent = colors[0]; AccentHover = colors[1]; AccentPressed = colors[2];
+                    Link = colors[3]; LinkHover = colors[4]; LinkPressed = colors[2];
+                    AccentLight = colors[5];
+                    SecondaryHover = colors[5]; SecondaryHoverBorder = colors[0];
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Couleurs tirées de la palette d'accentuation de Windows (8 couleurs de 4 octets : très clair → très foncé) :
+        /// bouton, survol, appui, lien, lien survolé, fond bleuté. Null si la palette manque ou si le contraste est insuffisant.
+        /// </summary>
+        internal static Color[] AccentColors(byte[] palette, bool dark, Color windowBg, Color surface)
+        {
+            if (palette == null || palette.Length < 28) return null;
+            Func<int, Color> at = i => Color.FromArgb(255, palette[i * 4], palette[i * 4 + 1], palette[i * 4 + 2]);
+            Color light3 = at(0), light2 = at(1), light1 = at(2), accentBase = at(3), dark1 = at(4), dark2 = at(5);
+            Color[] c;
+            if (dark)
+                c = new[] { light2, Blend(light2, light1, 0.5f), light1, light3, light2, Blend(accentBase, surface, 0.75f) };
+            else
+                c = new[] { dark1, Blend(dark1, dark2, 0.5f), dark2, dark2, Blend(dark2, Color.Black, 0.15f), Blend(accentBase, surface, 0.9f) };
+            Color onAccent = dark ? Color.Black : Color.White;
+            if (Contrast(onAccent, c[0]) < 4.5 || Contrast(c[3], windowBg) < 4.5 || Contrast(c[3], surface) < 4.5) return null;
+            return c;
+        }
+
+        /// <summary>Mélange : amount = part de « b » (0 = a, 1 = b).</summary>
+        internal static Color Blend(Color a, Color b, float amount)
+        {
+            Func<int, int, int> mix = (x, y) => (int)Math.Round(x + (y - x) * amount);
+            return Color.FromArgb(255, mix(a.R, b.R), mix(a.G, b.G), mix(a.B, b.B));
+        }
+
+        /// <summary>Rapport de contraste WCAG (1 à 21).</summary>
+        internal static double Contrast(Color a, Color b)
+        {
+            double la = Luminance(a), lb = Luminance(b);
+            return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+        }
+
+        static double Luminance(Color c)
+        {
+            Func<int, double> ch = v =>
+            {
+                double s = v / 255.0;
+                return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * ch(c.R) + 0.7152 * ch(c.G) + 0.0722 * ch(c.B);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool SystemParametersInfo(int action, int param, ref bool value, int winIni);
+
+        /// <summary>
+        /// Les animations (fondus, anneau qui se remplit, coche qui se dessine) : coupées si Windows les coupe
+        /// (Accessibilité → Effets d'animation) ou en contraste élevé.
+        /// </summary>
+        public static bool Animations
+        {
+            get
+            {
+                if (HighContrast) return false;
+                try
+                {
+                    bool on = true;
+                    const int SPI_GETCLIENTAREAANIMATION = 0x1042;
+                    if (SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, ref on, 0)) return on;
+                }
+                catch { }
+                return true;
+            }
+        }
+
         static Color C(int rgb)
         {
             return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
@@ -205,7 +294,7 @@ namespace ScanPilotes.Ui
     }
 
     enum Glyph { Check, Exclamation, Cross, Dash, ArrowDown }
-    enum OutlineIcon { Windows, Chip, Apps, Magnifier, Back, Info, Shield }
+    enum OutlineIcon { Windows, Chip, Apps, Magnifier, Back, Info, Shield, List, Download, Check, Monitor, Sparkle }
     enum StatusIcon { None, Waiting, Running, Done, Todo, Failed, NotChecked }
 
     /// <summary>
@@ -323,6 +412,30 @@ namespace ScanPilotes.Ui
                         g.DrawEllipse(pen, 3.5f, 3.5f, 17, 17);
                         g.DrawLine(pen, 12, 11, 12, 16.5f);
                         Dot(g, color, 12, 7.8f, stroke + 0.6f);
+                        break;
+                    case OutlineIcon.List:
+                        g.DrawLine(pen, 9.5f, 6.5f, 19.5f, 6.5f);
+                        g.DrawLine(pen, 9.5f, 12, 19.5f, 12);
+                        g.DrawLine(pen, 9.5f, 17.5f, 19.5f, 17.5f);
+                        Dot(g, color, 5, 6.5f, stroke + 0.8f);
+                        Dot(g, color, 5, 12, stroke + 0.8f);
+                        Dot(g, color, 5, 17.5f, stroke + 0.8f);
+                        break;
+                    case OutlineIcon.Download:
+                        g.DrawLine(pen, 12, 3.5f, 12, 15);
+                        Lines(g, pen, 7, 10.5f, 12, 15.5f, 17, 10.5f);
+                        g.DrawLine(pen, 5, 20, 19, 20);
+                        break;
+                    case OutlineIcon.Check:
+                        Lines(g, pen, 5, 12.5f, 9.8f, 17.3f, 19, 7.5f);
+                        break;
+                    case OutlineIcon.Monitor:
+                        RoundRect(g, pen, 3.5f, 4.5f, 17, 11.5f, 1.5f);
+                        g.DrawLine(pen, 12, 16, 12, 19.5f);
+                        g.DrawLine(pen, 8, 19.5f, 16, 19.5f);
+                        break;
+                    case OutlineIcon.Sparkle:
+                        Lines(g, pen, 12, 3.5f, 13.8f, 10.2f, 20.5f, 12, 13.8f, 13.8f, 12, 20.5f, 10.2f, 13.8f, 3.5f, 12, 10.2f, 10.2f, 12, 3.5f);
                         break;
                 }
             }

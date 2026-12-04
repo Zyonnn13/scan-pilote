@@ -68,7 +68,7 @@ namespace ScanPilotes.Services
                 }
 
                 string xml = Path.Combine(Path.GetTempPath(), "scanpilotes-auto.xml");
-                File.WriteAllText(xml, Reminder.TaskXml(ProtectedExe, DateTime.Now, "--auto", true, 12, 30), Encoding.Unicode);
+                File.WriteAllText(xml, Reminder.TaskXml(ProtectedExe, DateTime.Now, "--auto", true, Settings.ScheduleDay, Settings.ScheduleHour, 0), Encoding.Unicode);
                 int code = Schtasks("/Create /F /TN \"" + TaskName + "\" /XML \"" + xml + "\"");
                 try { File.Delete(xml); } catch { }
                 if (code != 0)

@@ -30,8 +30,11 @@ namespace ScanPilotes.Ui
             else
                 automatic.Add(Row("Rappel chaque semaine", ReminderOn ? "Activé : une notification s’il y a des mises à jour" : "Désactivé",
                     ReminderOn ? "Désactiver" : "Activer", () => { SetReminder(!ReminderOn); again(); }));
-            automatic.Add(Row("Installer tout seul le samedi", auto ? "Activé : rien à faire, un bilan s’affiche" : "Désactivé",
+            automatic.Add(Row("Installer tout seul chaque semaine", auto ? "Activé : rien à faire, un bilan s’affiche" : "Désactivé",
                 auto ? "Désactiver" : "Activer", () => SetAutoMode(!auto, () => ShowSettings(back))));
+            string when = Settings.ScheduleText;
+            automatic.Add(Row("Jour et heure", char.ToUpper(when[0]) + when.Substring(1), "Changer",
+                () => ShowSchedule(() => ShowSettings(back), Settings.ScheduleDay, Settings.ScheduleHour)));
             AddSection(body, "Automatique", null, automatic);
 
             // Installation
@@ -39,6 +42,7 @@ namespace ScanPilotes.Ui
             {
                 Switch("Point de restauration avant d’installer", Settings.RestorePoint, on => Settings.RestorePoint = on, again),
                 Switch("Mettre à jour les applis du Microsoft Store", Settings.StoreApps, on => Settings.StoreApps = on, again),
+                Switch("Attendre la fin des jeux en plein écran", Settings.GameMode, on => Settings.GameMode = on, again),
             });
 
             // Conseils de l'analyse
@@ -55,6 +59,11 @@ namespace ScanPilotes.Ui
                 ThemeRow("Comme Windows", Settings.ThemeChoice.Auto, theme),
                 ThemeRow("Clair", Settings.ThemeChoice.Light, theme),
                 ThemeRow("Sombre", Settings.ThemeChoice.Dark, theme),
+                Switch("Couleur de Windows pour les boutons", Settings.WindowsAccent, on =>
+                {
+                    Settings.WindowsAccent = on;
+                    ChangeTheme(Settings.Theme);   // la fenêtre se rouvre avec la nouvelle couleur
+                }, () => { }),
             });
 
             // Applis
@@ -83,6 +92,11 @@ namespace ScanPilotes.Ui
             var app = new List<Control>
             {
                 Row("Version", AppUpdate.Current.ToString(3), AppUpdate.Configured ? "Rechercher une mise à jour" : null, CheckAppUpdateNow),
+                Switch("Icône près de l’horloge", Settings.TrayIcon, on =>
+                {
+                    Settings.TrayIcon = on;
+                    TrayApp.Sync();
+                }, again),
                 Row("Historique", "Les mises à jour installées par Scan Pilotes", "Ouvrir", () => OpenLink(History.FilePath)),
                 Row("Journal", "Pour dépanner en cas de problème", "Ouvrir", () => OpenLink(Log.FilePath)),
             };
@@ -93,6 +107,73 @@ namespace ScanPilotes.Ui
             _sidebar.SetLinks();
             SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
                 body.ToArray(), 0, false, null);
+        }
+
+        static readonly int[] ScheduleHours = { 9, 12, 15, 18, 20 };
+
+        /// <summary>Choix du jour et de l'heure du rappel et du mode automatique (enregistré avec « Enregistrer »).</summary>
+        void ShowSchedule(Action back, DayOfWeek day, int hour)
+        {
+            _redraw = () => ShowSchedule(back, day, hour);
+            Action<DayOfWeek, int> pick = (d, h) => RedrawKeepingScroll(() => ShowSchedule(back, d, h));
+            var header = new Control[]
+            {
+                Links(new LinkButton("Retour", back, true), true),
+                Gap(Txt("Jour et heure", Theme.Title, Theme.Text, false), 4),
+            };
+            TextBlock intro = Txt("Quand vérifier le PC chaque semaine (et installer tout seul, si c’est activé). " +
+                                  "Si le PC est éteint à ce moment-là, ce sera fait dès qu’il sera allumé.",
+                                  Theme.Body, Theme.TextSecondary, false);
+            var body = new List<Control> { Gap(intro, 8) };
+
+            var days = new List<Control>();
+            foreach (DayOfWeek d in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday,
+                                            DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday })
+            {
+                DayOfWeek dd = d;
+                string name = Settings.DayName(d);
+                name = char.ToUpper(name[0]) + name.Substring(1);
+                days.Add(d == day ? new DetailRow(name, "Choisi", Theme.GreenText, null, null)
+                                  : new DetailRow(name, "", Theme.TextSecondary, "Choisir", () => pick(dd, hour)));
+            }
+            AddSection(body, "Jour", null, days);
+
+            var hours = new List<Control>();
+            foreach (int h in ScheduleHours)
+            {
+                int hh = h;
+                string name = (h < 12 ? "Le matin" : h == 12 ? "À midi" : h < 18 ? "L’après-midi" : h < 20 ? "En fin de journée" : "Le soir")
+                              + " (" + h + Nbsp + "h)";
+                hours.Add(h == hour ? new DetailRow(name, "Choisi", Theme.GreenText, null, null)
+                                    : new DetailRow(name, "", Theme.TextSecondary, "Choisir", () => pick(day, hh)));
+            }
+            AddSection(body, "Heure", null, hours);
+
+            _sidebar.SetLinks();
+            SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
+                body.ToArray(), 0, false,
+                Bar(Primary("Enregistrer", () => SaveSchedule(day, hour, back)), new LinkButton("Annuler", back, false)));
+        }
+
+        void SaveSchedule(DayOfWeek day, int hour, Action back)
+        {
+            bool changed = day != Settings.ScheduleDay || hour != Settings.ScheduleHour;
+            Settings.ScheduleDay = day;
+            Settings.ScheduleHour = hour;
+            // Les tâches planifiées sont recréées à la nouvelle heure (le mode automatique demande l'accord de Windows).
+            if (changed && !Demo.Enabled)
+            {
+                Cursor = Cursors.WaitCursor;
+                bool ok = true;
+                if (Reminder.IsEnabled()) ok &= Reminder.Enable();
+                if (AutoMode.IsEnabled) ok &= AutoMode.SetElevated(true);
+                Cursor = Cursors.Default;
+                _reminderOn = null;
+                if (!ok)
+                    MessageBox.Show(this, "Le nouveau jour n’a pas pu être enregistré partout (accord refusé ou erreur, le détail est dans le journal).",
+                                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            back();
         }
 
         static Control Row(string name, string text, string link, Action action)
@@ -160,7 +241,7 @@ namespace ScanPilotes.Ui
         void UninstallFromSettings()
         {
             DialogResult answer = MessageBox.Show(this,
-                "Désinstaller Scan Pilotes de ce PC" + Nbsp + "?\n\nLe rappel du samedi, les raccourcis, les réglages et le journal seront aussi supprimés.",
+                "Désinstaller Scan Pilotes de ce PC" + Nbsp + "?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés.",
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) return;
             try { Installation.Uninstall(); }

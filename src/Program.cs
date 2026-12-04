@@ -36,6 +36,7 @@ namespace ScanPilotes
         ///   --demo                       fausse analyse et fausses installations (pour tester les écrans, rien n'est installé)
         ///   --desinstaller [--silencieux] désinstalle l'app (bouton « Désinstaller » de Windows)
         ///   --clair / --sombre           force le mode clair ou sombre (sinon : celui de Windows)
+        ///   --icone                      icône près de l'horloge (lancée avec Windows), verte ou orange selon l'état du PC
         /// </summary>
         [STAThread]
         static int Main(string[] args)
@@ -57,6 +58,7 @@ namespace ScanPilotes
                 return 0;
             }
 
+            if (args.Contains(TrayApp.Arg) && !Demo.Enabled) return TrayApp.Run();
             if (args.Contains("--rappel")) return RunReminder();
             if (args.Contains("--auto")) return RunAuto();
             int modeIndex = Array.IndexOf(args, AutoMode.ArgSet);
@@ -87,7 +89,7 @@ namespace ScanPilotes
                                 "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
             bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : Settings.ForceDark;
-            Theme.Init(dark);
+            Theme.Init(dark, null, null, Settings.WindowsAccent);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
                       + (Demo.Enabled ? " — mode démo" : ""));
             if (Demo.Enabled)
@@ -215,6 +217,7 @@ namespace ScanPilotes
         {
             Log.Write("Rappel : analyse en arrière-plan");
             ScanResult result = ScanEngine.Run(null);
+            PcState.Save(result);
             int updates = result.AutoItems.Count;
             int todos = result.Todos.Count;
             if (updates + todos == 0)
@@ -222,6 +225,8 @@ namespace ScanPilotes
                 Log.Write("Rappel : rien à signaler");
                 return 0;
             }
+            // Pas de notification en plein jeu : on attend qu'il se termine (2 heures au plus).
+            if (!GameMode.WaitUntilFree(TimeSpan.FromHours(2), "la notification")) return 0;
 
             string title = updates > 0
                 ? (updates > 1 ? updates + " mises à jour à faire" : "1 mise à jour à faire")
@@ -259,6 +264,10 @@ namespace ScanPilotes
                 Log.Error("mode automatique : mise à jour de l'app", ex);
             }
 
+            // Un jeu en plein écran : on attend qu'il se termine avant de commencer (2 heures au plus).
+            if (!GameMode.WaitUntilFree(TimeSpan.FromHours(2), "le mode automatique"))
+                return 0;
+
             ScanResult result = ScanEngine.Run(null);
             List<UpdateItem> items = result.AutoItems
                 .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2).ToList();
@@ -274,6 +283,7 @@ namespace ScanPilotes
                 RestartGuard.Stop();
                 if (Settings.StoreApps) SafetySteps.UpdateStoreApps(out ok);
             }
+            PcState.Save(result);
             Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), {2} ouverte(s) laissée(s) de côté, redémarrage {3}, {4} à faire",
                 summary.Succeeded, summary.Failed, summary.Skipped, summary.RebootRequired ? "nécessaire" : "non", todos));
             if (items.Count == 0 && todos == 0) return 0;

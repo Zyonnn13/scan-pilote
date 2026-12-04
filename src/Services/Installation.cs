@@ -103,6 +103,7 @@ namespace ScanPilotes.Services
         public static void Install(bool desktopShortcut, bool weeklyReminder, Action<string, float> progress)
         {
             Log.Write("Installation de Scan Pilotes " + AppUpdate.Current + " dans " + InstallDir);
+            bool fresh = InstalledVersion == null;
             progress("Copie de Scan Pilotes…", 0.15f);
             Directory.CreateDirectory(InstallDir);
             string source = Application.ExecutablePath;
@@ -137,6 +138,8 @@ namespace ScanPilotes.Services
 
             // L'ancienne copie du rappel (versions 1.2 et avant, dans %LOCALAPPDATA%\ScanPilotes) n'est plus utile.
             DeleteFile(Path.Combine(Log.Folder, "ScanPilotes.exe"));
+            // Nouvelle installation : pas de « Quoi de neuf » à la première ouverture.
+            if (fresh && Settings.LastSeenVersion == null) WhatsNew.MarkSeen();
             progress("Terminé", 1f);
             Log.Write("Installation terminée");
         }
@@ -167,6 +170,7 @@ namespace ScanPilotes.Services
         public static void Uninstall()
         {
             Log.Write("Désinstallation de Scan Pilotes");
+            ScanPilotes.Ui.TrayApp.Stop();
             try { Reminder.Disable(); }
             catch { }
             // Le mode « tout seul » a une tâche et une copie dans Program Files : il faut les droits pour les enlever.

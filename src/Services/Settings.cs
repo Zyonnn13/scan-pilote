@@ -44,6 +44,71 @@ namespace ScanPilotes.Services
             set { SetBool("ConseilDemarrage", value); }
         }
 
+        /// <summary>Utiliser la couleur d'accentuation de Windows pour les boutons et les liens (oui par défaut).</summary>
+        public static bool WindowsAccent
+        {
+            get { return GetBool("CouleurDeWindows", true); }
+            set { SetBool("CouleurDeWindows", value); }
+        }
+
+        /// <summary>Ne rien installer ni afficher pendant un jeu ou une vidéo en plein écran (oui par défaut).</summary>
+        public static bool GameMode
+        {
+            get { return GetBool("ModeJeu", true); }
+            set { SetBool("ModeJeu", value); }
+        }
+
+        /// <summary>Icône près de l'horloge, verte ou orange selon l'état du PC (oui par défaut).</summary>
+        public static bool TrayIcon
+        {
+            get { return GetBool("IconeHorloge", true); }
+            set { SetBool("IconeHorloge", value); }
+        }
+
+        /// <summary>Jour du rappel et du mode automatique (samedi par défaut).</summary>
+        public static DayOfWeek ScheduleDay
+        {
+            get
+            {
+                int v = GetInt("JourDuRappel", (int)DayOfWeek.Saturday);
+                return v >= 0 && v <= 6 ? (DayOfWeek)v : DayOfWeek.Saturday;
+            }
+            set { SetInt("JourDuRappel", (int)value); }
+        }
+
+        /// <summary>Heure du rappel et du mode automatique (12 h par défaut).</summary>
+        public static int ScheduleHour
+        {
+            get
+            {
+                int v = GetInt("HeureDuRappel", 12);
+                return v >= 0 && v <= 23 ? v : 12;
+            }
+            set { SetInt("HeureDuRappel", value); }
+        }
+
+        /// <summary>Dernière version dont « Quoi de neuf » a été vu (null : jamais ouvert).</summary>
+        public static string LastSeenVersion
+        {
+            get { return GetString("VersionVue"); }
+            set { SetString("VersionVue", value); }
+        }
+
+        static readonly string[] Days = { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" };
+
+        public static string DayName(DayOfWeek day)
+        {
+            return Days[(int)day];
+        }
+
+        /// <summary>« le samedi vers 12 h ».</summary>
+        public static string ScheduleText
+        {
+            get { return "le " + DayName(ScheduleDay) + " vers " + ScheduleHour + Nbsp + "h"; }
+        }
+
+        const char Nbsp = ' ';
+
         public static ThemeChoice Theme
         {
             get
@@ -80,6 +145,30 @@ namespace ScanPilotes.Services
             {
                 return fallback;
             }
+        }
+
+        static int GetInt(string name, int fallback)
+        {
+            object demo;
+            if (Demo.Enabled && DemoValues.TryGetValue(name, out demo)) return (int)demo;
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                {
+                    object v = k != null ? k.GetValue(name) : null;
+                    return v is int ? (int)v : fallback;
+                }
+            }
+            catch
+            {
+                return fallback;
+            }
+        }
+
+        static void SetInt(string name, int value)
+        {
+            Set(name, value, RegistryValueKind.DWord);
+            Log.Write("Paramètre « " + name + " » : " + value);
         }
 
         static void SetBool(string name, bool value)

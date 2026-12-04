@@ -78,8 +78,8 @@ namespace ScanPilotes.Ui
 
             // Avant : un point de restauration ; après : les applis du Microsoft Store (pas comptées dans le bilan).
             // Pour un nouvel essai, c'est déjà fait.
-            var restore = new UpdateItem { Title = "Point de restauration (pour revenir en arrière si besoin)" };
-            var store = new UpdateItem { Title = "Applications du Microsoft Store" };
+            var restore = new UpdateItem { Title = "Point de restauration (pour revenir en arrière si besoin)", Category = Category.Info };
+            var store = new UpdateItem { Title = "Applications du Microsoft Store", Category = Category.App };
             bool withRestore = first && Settings.RestorePoint;   // réglables dans « Paramètres »
             bool withStore = first && Settings.StoreApps;
             var shown = new List<UpdateItem>();
@@ -234,6 +234,7 @@ namespace ScanPilotes.Ui
                     _pause = null;
                     _install = summary;
                     _reminderOn = null;
+                    PcState.Save(_scan);   // l'accueil et l'icône près de l'horloge montrent le nouvel état
                     ShowDone();
                 });
             });
@@ -286,7 +287,7 @@ namespace ScanPilotes.Ui
                     item.State = ItemState.Waiting;
                     item.StateText = null;
                 }
-                var row = new InstallRow(item.Title);
+                var row = new InstallRow(item.Title, item);
                 row.TopLine = !first;
                 row.SetState(item.State, StatusText(item));
                 rows[item] = row;
@@ -319,6 +320,28 @@ namespace ScanPilotes.Ui
 
         // ───────────────────────────── Écran 5 : terminé ─────────────────────────────
 
+        /// <summary>Bilan en tuiles : installées, échecs, et la note de santé (avec ce qu'elle a gagné).</summary>
+        Control SummaryTiles(InstallSummary s)
+        {
+            var done = new TileInfo { Label = "Installées", Icon = OutlineIcon.Download, Checked = true };
+            done.Value = s.Succeeded == 0 ? "Aucune" : s.Succeeded.ToString();
+            done.ValueColor = s.Succeeded == 0 ? Theme.TextSecondary : Theme.GreenText;
+            done.Status = s.Succeeded == 0 ? StatusIcon.None : StatusIcon.Done;
+
+            var failed = new TileInfo { Label = "Échecs", Icon = OutlineIcon.Info, Checked = true };
+            failed.Value = s.Failed == 0 ? "Aucun" : s.Failed.ToString();
+            failed.ValueColor = s.Failed == 0 ? Theme.GreenText : Theme.RedText;
+            failed.Status = s.Failed == 0 ? StatusIcon.Done : StatusIcon.Failed;
+
+            int score = PcState.From(_scan).Score;
+            int gain = _scoreAtScan >= 0 ? score - _scoreAtScan : 0;
+            var health = new TileInfo { Label = "Santé du PC", Icon = OutlineIcon.Shield, Checked = true };
+            health.Value = score + "/100" + (gain > 0 ? "  (+" + gain + ")" : "");
+            health.ValueColor = ScoreRing.TextColorFor(score);
+            health.Status = StatusIcon.None;
+            return new TileRow(done, failed, health);
+        }
+
         void ShowDone()
         {
             _redraw = ShowDone;
@@ -347,9 +370,10 @@ namespace ScanPilotes.Ui
                    new LinkButton("Paramètres", () => ShowSettings(ShowDone), false));
             var body = new List<Control>
             {
-                new BadgeIcon(s.Failed == 0 ? HeaderBadge.Success : HeaderBadge.Almost, 48),
+                s.Failed == 0 ? (Control)new CheckAnimation(56, !_instant) : new BadgeIcon(HeaderBadge.Almost, 48),
                 Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
                 Gap(subBlock, 6),
+                Gap(SummaryTiles(s), 20),
             };
 
             // Prévenir : Windows redémarre de lui-même pour finir les mises à jour si on ne le fait pas.
@@ -365,7 +389,7 @@ namespace ScanPilotes.Ui
                 bool first = true;
                 foreach (UpdateItem item in failed)
                 {
-                    var row = new InstallRow(item.Title);
+                    var row = new InstallRow(item.Title, item);
                     row.TopLine = !first;
                     row.SetState(ItemState.Failed, item.StateText);
                     card.Controls.Add(row);
