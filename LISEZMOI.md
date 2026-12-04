@@ -52,6 +52,9 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 | Sécurité : antivirus actif et à jour, pare-feu, mises à jour automatiques de Windows | Centre de sécurité de Windows, registre | Tuile « Sécurité » + bouton qui ouvre le bon réglage |
 | Redémarrage en attente, Windows 10 | registre, version de Windows | Bouton dédié |
 | Disque presque plein | espace libre | Bouton « Nettoyer » : vide les fichiers temporaires, puis ouvre le Nettoyage de disque de Windows (ni corbeille ni Téléchargements touchés) |
+| Santé des disques | état signalé par Windows (sans droits admin) | Si un disque faiblit : « sauvegarde tes fichiers » en priorité |
+| Sauvegarde des fichiers | Bureau, Documents et Images dans OneDrive ou non | Bouton vers la sauvegarde de Windows (conseil désactivable) |
+| Programmes au démarrage | clés Run et dossiers Démarrage, sans ceux désactivés | À partir de 10 : bouton vers les applis de démarrage (conseil désactivable) |
 | BIOS et pilotes du fabricant | marque du PC | Lien vers l'outil officiel (Lenovo Vantage, MyASUS, HP Support Assistant, Dell SupportAssist, Acer, MSI) dans « Voir le détail » |
 
 **Pendant l'installation**, l'app empêche le PC de redémarrer : elle annule les redémarrages programmés par un installateur et refuse ceux demandés à Windows (qui affiche « Installation des mises à jour en cours »). À la fin, si un redémarrage est nécessaire, elle prévient que Windows peut redémarrer tout seul plus tard.
@@ -65,6 +68,8 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 **Batterie** : sur un portable débranché à moins de 40 %, l'app conseille de brancher le chargeur avant d'installer ; sous 15 %, elle s'arrête entre deux mises à jour. Le mode « tout seul » n'installe rien sur batterie faible (simple rappel), et ne touche pas aux applis ouvertes (elles seront mises à jour la fois suivante).
 
 **Historique** : « Voir le détail » liste les mises à jour installées (fichier `%LOCALAPPDATA%\ScanPilotes\historique.txt`).
+
+**Paramètres** (lien en bas à gauche) : rappel hebdomadaire, mode « tout seul », point de restauration et applis du Store pendant l'installation, conseils sauvegarde et démarrage, apparence (comme Windows, clair ou sombre), applis ignorées ou à mettre à jour soi-même, recherche d'une nouvelle version, historique, journal et désinstallation.
 
 **Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 

@@ -80,10 +80,12 @@ namespace ScanPilotes.Ui
             // Pour un nouvel essai, c'est déjà fait.
             var restore = new UpdateItem { Title = "Point de restauration (pour revenir en arrière si besoin)" };
             var store = new UpdateItem { Title = "Applications du Microsoft Store" };
+            bool withRestore = first && Settings.RestorePoint;   // réglables dans « Paramètres »
+            bool withStore = first && Settings.StoreApps;
             var shown = new List<UpdateItem>();
-            if (first) shown.Add(restore);
+            if (withRestore) shown.Add(restore);
             shown.AddRange(items);
-            if (first) shown.Add(store);
+            if (withStore) shown.Add(store);
 
             // Bouton « Mettre en pause » : l'appli en cours se termine, puis on attend « Reprendre ».
             var pause = new InstallPause();
@@ -150,7 +152,7 @@ namespace ScanPilotes.Ui
             var thread = new Thread(() =>
             {
                 bool ok;
-                if (first)
+                if (withRestore)
                 {
                     restore.State = ItemState.Running;
                     restore.StateText = "Création…";
@@ -189,7 +191,7 @@ namespace ScanPilotes.Ui
                 InstallSummary summary = InstallEngine.Run(items, changedUi, pause);
                 pause.WaitIfRequested();
 
-                if (first)
+                if (withStore)
                 {
                     store.State = ItemState.Running;
                     store.StateText = "Demande au Store…";
@@ -203,7 +205,9 @@ namespace ScanPilotes.Ui
                     else store.StateText = SafetySteps.UpdateStoreApps(out ok);
                     store.State = ok ? ItemState.Done : ItemState.Failed;
                     changedUi(store);
-
+                }
+                if (first)
+                {
                     // Première installation : on active le rappel hebdomadaire (désactivable sur l'écran suivant),
                     // puisque tout l'intérêt est que ton ami n'ait plus à y penser.
                     if (!Demo.Enabled && !Reminder.WasChosen() && !Reminder.IsEnabled()) Reminder.Enable();
@@ -339,7 +343,8 @@ namespace ScanPilotes.Ui
 
             TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
             subBlock.MaxTextWidth = Theme.Px(480);
-            Nav(3, new LinkButton("Voir le détail", () => ShowDetail(ShowDone), false));
+            Nav(3, new LinkButton("Voir le détail", () => ShowDetail(ShowDone), false),
+                   new LinkButton("Paramètres", () => ShowSettings(ShowDone), false));
             var body = new List<Control>
             {
                 new BadgeIcon(s.Failed == 0 ? HeaderBadge.Success : HeaderBadge.Almost, 48),

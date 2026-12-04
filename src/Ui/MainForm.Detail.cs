@@ -80,26 +80,9 @@ namespace ScanPilotes.Ui
             if (manual.Count > 0)
                 AddSection(body, "À faire toi-même", manual.Count.ToString(), manual.Select(i => ActionRow(i)));
             var tips = new List<Control>(_scan.Of(Category.Tip).Select(i => ActionRow(i)));
-            bool auto = AutoMode.IsEnabled;
-            if (auto)
-                tips.Add(new DetailRow("Rappel chaque semaine", "Remplacé par l’installation automatique", Theme.TextSecondary, null, null));
-            else
-                tips.Add(new DetailRow("Rappel chaque semaine", ReminderOn ? "Activé" : "Désactivé", Theme.TextSecondary,
-                    ReminderOn ? "Désactiver" : "Activer", () => { SetReminder(!ReminderOn); RedrawKeepingScroll(() => ShowDetail(back)); }));
-            tips.Add(new DetailRow("Installer tout seul le samedi", auto ? "Activé : rien à faire, un bilan s’affiche" : "Sans rien demander",
-                Theme.TextSecondary, auto ? "Désactiver" : "Activer", () => SetAutoMode(!auto, back)));
-            List<string> ignored = IgnoredApps.All();
-            if (ignored.Count > 0)
-                tips.Add(new DetailRow("Applis ignorées", string.Join(", ", ignored), Theme.TextSecondary, "Réafficher", () =>
-                {
-                    IgnoredApps.Clear();
-                    MessageBox.Show(this, "Ces applis seront de nouveau proposées à la prochaine analyse.", AppTitle,
-                                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    RedrawKeepingScroll(() => ShowDetail(back));
-                }));
-            tips.Add(new DetailRow("Journal", "Pour dépanner en cas de problème", Theme.TextSecondary,
-                "Ouvrir", () => OpenLink(Log.FilePath)));
-            tips.Add(new DetailRow("Version de Scan Pilotes", AppUpdate.Current.ToString(3), Theme.TextSecondary, null, null));
+            // Les réglages (rappel, mode « tout seul », applis ignorées, journal…) sont dans « Paramètres ».
+            tips.Add(new DetailRow("Paramètres", "Rappel, installation automatique, apparence, applis ignorées…", Theme.TextSecondary,
+                "Ouvrir", () => ShowSettings(() => ShowDetail(back))));
             AddSection(body, "Pour aller plus loin", null, tips);
 
             _sidebar.SetLinks();   // l'étape en cours ne change pas : on revient où on était

@@ -60,7 +60,8 @@ namespace ScanPilotes.Ui
             TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
             subBlock.MaxTextWidth = Theme.Px(480);
 
-            Nav(1, new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false));
+            Nav(1, new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false),
+                   new LinkButton("Paramètres", () => ShowSettings(ShowResult), false));
             var body = new List<Control>
             {
                 new BadgeIcon(badge, 48),

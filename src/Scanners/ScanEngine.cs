@@ -211,6 +211,7 @@ namespace ScanPilotes.Scanners
             Collect(list, "carte graphique", GpuScanner.Scan);
             Collect(list, "périphériques", DeviceScanner.Scan);
             Collect(list, "sécurité", SecurityScanner.Check);
+            Collect(list, "santé du PC", HealthScanner.Check);
             return list;
         }
 

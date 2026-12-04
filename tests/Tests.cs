@@ -46,8 +46,38 @@ static class Tests
         Reinstall();
         Pause();
         Improvements();
+        Health();
         Console.WriteLine(_passed + " tests réussis, " + _failed + " échoué(s).");
         return _failed == 0 ? 0 : 1;
+    }
+
+    // ── santé du PC, historique lisible ─────────────────────────────────────
+
+    static void Health()
+    {
+        Check(HealthScanner.FromHealthStatus(0) == HealthScanner.DiskState.Healthy, "disque : bon état");
+        Check(HealthScanner.FromHealthStatus(1) == HealthScanner.DiskState.Warning, "disque : avertissement");
+        Check(HealthScanner.FromHealthStatus(2) == HealthScanner.DiskState.Failing, "disque : en panne");
+        Check(HealthScanner.FromHealthStatus(5) == HealthScanner.DiskState.Unknown, "disque : inconnu");
+
+        var roots = new[] { @"C:\Users\x\OneDrive" };
+        Check(HealthScanner.IsBackedUp(@"C:\Users\x\OneDrive\Documents", roots), "sauvegarde : Documents dans OneDrive");
+        Check(!HealthScanner.IsBackedUp(@"C:\Users\x\Documents", roots), "sauvegarde : Documents hors OneDrive");
+        Check(!HealthScanner.IsBackedUp(@"C:\Users\x\OneDriveVieux\Images", roots), "sauvegarde : dossier au nom proche refusé");
+        Check(!HealthScanner.IsBackedUp(@"C:\Users\x\Images", new string[0]), "sauvegarde : pas de OneDrive");
+        Equal("Bureau, Documents et Images", HealthScanner.JoinFrench(new List<string> { "Bureau", "Documents", "Images" }), "liste en français");
+        Equal("Images", HealthScanner.JoinFrench(new List<string> { "Images" }), "liste d'un seul mot");
+
+        Check(!HealthScanner.IsDisabledFlag(new byte[] { 2, 0, 0 }), "démarrage : 02 = activé");
+        Check(HealthScanner.IsDisabledFlag(new byte[] { 3, 0, 0 }), "démarrage : 03 = désactivé");
+        Check(!HealthScanner.IsDisabledFlag(null), "démarrage : sans réglage = activé");
+
+        Equal("Correctif de sécurité de novembre 2026", History.Readable("2026-11 Correctif de sécurité (KB5132061) (26300.9974)"), "historique : correctif mensuel");
+        Equal("Mise à jour cumulative de Windows 11 Version 24H2 d’octobre 2026",
+              History.Readable("2026-10 Mise à jour cumulative de Windows 11 Version 24H2 pour les systèmes x64 (KB5066835)"), "historique : mise à jour cumulative");
+        Equal("Mise à jour de la veille de sécurité pour Microsoft Defender Antivirus",
+              History.Readable("Mise à jour de la veille de sécurité pour Microsoft Defender Antivirus - KB2267602 (version 1.441.12.0)"), "historique : Defender");
+        Equal("Google Chrome", History.Readable("Google Chrome"), "historique : appli inchangée");
     }
 
     // ── échecs répétés, applis ouvertes, Windows Update, historique ────────

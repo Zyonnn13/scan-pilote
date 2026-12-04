@@ -52,6 +52,15 @@ namespace ScanPilotes.Services
                 Category = Category.Driver, Source = Source.WindowsUpdate,
                 Title = "Pilote audio Realtek (démo)", UpdateId = "demo-2",
             });
+            UpdateItem backup = UpdateItem.Todo("Tes fichiers ne sont pas sauvegardés",
+                "Si le PC tombe en panne ou est volé, Documents et Images seraient perdus. Windows peut les sauvegarder sur OneDrive "
+                + "(5 Go gratuits). Si tu les sauvegardes déjà autrement, tu peux couper ce conseil dans « Paramètres ».",
+                40, ActionKind.None, null, null);
+            backup.ShortTitle = "Sauvegarde";
+            backup.ShortText = "Pas sauvegardé : Documents et Images";
+            if (Settings.BackupReminder) result.Items.Add(backup);
+            result.Items.Add(UpdateItem.Tip("Santé du disque", "Bon état", null, null));
+            if (Settings.StartupAdvice) result.Items.Add(UpdateItem.Tip("Démarrage du PC", "7 programmes se lancent avec Windows", null, null));
             result.Items.Add(ManualApps.Todo(new ManualApps.Entry
             {
                 Id = "OPAutoClicker.OPAutoClicker", Title = "OP Auto Clicker", Code = 0x8A15008E,

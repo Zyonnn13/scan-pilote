@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace ScanPilotes.Services
 {
@@ -37,7 +38,7 @@ namespace ScanPilotes.Services
                 {
                     Directory.CreateDirectory(Log.Folder);
                     var lines = File.Exists(FilePath) ? File.ReadAllLines(FilePath, Encoding.UTF8).ToList() : new List<string>();
-                    lines.Add(Format(new Entry { Date = DateTime.Today, Title = title.Trim() }));
+                    lines.Add(Format(new Entry { Date = DateTime.Today, Title = Readable(title) }));
                     if (lines.Count > MaxLines) lines = lines.Skip(lines.Count - MaxLines).ToList();
                     File.WriteAllLines(FilePath, lines, new UTF8Encoding(false));
                 }
@@ -88,6 +89,35 @@ namespace ScanPilotes.Services
                 return null;
             string title = line.Substring(tab + 1).Trim();
             return title.Length == 0 ? null : new Entry { Date = date, Title = title };
+        }
+
+        static readonly string[] Months =
+        {
+            "janvier", "février", "mars", "avril", "mai", "juin",
+            "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+        };
+
+        /// <summary>
+        /// Titre plus lisible pour les mises à jour de Windows :
+        /// « 2026-11 Correctif de sécurité (KB5132061) (26300.9974) » → « Correctif de sécurité de novembre 2026 ».
+        /// </summary>
+        internal static string Readable(string title)
+        {
+            string t = Regex.Replace(title.Trim(), @"\s+", " ");
+            string when = null;
+            Match m = Regex.Match(t, @"^(\d{4})-(\d{2}) (.+)$");
+            if (m.Success)
+            {
+                int month = int.Parse(m.Groups[2].Value);
+                if (month >= 1 && month <= 12) when = Months[month - 1] + " " + m.Groups[1].Value;
+                t = m.Groups[3].Value;
+            }
+            t = Regex.Replace(t, @"\s*[-–]?\s*\(?KB\d+\)?.*$", "", RegexOptions.IgnoreCase);   // « (KB…) » et ce qui suit
+            t = Regex.Replace(t, @"\s+(pour|for) (les )?(systèmes|x64|x86|ARM64).*$", "", RegexOptions.IgnoreCase);
+            t = t.Trim(' ', '-', '–');
+            if (t.Length == 0) return title.Trim();
+            if (when == null) return t;
+            return t + ("aeiouéâ".IndexOf(when[0]) >= 0 ? " d’" : " de ") + when;   // « d’avril », « de mai »
         }
 
         /// <summary>« aujourd’hui », « hier », « 3 décembre », « 3 décembre 2025 ».</summary>

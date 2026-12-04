@@ -77,6 +77,13 @@ namespace ScanPilotes.Services
             Log.Write("Appli à mettre à jour soi-même : " + id + " (0x" + code.ToString("X8") + ")");
         }
 
+        /// <summary>« Réessayer avec Scan Pilotes » : toutes les applis seront retentées.</summary>
+        public static void Clear()
+        {
+            Save(new List<Entry>());
+            Log.Write("Applis à mettre à jour soi-même : liste vidée");
+        }
+
         public static void Remove(string id)
         {
             List<Entry> list = All();
@@ -143,6 +150,7 @@ namespace ScanPilotes.Services
 
         static void Save(List<Entry> list)
         {
+            if (Demo.Enabled) return;
             try
             {
                 using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))

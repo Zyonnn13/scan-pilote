@@ -49,7 +49,8 @@ namespace ScanPilotes.Ui
         }
 
         /// <summary>Active ou désactive le mode « tout seul » (Windows demande l'accord administrateur).</summary>
-        void SetAutoMode(bool on, Action back)
+        /// <param name="screen">L'écran à redessiner après (détail ou paramètres).</param>
+        void SetAutoMode(bool on, Action screen)
         {
             if (on)
             {
@@ -68,7 +69,7 @@ namespace ScanPilotes.Ui
                 MessageBox.Show(this, on ? "Le mode automatique n’a pas pu être activé (accord refusé ou erreur, le détail est dans le journal)."
                                          : "Le mode automatique n’a pas pu être désactivé (accord refusé ou erreur).",
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            RedrawKeepingScroll(() => ShowDetail(back));
+            RedrawKeepingScroll(screen);
         }
 
         /// <summary>Vide les fichiers temporaires, puis ouvre le Nettoyage de disque de Windows.</summary>

@@ -86,7 +86,7 @@ namespace ScanPilotes
                 MessageBox.Show("Une erreur inattendue s’est produite. Elle a été notée dans le journal.\n\n" + e.Exception.Message,
                                 "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
-            bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : (bool?)null;
+            bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : Settings.ForceDark;
             Theme.Init(dark);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
                       + (Demo.Enabled ? " — mode démo" : ""));
@@ -267,11 +267,12 @@ namespace ScanPilotes
             if (items.Count > 0)
             {
                 bool ok;
-                Log.Write("Mode automatique : point de restauration — " + SafetySteps.CreateRestorePoint(out ok));
+                if (Settings.RestorePoint)
+                    Log.Write("Mode automatique : point de restauration — " + SafetySteps.CreateRestorePoint(out ok));
                 RestartGuard.Start();
                 summary = InstallEngine.Run(items, i => { }, null, true);   // sans toucher aux applis ouvertes
                 RestartGuard.Stop();
-                SafetySteps.UpdateStoreApps(out ok);
+                if (Settings.StoreApps) SafetySteps.UpdateStoreApps(out ok);
             }
             Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), {2} ouverte(s) laissée(s) de côté, redémarrage {3}, {4} à faire",
                 summary.Succeeded, summary.Failed, summary.Skipped, summary.RebootRequired ? "nécessaire" : "non", todos));

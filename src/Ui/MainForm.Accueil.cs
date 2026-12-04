@@ -24,7 +24,8 @@ namespace ScanPilotes.Ui
         void ShowHome()
         {
             _redraw = ShowHome;
-            Nav(0, new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false));
+            Nav(0, new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false),
+                   new LinkButton("Paramètres", () => ShowSettings(ShowHome), false));
             TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque. " +
                                   "Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false);
             intro.MaxTextWidth = Theme.Px(460);
