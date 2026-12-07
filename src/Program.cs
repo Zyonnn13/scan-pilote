@@ -344,7 +344,7 @@ namespace ScanPilotes
 
             // Le clic ouvre l'app installée sans les droits administrateur (via l'Explorateur).
             string app = Installation.IsInstalled ? Installation.InstalledExe : Reminder.InstalledExe;
-            Notify(title, text, kind, () => Process.Start("explorer.exe", "\"" + app + "\""));
+            Notify(title, text, kind, () => Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + app + "\""));
             return 0;
         }
 

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Microsoft.Win32;
 using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
@@ -57,6 +58,86 @@ namespace ScanPilotes.Scanners
             }
         }
 
+        const string PackagesKey = @"SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\PackageRepository\Packages";
+
+        /// <summary>
+        /// Le vrai winget.exe, dans le dossier du paquet « Programme d'installation d'application » (Program Files\WindowsApps),
+        /// que seul Windows peut modifier. Son emplacement vient du registre de la machine (modifiable seulement par un
+        /// administrateur). Null s'il est introuvable.
+        /// </summary>
+        internal static string PackagePath()
+        {
+            try
+            {
+                string apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + "\\";
+                using (RegistryKey packages = Registry.LocalMachine.OpenSubKey(PackagesKey))
+                {
+                    if (packages == null) return null;
+                    string best = null;
+                    Version bestVersion = null;
+                    foreach (string name in packages.GetSubKeyNames())
+                    {
+                        Version version = PackageVersion(name);
+                        if (version == null || (bestVersion != null && version <= bestVersion)) continue;
+                        string dir;
+                        using (RegistryKey package = packages.OpenSubKey(name))
+                            dir = package == null ? null : package.GetValue("Path") as string;
+                        if (string.IsNullOrEmpty(dir)) continue;
+                        string exe = Path.GetFullPath(Path.Combine(dir, "winget.exe"));
+                        if (!exe.StartsWith(apps, StringComparison.OrdinalIgnoreCase) || !File.Exists(exe)) continue;
+                        best = exe;
+                        bestVersion = version;
+                    }
+                    return best;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("recherche de winget dans Program Files", ex);
+                return null;
+            }
+        }
+
+        /// <summary>« Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe » → 1.29.380.0 ; null pour un autre paquet.</summary>
+        internal static Version PackageVersion(string packageName)
+        {
+            if (packageName == null || !packageName.StartsWith("Microsoft.DesktopAppInstaller_", StringComparison.OrdinalIgnoreCase)
+                || !packageName.EndsWith("_8wekyb3d8bbwe", StringComparison.OrdinalIgnoreCase))
+                return null;
+            Version v;
+            return Version.TryParse(packageName.Split('_')[1], out v) ? v : null;
+        }
+
+        /// <summary>
+        /// Où chercher winget. Sécurité : avec les droits administrateur, le vrai winget de Program Files d'abord ;
+        /// « winget » tout court et le raccourci de %LOCALAPPDATA% sont dans des dossiers modifiables sans ces droits.
+        /// La copie protégée du mode « tout seul » n'utilise jamais ces derniers (elle donnerait les droits à qui les remplace).
+        /// </summary>
+        static IEnumerable<string> Candidates()
+        {
+            if (Program.IsAdmin)
+            {
+                string safe = PackagePath();
+                if (safe != null) yield return safe;
+                if (RunningProtectedCopy) yield break;
+            }
+            yield return "winget";
+            yield return WindowsAppsPath;
+        }
+
+        static bool RunningProtectedCopy
+        {
+            get
+            {
+                try
+                {
+                    return Path.GetFullPath(System.Windows.Forms.Application.ExecutablePath)
+                        .StartsWith(Path.GetFullPath(AutoMode.ProtectedDir) + "\\", StringComparison.OrdinalIgnoreCase);
+                }
+                catch { return false; }
+            }
+        }
+
         /// <param name="kill">
         /// Arrêter winget s'il dépasse le délai. Jamais pendant une installation : certaines mises à jour
         /// désinstallent d'abord l'ancienne version, et les couper au milieu laisse l'appli supprimée.
@@ -64,7 +145,7 @@ namespace ScanPilotes.Scanners
         public static WingetResult Run(string args, TimeSpan timeout, bool kill = true)
         {
             Process process = null;
-            foreach (string exe in new[] { "winget", WindowsAppsPath })
+            foreach (string exe in Candidates())
             {
                 try
                 {

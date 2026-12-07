@@ -140,7 +140,7 @@ namespace ScanPilotes.Ui
             try
             {
                 // Passer par l'Explorateur ouvre le navigateur sans les droits administrateur.
-                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + target + "\""));
+                Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + target + "\""));
             }
             catch
             {
@@ -163,7 +163,7 @@ namespace ScanPilotes.Ui
             try
             {
                 Log.Write("Redémarrage demandé");
-                var psi = new ProcessStartInfo("shutdown.exe", "/r /t 0");
+                var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0");
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 Process.Start(psi);

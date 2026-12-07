@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace ScanPilotes.Services
 {
@@ -14,34 +15,52 @@ namespace ScanPilotes.Services
         public static long CleanTemp()
         {
             long freed = 0;
-            DateTime limit = DateTime.Now.AddDays(-1);
-            string temp = Path.GetTempPath();
             try
             {
-                foreach (string file in Directory.EnumerateFiles(temp, "*", SearchOption.AllDirectories))
-                {
-                    try
-                    {
-                        var info = new FileInfo(file);
-                        if (info.LastWriteTime > limit) continue;
-                        long size = info.Length;
-                        info.Attributes = FileAttributes.Normal;
-                        info.Delete();
-                        freed += size;
-                    }
-                    catch { }   // fichier utilisé : on le laisse
-                }
-                foreach (string dir in Directory.GetDirectories(temp, "*", SearchOption.AllDirectories))
-                {
-                    try { if (Directory.GetFileSystemEntries(dir).Length == 0) Directory.Delete(dir); }
-                    catch { }
-                }
+                freed = Clean(new DirectoryInfo(Path.GetTempPath()), DateTime.Now.AddDays(-1), true);
             }
             catch (Exception ex)
             {
                 Log.Error("nettoyage des fichiers temporaires", ex);
             }
             Log.Write("Nettoyage : " + (freed / (1024 * 1024)) + " Mo de fichiers temporaires supprimés");
+            return freed;
+        }
+
+        /// <summary>
+        /// Supprime les fichiers plus anciens que « limit » dans ce dossier et ses sous-dossiers, puis les sous-dossiers vides.
+        /// Sécurité : on n'entre jamais dans une jonction ou un lien de dossier. Un lien posé dans le dossier temporaire
+        /// et pointant vers Documents ou C:\Windows ferait sinon supprimer les fichiers de ce dossier-là
+        /// (avec les droits administrateur si la fenêtre les a).
+        /// </summary>
+        internal static long Clean(DirectoryInfo dir, DateTime limit, bool isRoot)
+        {
+            long freed = 0;
+            foreach (FileSystemInfo entry in dir.EnumerateFileSystemInfos())
+            {
+                try
+                {
+                    var sub = entry as DirectoryInfo;
+                    if (sub != null)
+                    {
+                        if ((sub.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                        freed += Clean(sub, limit, false);
+                        continue;
+                    }
+                    var file = (FileInfo)entry;
+                    if (file.LastWriteTime > limit) continue;
+                    long size = (file.Attributes & FileAttributes.ReparsePoint) != 0 ? 0 : file.Length;
+                    file.Attributes = FileAttributes.Normal;
+                    file.Delete();   // un lien de fichier : seul le lien est supprimé
+                    freed += size;
+                }
+                catch { }   // fichier utilisé ou dossier illisible : on le laisse
+            }
+            if (!isRoot)
+            {
+                try { if (!dir.EnumerateFileSystemInfos().Any()) dir.Delete(); }
+                catch { }
+            }
             return freed;
         }
 
