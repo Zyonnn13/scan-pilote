@@ -11,6 +11,29 @@ namespace ScanPilotes.Ui
     /// </summary>
     static class Theme
     {
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        /// <summary>
+        /// Windows 11 : barre de titre de la même couleur que la fenêtre, claire ou sombre.
+        /// En contraste élevé, Windows garde ses propres couleurs de barre de titre.
+        /// </summary>
+        public static void ApplyTitleBar(IntPtr handle)
+        {
+            if (HighContrast) return;
+            try
+            {
+                int dark = Dark ? 1 : 0;
+                // Windows 10 avant la version 2004 : l'attribut s'appelait 19.
+                if (DwmSetWindowAttribute(handle, 20, ref dark, 4) != 0) DwmSetWindowAttribute(handle, 19, ref dark, 4);
+                int caption = ColorTranslator.ToWin32(WindowBg);
+                DwmSetWindowAttribute(handle, 35, ref caption, 4);
+                int text = ColorTranslator.ToWin32(Text);
+                DwmSetWindowAttribute(handle, 36, ref text, 4);
+            }
+            catch { }
+        }
+
         /// <summary>Facteur d'agrandissement total : écran × taille du texte de Windows (1 = 100 %).</summary>
         public static float Scale = 1f;
         /// <summary>Agrandissement de l'écran seul (1.5 = 150 %).</summary>

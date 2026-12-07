@@ -76,6 +76,12 @@ namespace ScanPilotes.Installers
                                          bool skipOpenApps = false)
         {
             var summary = new InstallSummary();
+            // Par ici passent toutes les installations : un PC géré par une organisation n'en reçoit aucune.
+            if (ManagedPc.IsManaged)
+            {
+                Log.Write("Installation refusée : PC géré par une organisation");
+                return summary;
+            }
             bool gameRunning = false;
             foreach (UpdateItem item in items)
             {

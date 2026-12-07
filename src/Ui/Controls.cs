@@ -1405,7 +1405,8 @@ namespace ScanPilotes.Ui
     {
         readonly string _label;
         readonly Timer _timer;
-        ItemState _state = ItemState.Waiting;
+        ItemState _state;
+        string _status;   // traduit une seule fois par changement d'état (pas à chaque image de l'animation)
         float _angle;
 
         public StepRow(string label)
@@ -1413,10 +1414,10 @@ namespace ScanPilotes.Ui
             _label = label;
             Height = Px(48);
             AccessibleRole = AccessibleRole.ListItem;
-            AccessibleName = label + " : en attente";
             _timer = new Timer();
             _timer.Interval = 30;
             _timer.Tick += delegate { _angle = (_angle + 9.8f) % 360; Invalidate(); };
+            State = ItemState.Waiting;
         }
 
         public ItemState State
@@ -1426,6 +1427,8 @@ namespace ScanPilotes.Ui
                 _state = value;
                 if (value == ItemState.Running) _timer.Start();
                 else _timer.Stop();
+                _status = L.T(value == ItemState.Running ? "En cours…" : value == ItemState.Done ? "Terminé"
+                              : value == ItemState.Failed ? "Non vérifié" : "En attente");
                 AccessibleName = L.F("{0} : {1}", _label, L.T(value == ItemState.Running ? "en cours" : value == ItemState.Done ? "terminé"
                                                  : value == ItemState.Failed ? "non vérifié" : "en attente"));
                 Invalidate();
@@ -1436,15 +1439,15 @@ namespace ScanPilotes.Ui
         {
             Graphics g = e.Graphics;
             float s = Px(20);
+            string status = _status;
             StatusIcon icon;
-            string status;
             Color color;
             switch (_state)
             {
-                case ItemState.Running: icon = StatusIcon.Running; status = L.T("En cours…"); color = Theme.Link; break;
-                case ItemState.Done: icon = StatusIcon.Done; status = L.T("Terminé"); color = Theme.GreenText; break;
-                case ItemState.Failed: icon = StatusIcon.NotChecked; status = L.T("Non vérifié"); color = Theme.TextSecondary; break;
-                default: icon = StatusIcon.Waiting; status = L.T("En attente"); color = Theme.TextSecondary; break;
+                case ItemState.Running: icon = StatusIcon.Running; color = Theme.Link; break;
+                case ItemState.Done: icon = StatusIcon.Done; color = Theme.GreenText; break;
+                case ItemState.Failed: icon = StatusIcon.NotChecked; color = Theme.TextSecondary; break;
+                default: icon = StatusIcon.Waiting; color = Theme.TextSecondary; break;
             }
             Icons.Status(g, new RectangleF(Px(16), (Height - s) / 2f, s, s), icon, _angle, false);
             int right = Width - Px(16);

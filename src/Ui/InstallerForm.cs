@@ -76,25 +76,10 @@ namespace ScanPilotes.Ui
 
         bool Updating { get { return _installedVersion != null; } }
 
-        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
-        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
-        /// <summary>Barre de titre de la même couleur que la fenêtre (Windows 11), sauf en contraste élevé.</summary>
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            if (Theme.HighContrast) return;
-            try
-            {
-                int dark = Theme.Dark ? 1 : 0;
-                // Windows 10 avant la version 2004 : l'attribut s'appelait 19.
-                if (DwmSetWindowAttribute(Handle, 20, ref dark, 4) != 0) DwmSetWindowAttribute(Handle, 19, ref dark, 4);
-                int caption = ColorTranslator.ToWin32(Theme.WindowBg);
-                DwmSetWindowAttribute(Handle, 35, ref caption, 4);
-                int text = ColorTranslator.ToWin32(Theme.Text);
-                DwmSetWindowAttribute(Handle, 36, ref text, 4);
-            }
-            catch { }
+            Theme.ApplyTitleBar(Handle);
         }
 
         // ───────────────────────────── 1. Bienvenue ─────────────────────────────

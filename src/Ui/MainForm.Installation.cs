@@ -78,16 +78,17 @@ namespace ScanPilotes.Ui
                 return;
             }
 
-            // Applications d'abord (rapide), puis pilotes, puis Windows (le plus long).
-            List<UpdateItem> items = (retry ?? _scan.AutoItems.Where(i => i.Selected))
-                .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2)
-                .ToList();
+            // Avant : un point de restauration ; après : les applis du Microsoft Store (pas comptées dans le bilan).
+            // Pour un nouvel essai, c'est déjà fait. Les deux sont réglables dans « Paramètres ».
+            bool first = retry == null;
+            var sequence = new InstallSequence(retry ?? _scan.AutoItems.Where(i => i.Selected),
+                                               first && Settings.RestorePoint, first && Settings.StoreApps);
+            List<UpdateItem> items = sequence.Items;
             foreach (UpdateItem i in items)
             {
                 i.State = ItemState.Waiting;
                 i.StateText = null;
             }
-            bool first = retry == null;
             InstallSummary previous = _install;
             _installing = true;
             _restartBlocked = false;
@@ -95,22 +96,8 @@ namespace ScanPilotes.Ui
             Log.Write((first ? "Installation : début (" : "Installation : nouvel essai (") + items.Count + " éléments)");
 
             // Pas de redémarrage surprise pendant l'installation (installateur ou Windows).
-            if (!Demo.Enabled)
-            {
-                RestartGuard.BlockWindow(Handle, true);
-                RestartGuard.Start();
-            }
-
-            // Avant : un point de restauration ; après : les applis du Microsoft Store (pas comptées dans le bilan).
-            // Pour un nouvel essai, c'est déjà fait.
-            var restore = new UpdateItem { Title = L.T("Point de restauration (pour revenir en arrière si besoin)"), Category = Category.Info };
-            var store = new UpdateItem { Title = L.T("Applications du Microsoft Store"), Category = Category.App };
-            bool withRestore = first && Settings.RestorePoint;   // réglables dans « Paramètres »
-            bool withStore = first && Settings.StoreApps;
-            var shown = new List<UpdateItem>();
-            if (withRestore) shown.Add(restore);
-            shown.AddRange(items);
-            if (withStore) shown.Add(store);
+            if (!Demo.Enabled) RestartGuard.BlockWindow(Handle, true);
+            List<UpdateItem> shown = sequence.Shown;
 
             // Bouton « Mettre en pause » : l'appli en cours se termine, puis on attend « Reprendre ».
             var pause = new InstallPause();
@@ -136,7 +123,7 @@ namespace ScanPilotes.Ui
                     pause.Resume();
                     setButton(L.T("Mettre en pause"));
                     heading.Text = L.T("Installation en cours…");
-                    current.Text = currentText ?? "Reprise…";
+                    current.Text = currentText ?? L.T("Reprise…");
                 }
                 else if (pause.Requested)
                 {
@@ -153,7 +140,7 @@ namespace ScanPilotes.Ui
             };
             pause.Paused += () => Ui(() =>
             {
-                setButton("Reprendre");
+                setButton(L.T("Reprendre"));
                 heading.Text = L.T("Installation en pause");
                 current.Text = L.T("En pause. Rien ne s’installe : cliquez sur « Reprendre » pour continuer.");
             });
@@ -176,61 +163,7 @@ namespace ScanPilotes.Ui
             });
             var thread = new Thread(() =>
             {
-                bool ok;
-                if (withRestore)
-                {
-                    restore.State = ItemState.Running;
-                    restore.StateText = L.T("Création…");
-                    changedUi(restore);
-                    if (Demo.Enabled)
-                    {
-                        Thread.Sleep(1200);
-                        restore.StateText = L.T("Créé (démo)");
-                        ok = true;
-                    }
-                    else restore.StateText = SafetySteps.CreateRestorePoint(out ok);
-                    restore.State = ok ? ItemState.Done : ItemState.Failed;
-                    changedUi(restore);
-                }
-
-                // App relancée en administrateur : on retrouve les mises à jour Windows à partir de leur identifiant.
-                if (!Demo.Enabled)
-                {
-                    try { WindowsUpdateScanner.Resolve(items); }
-                    catch (Exception ex) { Log.Error("recherche des mises à jour Windows à installer", ex); }
-                }
-
-                // Nouvel essai : on ferme d'abord les applis qui étaient ouvertes (l'utilisateur a dit oui).
-                foreach (UpdateItem open in items.Where(i => i.InUse))
-                {
-                    open.State = ItemState.Running;
-                    open.StateText = L.T("Fermeture de l’appli…");
-                    changedUi(open);
-                    if (Demo.Enabled) Thread.Sleep(800);
-                    else RunningApps.Close(open.Title);
-                    open.State = ItemState.Waiting;
-                    open.StateText = null;
-                    changedUi(open);
-                }
-
-                InstallSummary summary = InstallEngine.Run(items, changedUi, pause);
-                pause.WaitIfRequested();
-
-                if (withStore)
-                {
-                    store.State = ItemState.Running;
-                    store.StateText = L.T("Demande au Store…");
-                    changedUi(store);
-                    if (Demo.Enabled)
-                    {
-                        Thread.Sleep(1000);
-                        store.StateText = L.T("Demandé (démo)");
-                        ok = true;
-                    }
-                    else store.StateText = SafetySteps.UpdateStoreApps(out ok);
-                    store.State = ok ? ItemState.Done : ItemState.Failed;
-                    changedUi(store);
-                }
+                InstallSummary summary = sequence.Run(changedUi, pause);
                 if (first)
                 {
                     // Première installation : on active le rappel hebdomadaire (désactivable sur l'écran suivant),
@@ -247,11 +180,7 @@ namespace ScanPilotes.Ui
 
                 Log.Write(string.Format("Installation : fin — {0} réussie(s), {1} échec(s), redémarrage {2}",
                     summary.Succeeded, summary.Failed, summary.RebootRequired ? "nécessaire" : "non"));
-                if (!Demo.Enabled)
-                {
-                    RestartGuard.Stop();
-                    if (RestartGuard.Aborted > 0) _restartBlocked = true;
-                }
+                if (!Demo.Enabled && RestartGuard.Aborted > 0) _restartBlocked = true;
                 Ui(() =>
                 {
                     if (!Demo.Enabled) RestartGuard.BlockWindow(Handle, false);
@@ -383,7 +312,7 @@ namespace ScanPilotes.Ui
             {
                 title = L.T("Presque fini");
                 sub = L.Plural(s.Succeeded, "mise à jour installée", "mises à jour installées") + ", "
-                    + (s.Failed == 1 ? L.T("1 n’a pas pu s’installer.") : L.F("{0} n’ont pas pu s’installer.", s.Failed));
+                    + L.Plural(s.Failed, "n’a pas pu s’installer.", "n’ont pas pu s’installer.");
             }
 
             TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);

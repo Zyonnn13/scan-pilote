@@ -25,7 +25,6 @@ namespace ScanPilotes.Ui
     public partial class MainForm : Form, IMessageFilter
     {
         const string AppTitle = "Scan Pilotes";
-        const char Nbsp = ' ';
         static string ReminderText { get { return L.T("Me prévenir chaque semaine s’il y a des mises à jour"); } }
 
         readonly VBox _header, _body, _footer;
@@ -203,9 +202,6 @@ namespace ScanPilotes.Ui
 
         // ───────────────────────────── Fenêtre : barre de titre, écrans, molette ─────────────────────────────
 
-        [DllImport("dwmapi.dll")]
-        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-
         [DllImport("user32.dll")]
         static extern uint GetDpiForWindow(IntPtr hwnd);
 
@@ -218,19 +214,7 @@ namespace ScanPilotes.Ui
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            // Windows 11 : barre de titre de la même couleur que la fenêtre, claire ou sombre.
-            // En contraste élevé, Windows garde ses propres couleurs de barre de titre.
-            if (!Theme.HighContrast) try
-            {
-                int dark = Theme.Dark ? 1 : 0;
-                // Windows 10 avant la version 2004 : l'attribut s'appelait 19.
-                if (DwmSetWindowAttribute(Handle, 20, ref dark, 4) != 0) DwmSetWindowAttribute(Handle, 19, ref dark, 4);
-                int caption = ColorTranslator.ToWin32(Theme.WindowBg);
-                DwmSetWindowAttribute(Handle, 35, ref caption, 4);
-                int text = ColorTranslator.ToWin32(Theme.Text);
-                DwmSetWindowAttribute(Handle, 36, ref text, 4);
-            }
-            catch { }
+            Theme.ApplyTitleBar(Handle);
 
             // La fenêtre s'ouvre peut-être sur un écran plus (ou moins) agrandi que l'écran principal.
             try

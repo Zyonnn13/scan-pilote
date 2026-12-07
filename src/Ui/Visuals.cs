@@ -18,6 +18,7 @@ namespace ScanPilotes.Ui
     {
         const int Delay = 180, Duration = 800;
         readonly int _score, _size;
+        readonly string _caption, _verdict;   // traduits une fois (pas à chaque image de l'animation)
         readonly Timer _timer;
         DateTime _start;
         float _shown;
@@ -34,9 +35,11 @@ namespace ScanPilotes.Ui
         {
             _score = Math.Max(0, Math.Min(100, score));
             _size = Px(size);
+            _caption = L.T("Santé du PC");
+            _verdict = Verdict(_score);
             Height = _size;
             AccessibleRole = AccessibleRole.Graphic;
-            AccessibleName = L.F("Santé du PC : {0} sur 100, {1}", _score, Verdict(_score).ToLowerInvariant());
+            AccessibleName = L.F("Santé du PC : {0} sur 100, {1}", _score, _verdict.ToLowerInvariant());
             if (animate && Theme.Animations)
             {
                 _timer = new Timer();
@@ -65,7 +68,7 @@ namespace ScanPilotes.Ui
         public int PreferredWidth(int available)
         {
             if (!ShowLabel) return _size;
-            int text = Math.Max(Measure(L.T("Santé du PC"), Theme.Caption).Width, Measure(Verdict(_score), Theme.Section).Width);
+            int text = Math.Max(Measure(_caption, Theme.Caption).Width, Measure(_verdict, Theme.Section).Width);
             return Math.Min(available, _size + Px(14) + text + Px(4));
         }
 
@@ -101,9 +104,9 @@ namespace ScanPilotes.Ui
             int x = _size + Px(14), w = Width - x;
             int h = Theme.Caption.Height + Px(2) + Theme.Section.Height;
             int y = (Height - h) / 2;
-            DrawText(g, L.T("Santé du PC"), Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), Theme.TextSecondary, OneLine);
+            DrawText(g, _caption, Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), Theme.TextSecondary, OneLine);
             y += Theme.Caption.Height + Px(2);
-            DrawText(g, Verdict(_score), Theme.Section, new Rectangle(x, y, w, Theme.Section.Height), TextColorFor(_score), OneLine);
+            DrawText(g, _verdict, Theme.Section, new Rectangle(x, y, w, Theme.Section.Height), TextColorFor(_score), OneLine);
         }
 
         public static void Draw(Graphics g, RectangleF box, int score, float shown)

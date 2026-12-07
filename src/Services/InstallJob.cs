@@ -12,6 +12,8 @@ namespace ScanPilotes.Services
     /// L'analyse se fait sans droits administrateur. Pour installer, l'app se relance en administrateur :
     /// ce fichier transmet le résultat de l'analyse (et la position de la fenêtre) à l'app relancée,
     /// pour qu'elle passe directement à l'installation sans refaire l'analyse.
+    /// Il transmet aussi les choix de l'utilisateur (langue, apparence, « PC personnel ») : avec un compte standard,
+    /// l'app relancée tourne sous le compte d'un administrateur et ne voit pas ses réglages (ils sont dans HKCU).
     /// </summary>
     public static class InstallJob
     {
@@ -19,27 +21,29 @@ namespace ScanPilotes.Services
         {
             public ScanResult Scan;
             public int Left, Top;
+            public bool English, Dark, PersonalPc;
         }
 
-        public static string Save(ScanResult scan, Point location)
+        public static string Save(ScanResult scan, Point location, bool dark)
         {
             string dir = Path.Combine(Path.GetTempPath(), "ScanPilotes");
             Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, "installation-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".json");
-            File.WriteAllText(path, Serialize(scan, location), Encoding.UTF8);
+            File.WriteAllText(path, Serialize(scan, location, dark), Encoding.UTF8);
             return path;
         }
 
         /// <summary>Lit puis supprime le fichier. Null s'il est illisible.</summary>
-        public static ScanResult Load(string path, out Point location)
+        public static Data Load(string path)
         {
-            location = Point.Empty;
             try
             {
-                ScanResult scan = Deserialize(File.ReadAllText(path, Encoding.UTF8), out location);
+                Data data = Serializer().Deserialize<Data>(File.ReadAllText(path, Encoding.UTF8));
                 try { File.Delete(path); }
                 catch { }
-                return scan;
+                Point location;
+                data.Scan = Clean(data, out location);
+                return data.Scan == null ? null : data;
             }
             catch (Exception ex)
             {
@@ -48,18 +52,25 @@ namespace ScanPilotes.Services
             }
         }
 
-        internal static string Serialize(ScanResult scan, Point location)
+        internal static string Serialize(ScanResult scan, Point location, bool dark = false)
         {
             var data = new Data();
             data.Scan = scan;
             data.Left = location.X;
             data.Top = location.Y;
+            data.English = L.English;
+            data.Dark = dark;
+            data.PersonalPc = Settings.PersonalPc;
             return Serializer().Serialize(data);
         }
 
         internal static ScanResult Deserialize(string json, out Point location)
         {
-            Data data = Serializer().Deserialize<Data>(json);
+            return Clean(Serializer().Deserialize<Data>(json), out location);
+        }
+
+        static ScanResult Clean(Data data, out Point location)
+        {
             location = new Point(data.Left, data.Top);
             ScanResult scan = data.Scan;
             if (scan == null) return null;

@@ -16,12 +16,18 @@ namespace ScanPilotes
             return Path.Combine(desktop, "Scan Pilotes – " + DateTime.Now.ToString("yyyy-MM-dd HH'h'mm") + ".txt");
         }
 
+        /// <summary>Titre, date et version de l'app (en tête de tout rapport).</summary>
+        public static void Header(StringBuilder sb, DateTime date)
+        {
+            sb.AppendLine(L.F("Rapport Scan Pilotes – {0}", date.ToString("g", L.Culture)));
+            sb.AppendLine(new string('=', 60));
+            sb.AppendLine(L.F("Version  : Scan Pilotes {0}", AppUpdate.Current.ToString(3)));
+        }
+
         public static string Build(ScanResult r)
         {
             var sb = new StringBuilder();
-            sb.AppendLine(L.F("Rapport Scan Pilotes – {0}", r.Date.ToString("g", L.Culture)));
-            sb.AppendLine(new string('=', 60));
-            sb.AppendLine(L.F("Version  : Scan Pilotes {0}", AppUpdate.Current.ToString(3)));
+            Header(sb, r.Date);
             sb.AppendLine(L.F("PC       : {0}", r.System.PcName));
             sb.AppendLine(L.F("Système  : {0}", r.System.OsLabel));
             if (r.LastWindowsUpdate.HasValue)

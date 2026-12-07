@@ -91,12 +91,6 @@ namespace ScanPilotes.Services
             return title.Length == 0 ? null : new Entry { Date = date, Title = title };
         }
 
-        static readonly string[] Months =
-        {
-            "janvier", "février", "mars", "avril", "mai", "juin",
-            "juillet", "août", "septembre", "octobre", "novembre", "décembre",
-        };
-
         /// <summary>
         /// Titre plus lisible pour les mises à jour de Windows :
         /// « 2026-11 Correctif de sécurité (KB5132061) (26300.9974) » → « Correctif de sécurité de novembre 2026 ».
@@ -109,7 +103,7 @@ namespace ScanPilotes.Services
             if (m.Success)
             {
                 int month = int.Parse(m.Groups[2].Value);
-                if (month >= 1 && month <= 12) when = Months[month - 1] + " " + m.Groups[1].Value;
+                if (month >= 1 && month <= 12) when = L.Culture.DateTimeFormat.GetMonthName(month) + " " + m.Groups[1].Value;
                 t = m.Groups[3].Value;
             }
             t = Regex.Replace(t, @"\s*[-–]?\s*\(?KB\d+\)?.*$", "", RegexOptions.IgnoreCase);   // « (KB…) » et ce qui suit
@@ -117,9 +111,7 @@ namespace ScanPilotes.Services
             t = t.Trim(' ', '-', '–');
             if (t.Length == 0) return title.Trim();
             if (when == null) return t;
-            if (L.English)   // « November 2026 Cumulative Update… »
-                return CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(Array.IndexOf(Months, when.Split(' ')[0]) + 1)
-                       + " " + when.Split(' ')[1] + " " + t;
+            if (L.English) return when + " " + t;   // « November 2026 Cumulative Update… »
             return t + ("aeiouéâ".IndexOf(when[0]) >= 0 ? " d’" : " de ") + when;   // « d’avril », « de mai »
         }
 

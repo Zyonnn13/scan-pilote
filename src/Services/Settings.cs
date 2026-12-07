@@ -123,8 +123,7 @@ namespace ScanPilotes.Services
         /// <summary>« samedi » en français, « Saturday » en anglais.</summary>
         public static string DayName(DayOfWeek day)
         {
-            string name = L.Culture.DateTimeFormat.GetDayName(day);
-            return L.English ? name : name.ToLowerInvariant();
+            return L.Culture.DateTimeFormat.GetDayName(day);   // déjà en minuscules en français
         }
 
         /// <summary>« le samedi vers 12 h ».</summary>

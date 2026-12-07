@@ -35,10 +35,13 @@ namespace ScanPilotes.Services
             }
         }
 
+        /// <summary>Choix « C'est mon PC personnel » reçu de l'app non administrateur (voir InstallJob).</summary>
+        public static bool ClaimedPersonal;
+
         /// <summary>Vrai : analyser seulement, ne rien installer.</summary>
         public static bool IsManaged
         {
-            get { return Detected != Signal.None && !Settings.PersonalPc; }
+            get { return Detected != Signal.None && !ClaimedPersonal && !Settings.PersonalPc; }
         }
 
         /// <summary>Le signe, en mots simples.</summary>

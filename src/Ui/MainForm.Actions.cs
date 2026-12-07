@@ -179,10 +179,15 @@ namespace ScanPilotes.Ui
 
         string ReportText()
         {
-            string head = _scan != null ? Report.Build(_scan)
-                : L.F("Rapport Scan Pilotes – {0}", DateTime.Now.ToString("g", L.Culture)) + Environment.NewLine
-                  + L.F("Version  : Scan Pilotes {0}", AppUpdate.Current.ToString(3)) + Environment.NewLine
-                  + L.T("(pas d’analyse dans cette session)") + Environment.NewLine;
+            string head;
+            if (_scan != null) head = Report.Build(_scan);
+            else
+            {
+                var sb = new System.Text.StringBuilder();
+                Report.Header(sb, DateTime.Now);
+                sb.AppendLine(L.T("(pas d’analyse dans cette session)"));
+                head = sb.ToString();
+            }
             return head
                 + Environment.NewLine + L.T("Journal (dernières lignes)") + Environment.NewLine
                 + "--------------------------" + Environment.NewLine + Log.Tail(6000);
@@ -214,7 +219,7 @@ namespace ScanPilotes.Ui
             string report = AnonymousReportText();
             var header = new Control[]
             {
-                Links(new LinkButton("Retour", back, true), true),
+                Links(new LinkButton(L.T("Retour"), back, true), true),
                 Gap(Txt(L.T("Signaler un problème"), Theme.Title, Theme.Text, false), 4),
             };
             TextBlock intro = Txt(L.T("Voici exactement ce qui sera envoyé. Votre nom d’utilisateur et le nom du PC ont été retirés. Le rapport s’ouvre sur GitHub (un compte gratuit est nécessaire) ; sans compte, enregistrez-le ou envoyez-le par e-mail."),
@@ -229,19 +234,26 @@ namespace ScanPilotes.Ui
                     new LinkButton(L.T("Enregistrer le rapport"), () => SaveReport(report), false)));
         }
 
-        void OpenIssue(string report)
+        /// <summary>Copie le rapport (pour le coller sur GitHub ou dans un e-mail). Faux, avec un message, si ça n'a pas marché.</summary>
+        bool CopyReport(string report)
         {
             try
             {
                 Clipboard.SetText(report);
+                return true;
             }
             catch (Exception ex)
             {
                 Log.Error("copie du rapport", ex);
                 MessageBox.Show(this, L.T("Le rapport n’a pas pu être copié. Utilisez « Enregistrer le rapport »."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                return false;
             }
+        }
+
+        void OpenIssue(string report)
+        {
+            if (!CopyReport(report)) return;
             MessageBox.Show(this,
                 L.T("Le rapport est copié.\n\nGitHub va s’ouvrir : connectez-vous (compte gratuit), décrivez ce qui s’est passé, collez le rapport à l’endroit indiqué (Ctrl + V), puis cliquez sur « Create »."),
                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -255,21 +267,12 @@ namespace ScanPilotes.Ui
         /// </summary>
         void EmailReport(string report)
         {
-            try
-            {
-                Clipboard.SetText(report);
-                MessageBox.Show(this,
-                    L.T("Le rapport est copié.\n\nUn nouvel e-mail va s’ouvrir : écrivez l’adresse de la personne qui vous aide, cliquez dans le message et collez le rapport (Ctrl + V)."),
-                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                OpenLink("mailto:?subject=" + Uri.EscapeDataString(L.T("Rapport Scan Pilotes"))
-                         + "&body=" + Uri.EscapeDataString(L.T("Bonjour, voici le rapport de Scan Pilotes de mon PC :") + "\r\n\r\n"));
-            }
-            catch (Exception ex)
-            {
-                Log.Error("envoi du rapport", ex);
-                MessageBox.Show(this, L.T("Le rapport n’a pas pu être copié. Utilisez « Enregistrer le rapport »."),
-                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            if (!CopyReport(report)) return;
+            MessageBox.Show(this,
+                L.T("Le rapport est copié.\n\nUn nouvel e-mail va s’ouvrir : écrivez l’adresse de la personne qui vous aide, cliquez dans le message et collez le rapport (Ctrl + V)."),
+                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            OpenLink("mailto:?subject=" + Uri.EscapeDataString(L.T("Rapport Scan Pilotes"))
+                     + "&body=" + Uri.EscapeDataString(L.T("Bonjour, voici le rapport de Scan Pilotes de mon PC :") + "\r\n\r\n"));
         }
 
         void SaveReport()

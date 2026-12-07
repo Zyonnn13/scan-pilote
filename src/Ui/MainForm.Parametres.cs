@@ -111,12 +111,13 @@ namespace ScanPilotes.Ui
                 Row(L.T("Historique"), L.T("Les mises à jour installées par Scan Pilotes"), L.T("Ouvrir"), () => OpenLink(History.FilePath)),
                 Row(L.T("Journal"), L.T("Pour dépanner en cas de problème"), L.T("Ouvrir"), () => OpenLink(Log.FilePath)),
             };
+            bool personal = Settings.PersonalPc;
             if (ManagedPc.Detected != ManagedPc.Signal.None)
                 app.Add(Row(L.T("PC géré par une organisation"),
-                    L.T(Settings.PersonalPc ? "Vous avez indiqué que c’est votre PC personnel : Scan Pilotes installe" : "Scan Pilotes analyse seulement, sans rien installer"),
-                    L.T(Settings.PersonalPc ? "Analyser seulement" : "C’est mon PC personnel"), () =>
+                    L.T(personal ? "Vous avez indiqué que c’est votre PC personnel : Scan Pilotes installe" : "Scan Pilotes analyse seulement, sans rien installer"),
+                    L.T(personal ? "Analyser seulement" : "C’est mon PC personnel"), () =>
                     {
-                        if (Settings.PersonalPc) Settings.PersonalPc = false;
+                        if (personal) Settings.PersonalPc = false;
                         else ClaimPersonalPc();
                         again();
                     }));
@@ -218,7 +219,7 @@ namespace ScanPilotes.Ui
             return new DetailRow(name, "", Theme.TextSecondary, L.T("Choisir"), () =>
             {
                 Settings.Language = code ?? "auto";
-                L.English = code == "en" || (code == null && !L.IsFrench(System.Globalization.CultureInfo.CurrentUICulture));
+                L.Init();
                 ChangeTheme(Settings.Theme);   // la fenêtre se rouvre dans la nouvelle langue
             });
         }

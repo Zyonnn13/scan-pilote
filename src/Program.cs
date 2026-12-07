@@ -80,10 +80,15 @@ namespace ScanPilotes
 
             // L'app démarre sans droits administrateur : l'analyse n'en a pas besoin.
             // Elle se relance en administrateur seulement quand on clique sur « Tout mettre à jour ».
-            ScanResult job = null;
-            Point jobLocation = Point.Empty;
+            InstallJob.Data job = null;
             int jobIndex = Array.IndexOf(args, ArgInstallJob);
-            if (jobIndex >= 0 && jobIndex + 1 < args.Length) job = InstallJob.Load(args[jobIndex + 1], out jobLocation);
+            if (jobIndex >= 0 && jobIndex + 1 < args.Length) job = InstallJob.Load(args[jobIndex + 1]);
+            if (job != null)
+            {
+                // Les choix de l'utilisateur qui a cliqué sur « Tout mettre à jour » (pas ceux du compte administrateur).
+                L.English = job.English;
+                ManagedPc.ClaimedPersonal = job.PersonalPc;
+            }
 
             AppUpdate.CleanupOld();
             Application.EnableVisualStyles();
@@ -94,7 +99,7 @@ namespace ScanPilotes
                 MessageBox.Show(L.T("Une erreur inattendue s’est produite. Elle a été notée dans le journal.") + "\n\n" + e.Exception.Message,
                                 "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
-            bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : Settings.ForceDark;
+            bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : job != null ? job.Dark : Settings.ForceDark;
             Theme.Init(dark, null, null, Settings.WindowsAccent);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
                       + (Demo.Enabled ? " — mode démo" : ""));
@@ -106,7 +111,7 @@ namespace ScanPilotes
             if (job != null && IsAdmin)
             {
                 // Relance pour installer : pas d'écran de lancement, l'installation démarre tout de suite.
-                Application.Run(new MainForm(job, jobLocation));
+                Application.Run(new MainForm(job.Scan, new Point(job.Left, job.Top)));
                 return 0;
             }
             if (args.Contains(Installation.ArgUninstall)) return RunUninstall(args.Contains("--silencieux"));
@@ -150,10 +155,13 @@ namespace ScanPilotes
             using (var splash = new SplashForm(AppUpdate.Current)) Application.Run(splash);
         }
 
+        /// <summary>Options d'affichage transmises quand l'app en ouvre une autre copie.</summary>
+        static readonly string[] DisplayArgs = { "--clair", "--sombre", "--anglais", "--francais" };
+
         /// <summary>Ouvre la version installée avec les options d'affichage reçues.</summary>
         static void StartInstalled(string[] args)
         {
-            string pass = string.Join(" ", args.Where(a => a == "--clair" || a == "--sombre" || a == "--analyser" || a == "--sans-lancement" || a == "--anglais" || a == "--francais"));
+            string pass = string.Join(" ", args.Where(a => DisplayArgs.Contains(a) || a == "--analyser" || a == "--sans-lancement"));
             try { Process.Start(Installation.InstalledExe, pass); }
             catch (Exception ex) { Log.Error("ouverture de la version installée", ex); }
         }
@@ -230,9 +238,8 @@ namespace ScanPilotes
             string job = null;
             try
             {
-                job = InstallJob.Save(scan, location);
-                string extra = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a == "--clair" || a == "--sombre" || a == "--anglais" || a == "--francais"));
-                var psi = new ProcessStartInfo(Application.ExecutablePath, (ArgInstallJob + " \"" + job + "\" " + extra).Trim());
+                job = InstallJob.Save(scan, location, Theme.Dark);
+                var psi = new ProcessStartInfo(Application.ExecutablePath, ArgInstallJob + " \"" + job + "\"");
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
                 Process.Start(psi);
@@ -311,20 +318,11 @@ namespace ScanPilotes
                 return 0;
 
             ScanResult result = ScanEngine.Run(null);
-            List<UpdateItem> items = result.AutoItems
-                .OrderBy(i => i.Category == Category.App ? 0 : i.Category == Category.Driver ? 1 : 2).ToList();
+            var sequence = new InstallSequence(result.AutoItems, Settings.RestorePoint, Settings.StoreApps);
+            List<UpdateItem> items = sequence.Items;
             int todos = result.Todos.Count;
             InstallSummary summary = new InstallSummary();
-            if (items.Count > 0)
-            {
-                bool ok;
-                if (Settings.RestorePoint)
-                    Log.Write("Mode automatique : point de restauration — " + SafetySteps.CreateRestorePoint(out ok));
-                RestartGuard.Start();
-                summary = InstallEngine.Run(items, i => { }, null, true);   // sans toucher aux applis ouvertes
-                RestartGuard.Stop();
-                if (Settings.StoreApps) SafetySteps.UpdateStoreApps(out ok);
-            }
+            if (items.Count > 0) summary = sequence.Run(i => { }, null, true);   // sans toucher aux applis ouvertes
             PcState.Save(result);
             Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), {2} ouverte(s) laissée(s) de côté, redémarrage {3}, {4} à faire",
                 summary.Succeeded, summary.Failed, summary.Skipped, summary.RebootRequired ? "nécessaire" : "non", todos));
@@ -339,7 +337,7 @@ namespace ScanPilotes
             else
                 title = (items.Count > 0 ? L.T("Les mises à jour n’ont pas pu s’installer") : L.T("Il reste des choses à faire sur votre PC"));
             if (summary.RebootRequired) text = L.T("Redémarrez votre PC pour terminer.");
-            else if (summary.Failed > 0) { text = summary.Failed == 1 ? L.T("1 n’a pas pu s’installer. Cliquez pour voir.") : L.F("{0} n’ont pas pu s’installer. Cliquez pour voir.", summary.Failed); kind = ToolTipIcon.Warning; }
+            else if (summary.Failed > 0) { text = L.Plural(summary.Failed, "n’a pas pu s’installer.", "n’ont pas pu s’installer.") + " " + L.T("Cliquez pour voir."); kind = ToolTipIcon.Warning; }
             else if (summary.Skipped > 0) text = L.T("Elles seront mises à jour la prochaine fois. Cliquez pour le faire maintenant.");
             else if (todos > 0) text = L.T("Il reste des choses à faire vous-même. Cliquez pour voir.");
             else text = L.T("Votre PC est à jour.");
