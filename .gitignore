@@ -1,3 +1,6 @@
 # Fichiers générés par build.ps1 (l'exe se publie dans une release GitHub, pas dans le dépôt)
 dist/
 *.pdb
+
+# Graphe Graphify : regénéré par /graphify et graphify update (chemins propres à chaque PC)
+graphify-out/
