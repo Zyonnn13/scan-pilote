@@ -15,7 +15,7 @@ namespace ScanPilotes.Services
 
         public static string Folder
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ScanPilotes"); }
+            get { return Path.Combine(UserProfile.LocalAppData, "ScanPilotes"); }
         }
 
         /// <summary>Tests automatiques : rien n'est écrit (le vrai journal sert à dépanner).</summary>

@@ -20,6 +20,7 @@ static class Preview
     static void Main(string[] args)
     {
         string screen = args.Length > 0 ? args[0] : "b";
+        ScanPilotes.Services.L.English = args.Contains("en");
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         float? text = null;
@@ -52,10 +53,10 @@ static class Preview
                     Set(items[0], ItemState.Done, "Installé");
                     Set(items[1], ItemState.Failed, "Pas assez d’espace sur le disque.");
                     Set(items[2], ItemState.Running, "Téléchargement…");
-                    var p = new object[] { items, null, null };
+                    var p = new object[] { items, new RoundButton(L.T("Mettre en pause"), ButtonKind.Secondary), null, null, null };
                     typeof(MainForm).GetMethod("BuildInstallScreen", F).Invoke(form, p);
-                    ((SlimProgress)p[1]).Value = 0.11f;
-                    ((TextBlock)p[2]).Text = "3 sur 27 : Google Chrome";
+                    ((SlimProgress)p[2]).Value = 0.11f;
+                    ((TextBlock)p[3]).Text = L.F("{0} sur {1} : {2}", 3, 27, "Google Chrome");
                     break;
                 }
                 case "done":
@@ -78,7 +79,7 @@ static class Preview
                     typeof(MainForm).GetMethod("ShowResult", F).Invoke(form, null);
                     break;
                 case "detail":
-                    typeof(MainForm).GetMethod("ShowDetail", F).Invoke(form, new object[] { (Action)delegate { } });
+                    typeof(MainForm).GetMethod("ShowDetail", F, null, new[] { typeof(Action) }, null).Invoke(form, new object[] { (Action)delegate { } });
                     break;
                 default:
                     typeof(MainForm).GetMethod("ShowResult", F).Invoke(form, null);

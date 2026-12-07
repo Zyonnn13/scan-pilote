@@ -47,6 +47,15 @@ namespace ScanPilotes.Ui
             if (_redraw != null) RedrawKeepingScroll(_redraw);
         }
 
+        /// <summary>
+        /// Compte standard : le mode « tout seul » a besoin des droits administrateur chaque semaine, que ce compte n'a pas
+        /// (Windows le créerait pour l'administrateur qui a tapé son mot de passe, et il ne tournerait que quand celui-ci est connecté).
+        /// </summary>
+        static string StandardUserAutoText
+        {
+            get { return L.T("Pas disponible sur un compte sans droits administrateur. Le rappel de la semaine vous prévient à la place. Pour installer tout seul, demandez à la personne qui gère ce PC."); }
+        }
+
         /// <summary>Active ou désactive le mode « tout seul » (Windows demande l'accord administrateur).</summary>
         /// <param name="screen">L'écran à redessiner après (détail ou paramètres).</param>
         void SetAutoMode(bool on, Action screen)
@@ -55,6 +64,11 @@ namespace ScanPilotes.Ui
             {
                 MessageBox.Show(this, L.T("Ce PC est géré par une organisation : Scan Pilotes n’installe rien tout seul dessus. Si c’est votre PC personnel, indiquez-le dans Paramètres."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (on && Program.IsStandardUser)
+            {
+                MessageBox.Show(this, StandardUserAutoText, AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             if (on)

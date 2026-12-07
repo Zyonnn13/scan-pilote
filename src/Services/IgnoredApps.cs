@@ -18,7 +18,7 @@ namespace ScanPilotes.Services
         {
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Open(RegistryPath))
                 {
                     var values = k != null ? k.GetValue(ValueName) as string[] : null;
                     return values != null ? values.Where(v => !string.IsNullOrWhiteSpace(v)).ToList() : new List<string>();
@@ -54,7 +54,7 @@ namespace ScanPilotes.Services
         {
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Create(RegistryPath))
                     k.SetValue(ValueName, list.ToArray(), RegistryValueKind.MultiString);
             }
             catch (Exception ex)

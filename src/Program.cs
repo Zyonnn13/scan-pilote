@@ -85,6 +85,9 @@ namespace ScanPilotes
             if (jobIndex >= 0 && jobIndex + 1 < args.Length) job = InstallJob.Load(args[jobIndex + 1]);
             if (job != null)
             {
+                // Compte standard : l'app tourne sous le compte de l'administrateur qui a tapé son mot de passe,
+                // mais l'historique, l'état du PC et les réglages restent ceux de la personne connectée.
+                if (IsAdmin) UserProfile.UseShellUser();
                 // Les choix de l'utilisateur qui a cliqué sur « Tout mettre à jour » (pas ceux du compte administrateur).
                 L.English = job.English;
                 ManagedPc.ClaimedPersonal = job.PersonalPc;

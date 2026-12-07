@@ -38,7 +38,7 @@ namespace ScanPilotes.Services
         {
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Open(RegistryPath))
                     return k != null && k.GetValue("RappelChoisi") != null;
             }
             catch
@@ -51,7 +51,7 @@ namespace ScanPilotes.Services
         {
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Create(RegistryPath))
                     k.SetValue("RappelChoisi", 1);
             }
             catch { }

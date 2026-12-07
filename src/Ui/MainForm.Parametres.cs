@@ -30,8 +30,11 @@ namespace ScanPilotes.Ui
             else
                 automatic.Add(Row(L.T("Rappel chaque semaine"), L.T(ReminderOn ? "Activé : une notification s’il y a des mises à jour" : "Désactivé"),
                     L.T(ReminderOn ? "Désactiver" : "Activer"), () => { SetReminder(!ReminderOn); again(); }));
-            automatic.Add(Row(L.T("Installer tout seul chaque semaine"), L.T(auto ? "Activé : rien à faire, un bilan s’affiche" : "Désactivé"),
-                L.T(auto ? "Désactiver" : "Activer"), () => SetAutoMode(!auto, () => ShowSettings(back))));
+            if (!auto && Program.IsStandardUser)
+                automatic.Add(Row(L.T("Installer tout seul chaque semaine"), StandardUserAutoText, null, null));
+            else
+                automatic.Add(Row(L.T("Installer tout seul chaque semaine"), L.T(auto ? "Activé : rien à faire, un bilan s’affiche" : "Désactivé"),
+                    L.T(auto ? "Désactiver" : "Activer"), () => SetAutoMode(!auto, () => ShowSettings(back))));
             string when = Settings.ScheduleText;
             automatic.Add(Row(L.T("Jour et heure"), char.ToUpper(when[0]) + when.Substring(1), L.T("Changer"),
                 () => ShowSchedule(() => ShowSettings(back), Settings.ScheduleDay, Settings.ScheduleHour)));

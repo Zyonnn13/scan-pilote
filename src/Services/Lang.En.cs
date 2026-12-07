@@ -96,6 +96,7 @@ namespace ScanPilotes.Services
             { "Annuler la pause", "Cancel pause" },
             { "Reprendre", "Resume" },
             { "Reprise…", "Resuming…" },
+            { "Pas disponible sur un compte sans droits administrateur. Le rappel de la semaine vous prévient à la place. Pour installer tout seul, demandez à la personne qui gère ce PC.", "Not available on an account without administrator rights. The weekly reminder lets you know instead. To install automatically, ask the person who manages this PC." },
             { "Pause demandée : la mise à jour en cours se termine d’abord…", "Pause requested: the current update finishes first…" },
             { "Installation en pause", "Installation paused" },
             { "En pause. Rien ne s’installe : cliquez sur « Reprendre » pour continuer.", "Paused. Nothing is being installed: click \"Resume\" to continue." },

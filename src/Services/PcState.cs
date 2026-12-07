@@ -86,7 +86,7 @@ namespace ScanPilotes.Services
             }
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Create(RegistryPath))
                 {
                     k.SetValue("Date", s.Date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
                     k.SetValue("Windows", s.Windows, RegistryValueKind.DWord);
@@ -122,7 +122,7 @@ namespace ScanPilotes.Services
             }
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Open(RegistryPath))
                 {
                     if (k == null) return null;
                     DateTime date;

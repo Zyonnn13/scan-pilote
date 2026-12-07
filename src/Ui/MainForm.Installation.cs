@@ -168,7 +168,8 @@ namespace ScanPilotes.Ui
                 {
                     // Première installation : on active le rappel hebdomadaire (désactivable sur l'écran suivant),
                     // puisque tout l'intérêt est que ton ami n'ait plus à y penser.
-                    if (!Demo.Enabled && !Reminder.WasChosen() && !Reminder.IsEnabled()) Reminder.Enable();
+                    // (Pas pour un autre compte : la tâche serait celle de l'administrateur qui a tapé son mot de passe.)
+                    if (!Demo.Enabled && !UserProfile.IsOtherUser && !Reminder.WasChosen() && !Reminder.IsEnabled()) Reminder.Enable();
                 }
                 else if (previous != null)
                 {
@@ -265,7 +266,7 @@ namespace ScanPilotes.Ui
 
         static string StatusText(UpdateItem item)
         {
-            if (item.State == ItemState.Waiting) return "En attente";
+            if (item.State == ItemState.Waiting) return L.T("En attente");
             return item.StateText ?? "";
         }
 

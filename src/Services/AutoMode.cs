@@ -39,7 +39,7 @@ namespace ScanPilotes.Services
             {
                 try
                 {
-                    using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                    using (RegistryKey k = UserProfile.Open(RegistryPath))
                         return k != null && Convert.ToInt32(k.GetValue("ModeAutomatique", 0)) == 1;
                 }
                 catch
@@ -108,7 +108,7 @@ namespace ScanPilotes.Services
         {
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Create(RegistryPath))
                     k.SetValue("ModeAutomatique", on ? 1 : 0, RegistryValueKind.DWord);
             }
             catch { }

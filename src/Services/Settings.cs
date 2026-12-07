@@ -159,7 +159,7 @@ namespace ScanPilotes.Services
             if (Demo.Enabled && DemoValues.TryGetValue(name, out demo)) return (int)demo != 0;
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Open(RegistryPath))
                 {
                     object v = k != null ? k.GetValue(name) : null;
                     return v is int ? (int)v != 0 : fallback;
@@ -177,7 +177,7 @@ namespace ScanPilotes.Services
             if (Demo.Enabled && DemoValues.TryGetValue(name, out demo)) return (int)demo;
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Open(RegistryPath))
                 {
                     object v = k != null ? k.GetValue(name) : null;
                     return v is int ? (int)v : fallback;
@@ -207,7 +207,7 @@ namespace ScanPilotes.Services
             if (Demo.Enabled && DemoValues.TryGetValue(name, out demo)) return demo as string;
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Open(RegistryPath))
                     return k != null ? k.GetValue(name) as string : null;
             }
             catch
@@ -231,7 +231,7 @@ namespace ScanPilotes.Services
             }
             try
             {
-                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RegistryPath))
+                using (RegistryKey k = UserProfile.Create(RegistryPath))
                     k.SetValue(name, value, kind);
             }
             catch (Exception ex)
