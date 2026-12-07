@@ -27,7 +27,7 @@ namespace ScanPilotes.Ui
         public static string Verdict(int score)
         {
             int level = PcState.Level(score);
-            return level == 0 ? "Très bonne" : level == 1 ? "Moyenne" : "Faible";
+            return L.T(level == 0 ? "Très bonne" : level == 1 ? "Moyenne" : "Faible");
         }
 
         public ScoreRing(int score, int size, bool animate)
@@ -36,7 +36,7 @@ namespace ScanPilotes.Ui
             _size = Px(size);
             Height = _size;
             AccessibleRole = AccessibleRole.Graphic;
-            AccessibleName = "Santé du PC : " + _score + " sur 100, " + Verdict(_score).ToLowerInvariant();
+            AccessibleName = L.F("Santé du PC : {0} sur 100, {1}", _score, Verdict(_score).ToLowerInvariant());
             if (animate && Theme.Animations)
             {
                 _timer = new Timer();
@@ -65,7 +65,7 @@ namespace ScanPilotes.Ui
         public int PreferredWidth(int available)
         {
             if (!ShowLabel) return _size;
-            int text = Math.Max(Measure("Santé du PC", Theme.Caption).Width, Measure(Verdict(_score), Theme.Section).Width);
+            int text = Math.Max(Measure(L.T("Santé du PC"), Theme.Caption).Width, Measure(Verdict(_score), Theme.Section).Width);
             return Math.Min(available, _size + Px(14) + text + Px(4));
         }
 
@@ -101,7 +101,7 @@ namespace ScanPilotes.Ui
             int x = _size + Px(14), w = Width - x;
             int h = Theme.Caption.Height + Px(2) + Theme.Section.Height;
             int y = (Height - h) / 2;
-            DrawText(g, "Santé du PC", Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), Theme.TextSecondary, OneLine);
+            DrawText(g, L.T("Santé du PC"), Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), Theme.TextSecondary, OneLine);
             y += Theme.Caption.Height + Px(2);
             DrawText(g, Verdict(_score), Theme.Section, new Rectangle(x, y, w, Theme.Section.Height), TextColorFor(_score), OneLine);
         }
@@ -158,7 +158,7 @@ namespace ScanPilotes.Ui
             _size = Px(size);
             Height = _size;
             AccessibleRole = AccessibleRole.Graphic;
-            AccessibleName = "Terminé";
+            AccessibleName = L.T("Terminé");
             if (animate && Theme.Animations)
             {
                 _timer = new Timer();
@@ -259,30 +259,30 @@ namespace ScanPilotes.Ui
 
             DateTime now = DateTime.Now;
             bool old = state.IsOld(now);
-            _when = "Dernière vérification" + " : " + PcState.Ago(state.Date, now) + (old ? ", relance une analyse" : "");
+            _when = L.F(old ? "Dernière vérification : {0}, relancez une analyse" : "Dernière vérification : {0}", PcState.Ago(state.Date, now));
             _whenColor = old ? Theme.OrangeText : Theme.TextSecondary;
             if (state.Security > 0)
             {
-                _status = state.Security == 1 ? "1 problème de sécurité" : state.Security + " problèmes de sécurité";
+                _status = L.Plural(state.Security, "problème de sécurité", "problèmes de sécurité");
                 _statusColor = Theme.RedText;
             }
             else if (state.Updates > 0)
             {
-                _status = state.Updates == 1 ? "1 mise à jour à faire" : state.Updates + " mises à jour à faire";
+                _status = L.Plural(state.Updates, "mise à jour à faire", "mises à jour à faire");
                 _statusColor = Theme.OrangeText;
             }
             else if (state.Todos > 0)
             {
-                _status = state.Todos == 1 ? "1 chose à faire toi-même" : state.Todos + " choses à faire toi-même";
+                _status = L.Plural(state.Todos, "chose à faire vous-même", "choses à faire vous-même");
                 _statusColor = Theme.OrangeText;
             }
             else
             {
-                _status = "Tout est à jour";
+                _status = L.T("Tout est à jour");
                 _statusColor = Theme.GreenText;
             }
             AccessibleRole = AccessibleRole.StaticText;
-            AccessibleName = "État de ton PC, " + state.PcName + ". Santé : " + state.Score + " sur 100. " + _when + ". " + _status + ".";
+            AccessibleName = L.F("État de votre PC, {0}. Santé : {1} sur 100. {2}. {3}.", state.PcName, state.Score, _when, _status);
         }
 
         int Pad { get { return Px(16); } }
@@ -322,7 +322,7 @@ namespace ScanPilotes.Ui
             int x = TextX, w = Width - x - Pad;
             int y = (Height - TextHeight) / 2;
             // « Nom du PC · santé moyenne »
-            string health = "santé " + ScoreRing.Verdict(_state.Score).ToLowerInvariant();
+            string health = L.F("santé {0}", ScoreRing.Verdict(_state.Score).ToLowerInvariant());
             int healthW = Measure(health, Theme.Body).Width + Px(4);
             int sep = Measure(" · ", Theme.Body).Width;
             int nameW = Math.Min(Measure(_state.PcName, Theme.ItemTitle).Width + Px(2), Math.Max(Px(40), w - healthW - sep));
@@ -346,7 +346,7 @@ namespace ScanPilotes.Ui
         readonly string _title;
         readonly string[] _lines;
         readonly Action _close;
-        const string LinkText = "Compris";
+        static string LinkText { get { return L.T("Compris"); } }
         Rectangle _linkRect;
         bool _hover;
 
@@ -357,7 +357,7 @@ namespace ScanPilotes.Ui
             _close = close;
             MakeFocusable();
             AccessibleRole = AccessibleRole.Grouping;
-            AccessibleName = title + " : " + string.Join(" ; ", lines) + ". Appuie sur Entrée pour masquer.";
+            AccessibleName = L.F("{0} : {1}. Appuyez sur Entrée pour masquer.", title, string.Join(" ; ", lines));
         }
 
         int Pad { get { return Px(16); } }

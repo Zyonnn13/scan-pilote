@@ -28,8 +28,8 @@ namespace ScanPilotes.Services
             }
 
             var result = new ScanResult();
-            result.System.Manufacturer = "PC de démonstration";
-            result.System.OsName = "Windows 11 (démo)";
+            result.System.Manufacturer = L.T("PC de démonstration");
+            result.System.OsName = L.T("Windows 11 (démo)");
             result.WindowsChecked = true;
             result.AppsChecked = true;
             result.LastWindowsUpdate = DateTime.Today.AddDays(-12);
@@ -40,27 +40,27 @@ namespace ScanPilotes.Services
             var lost = App("Oracle VirtualBox", "Oracle.VirtualBox", null, null);
             lost.Reinstall = true;
             lost.Important = true;
-            lost.Subtitle = "Désinstallée par une mise à jour qui a échoué : à réinstaller";
+            lost.Subtitle = L.T("Désinstallée par une mise à jour qui a échoué : à réinstaller");
             result.Items.Add(lost);
             result.Items.Add(new UpdateItem
             {
                 Category = Category.Windows, Source = Source.WindowsUpdate,
-                Title = "Mise à jour cumulative de Windows 11 (démo)", UpdateId = "demo-1",
+                Title = L.T("Mise à jour cumulative de Windows 11 (démo)"), UpdateId = "demo-1",
             });
             result.Items.Add(new UpdateItem
             {
                 Category = Category.Driver, Source = Source.WindowsUpdate,
-                Title = "Pilote audio Realtek (démo)", UpdateId = "demo-2",
+                Title = L.T("Pilote audio Realtek (démo)"), UpdateId = "demo-2",
             });
-            UpdateItem backup = UpdateItem.Todo("Tes fichiers ne sont pas sauvegardés",
-                "Si le PC tombe en panne ou est volé, Documents et Images seraient perdus. Windows peut les sauvegarder sur OneDrive "
-                + "(5 Go gratuits). Si tu les sauvegardes déjà autrement, tu peux couper ce conseil dans « Paramètres ».",
+            string demoList = HealthScanner.JoinFrench(new System.Collections.Generic.List<string> { L.T("Documents"), L.T("Images") });
+            UpdateItem backup = UpdateItem.Todo(L.T("Vos fichiers ne sont pas sauvegardés"),
+                L.F("Si le PC tombe en panne ou est volé, {0} seraient perdus. Windows peut les sauvegarder sur OneDrive (5 Go gratuits). Si vous les sauvegardez déjà autrement, vous pouvez couper ce conseil dans « Paramètres ».", demoList),
                 40, ActionKind.None, null, null);
-            backup.ShortTitle = "Sauvegarde";
-            backup.ShortText = "Pas sauvegardé : Documents et Images";
+            backup.ShortTitle = L.T("Sauvegarde");
+            backup.ShortText = L.F("Pas sauvegardé : {0}", demoList);
             if (Settings.BackupReminder) result.Items.Add(backup);
-            result.Items.Add(UpdateItem.Tip("Santé du disque", "Bon état", null, null));
-            if (Settings.StartupAdvice) result.Items.Add(UpdateItem.Tip("Démarrage du PC", "7 programmes se lancent avec Windows", null, null));
+            result.Items.Add(UpdateItem.Tip(L.T("Santé du disque"), L.T("Bon état"), null, null));
+            if (Settings.StartupAdvice) result.Items.Add(UpdateItem.Tip(L.T("Démarrage du PC"), L.Plural(7, "programme se lance avec Windows", "programmes se lancent avec Windows"), null, null));
             result.Items.Add(ManualApps.Todo(new ManualApps.Entry
             {
                 Id = "OPAutoClicker.OPAutoClicker", Title = "OP Auto Clicker", Code = 0x8A15008E,
@@ -89,7 +89,7 @@ namespace ScanPilotes.Services
             }
             for (int p = 0; p <= 100; p += 20)
             {
-                status(item.Reinstall ? "Réinstallation… " + p + " %" : "Installation… " + p + " %");
+                status(item.Reinstall ? L.F("Réinstallation… {0} %", p) : L.F("Installation… {0} %", p));
                 Thread.Sleep(450);
             }
 
@@ -100,19 +100,19 @@ namespace ScanPilotes.Services
                     {
                         item.ErrorCode = "0x8A150101";
                         item.InUse = true;
-                        message = item.Title + " était ouvert : clique sur « Réessayer », Scan Pilotes le fermera pour toi.";
+                        message = L.F("{0} était ouvert : cliquez sur « Réessayer », Scan Pilotes le fermera pour vous.", item.Title);
                         return false;
                     }
                     break;
                 case "Parsec.Parsec":
                     item.ErrorCode = "0x8A150114";
                     item.Permanent = true;
-                    message = "Cette appli se met à jour elle-même : ouvre-la pour lancer sa mise à jour.";
+                    message = L.T("Cette appli se met à jour elle-même : ouvrez-la pour lancer sa mise à jour.");
                     return false;
             }
             if (item.Category == Category.Windows) reboot = true;
             item.ErrorCode = null;
-            message = reboot ? "Installé, redémarrage nécessaire" : item.Reinstall ? "Réinstallé" : "Installé";
+            message = reboot ? L.T("Installé, redémarrage nécessaire") : item.Reinstall ? L.T("Réinstallé") : L.T("Installé");
             return true;
         }
     }

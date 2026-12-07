@@ -26,7 +26,7 @@ namespace ScanPilotes.Ui
     {
         const string AppTitle = "Scan Pilotes";
         const char Nbsp = ' ';
-        const string ReminderText = "Me prévenir chaque semaine s’il y a des mises à jour";
+        static string ReminderText { get { return L.T("Me prévenir chaque semaine s’il y a des mises à jour"); } }
 
         readonly VBox _header, _body, _footer;
         readonly Panel _bodyHost, _main;
@@ -454,9 +454,5 @@ namespace ScanPilotes.Ui
             return row;
         }
 
-        static string Plural(int n, string singular, string plural)
-        {
-            return n + " " + (n > 1 ? plural : singular);
-        }
     }
 }

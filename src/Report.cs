@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using ScanPilotes.Scanners;
+using ScanPilotes.Services;
 
 namespace ScanPilotes
 {
@@ -18,20 +19,20 @@ namespace ScanPilotes
         public static string Build(ScanResult r)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("Rapport Scan Pilotes – " + r.Date.ToString("dd/MM/yyyy HH:mm"));
+            sb.AppendLine(L.F("Rapport Scan Pilotes – {0}", r.Date.ToString("g", L.Culture)));
             sb.AppendLine(new string('=', 60));
-            sb.AppendLine("Version  : Scan Pilotes " + ScanPilotes.Services.AppUpdate.Current.ToString(3));
-            sb.AppendLine("PC       : " + r.System.PcName);
-            sb.AppendLine("Système  : " + r.System.OsLabel);
+            sb.AppendLine(L.F("Version  : Scan Pilotes {0}", AppUpdate.Current.ToString(3)));
+            sb.AppendLine(L.F("PC       : {0}", r.System.PcName));
+            sb.AppendLine(L.F("Système  : {0}", r.System.OsLabel));
             if (r.LastWindowsUpdate.HasValue)
-                sb.AppendLine("Dernière mise à jour Windows installée : " + r.LastWindowsUpdate.Value.ToString("dd/MM/yyyy"));
+                sb.AppendLine(L.F("Dernière mise à jour Windows installée : {0}", r.LastWindowsUpdate.Value.ToString("d", L.Culture)));
 
-            Section(sb, "Windows", r.Of(Category.Windows), r.WindowsChecked ? "Rien à installer." : "Non vérifié.");
-            Section(sb, "Pilotes (Windows Update)", r.Of(Category.Driver), r.WindowsChecked ? "Rien à installer." : "Non vérifié.");
-            Section(sb, "Applications", r.Of(Category.App), r.AppsChecked ? "Toutes à jour." : "Non vérifié.");
-            Section(sb, "À faire toi-même", r.Of(Category.Manual), "Rien.");
-            Section(sb, "Vérifié et à jour", r.Of(Category.Info), "Rien.");
-            Section(sb, "Pour aller plus loin", r.Of(Category.Tip), "Rien.");
+            Section(sb, L.T("Windows"), r.Of(Category.Windows), (r.WindowsChecked ? L.T("Rien à installer.") : L.T("Non vérifié.")));
+            Section(sb, L.T("Pilotes (Windows Update)"), r.Of(Category.Driver), (r.WindowsChecked ? L.T("Rien à installer.") : L.T("Non vérifié.")));
+            Section(sb, L.T("Applications"), r.Of(Category.App), (r.AppsChecked ? L.T("Toutes à jour.") : L.T("Non vérifié.")));
+            Section(sb, L.T("À faire vous-même"), r.Of(Category.Manual), L.T("Rien."));
+            Section(sb, L.T("Vérifié et à jour"), r.Of(Category.Info), L.T("Rien."));
+            Section(sb, L.T("Pour aller plus loin"), r.Of(Category.Tip), L.T("Rien."));
             return sb.ToString();
         }
 
@@ -82,11 +83,11 @@ namespace ScanPilotes
                 if (!string.IsNullOrEmpty(item.VersionText) && item.VersionText != item.Subtitle)
                     sb.AppendLine("      " + item.VersionText);
                 if (!string.IsNullOrEmpty(item.WingetId)) sb.AppendLine("      winget : " + item.WingetId);
-                if (!string.IsNullOrEmpty(item.TechInfo)) sb.AppendLine("      Identifiant : " + item.TechInfo);
-                if (!string.IsNullOrEmpty(item.Link)) sb.AppendLine("      Lien : " + item.Link);
+                if (!string.IsNullOrEmpty(item.TechInfo)) sb.AppendLine(L.F("      Identifiant : {0}", item.TechInfo));
+                if (!string.IsNullOrEmpty(item.Link)) sb.AppendLine(L.F("      Lien : {0}", item.Link));
                 if (item.State == ItemState.Done || item.State == ItemState.Failed)
-                    sb.AppendLine("      Résultat : " + item.StateText);
-                if (!string.IsNullOrEmpty(item.ErrorCode)) sb.AppendLine("      Code d’erreur : " + item.ErrorCode);
+                    sb.AppendLine(L.F("      Résultat : {0}", item.StateText));
+                if (!string.IsNullOrEmpty(item.ErrorCode)) sb.AppendLine(L.F("      Code d’erreur : {0}", item.ErrorCode));
             }
         }
     }

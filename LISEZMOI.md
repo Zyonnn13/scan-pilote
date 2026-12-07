@@ -98,6 +98,7 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - **PC d'entreprise ou d'école** : si le PC est rattaché à un domaine, à un compte de travail (Microsoft Entra) ou si Windows Update passe par un serveur de l'organisation (WSUS), l'app analyse seulement et n'installe rien (ni à la main, ni en mode « tout seul »). Le lien « C'est mon PC personnel » (avec confirmation, réversible dans Paramètres) lève ce blocage.
 - **Compte sans droits administrateur** : l'app prévient qu'il faut le mot de passe de la personne qui gère le PC, et propose de réessayer si Windows a été refusé.
 - **Antivirus ou réglage qui bloque une installation** : message clair au lieu d'un code d'erreur.
+- **En français ou en anglais** : l'app suit la langue de Windows (français si Windows est en français, anglais sinon), réglable dans Paramètres → Langue. Tous les textes français sont au « vous ». Le tutoriel a aussi ses dessins en anglais (`assets\tuto\tuto-en-N.png`, images à envoyer dans `tutoriel\en\`).
 - **Signaler un problème** (Paramètres, Voir le détail, écran de fin en cas d'échec) : la personne voit tout le rapport, sans son nom d'utilisateur, le nom du PC ni les adresses e-mail, puis l'ouvre en ticket GitHub (copié-collé), l'enregistre ou l'envoie par e-mail. Rien n'est envoyé tout seul.
 
 **Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
@@ -169,6 +170,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--verifier` | Analyse sans fenêtre ni notification (lancée une fois par jour par l'icône) |
 | `--demo` | Fausse analyse et fausses installations, pour tester les écrans |
 | `--demo --pc-gere` | Mode démo sur un faux PC d'entreprise (écrans « analyse seulement ») |
+| `--anglais` / `--francais` | Force la langue (par défaut : réglage de Paramètres → Langue, sinon la langue de Windows) |
 
 ## Design
 
@@ -223,6 +225,7 @@ src/
 │   ├── Power.cs                  batterie
 │   ├── WhatsNew.cs               « Quoi de neuf »
 │   ├── ManagedPc.cs              PC géré par une entreprise ou une école
+│   ├── Lang.cs / Lang.En.cs      langue (L.T("texte français")) et traductions anglaises
 │   └── Demo.cs                   mode démo (--demo)
 └── Ui/
     ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette

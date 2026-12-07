@@ -24,21 +24,20 @@ namespace ScanPilotes.Ui
         void ShowHome()
         {
             _redraw = ShowHome;
-            Nav(0, new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false),
-                   new LinkButton("Paramètres", () => ShowSettings(ShowHome), false));
+            Nav(0, new LinkButton(L.T("Comment ça marche ?"), () => ShowTutorial(0), false),
+                   new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowHome), false));
             if (ManagedPc.IsManaged)
             {
                 ShowManagedHome();
                 return;
             }
             PcState last = PcState.Load();
-            TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque. " +
-                                  "Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false);
+            TextBlock intro = Txt(L.T("Scan Pilotes vérifie Windows, les pilotes et vos applications, puis installe ce qui manque. Cela prend en général 1 à 3 minutes."), Theme.Intro, Theme.TextSecondary, false);
             intro.MaxTextWidth = Theme.Px(460);
 
             var body = new List<Control>
             {
-                Txt("Ton PC est-il à jour" + Nbsp + "?", Theme.Title, Theme.Text, false),
+                Txt(L.T("Votre PC est-il à jour ?"), Theme.Title, Theme.Text, false),
                 Gap(intro, 10),
             };
             if (WhatsNew.ShouldShow())
@@ -52,53 +51,49 @@ namespace ScanPilotes.Ui
                 // État de la dernière vérification : note, ce qu'il reste à faire, et les 4 tuiles.
                 body.Add(Gap(new PcStateCard(last), 20));
                 body.Add(Gap(new TileRow(
-                    Tile("Windows", OutlineIcon.Windows, last.Windows, last.WindowsChecked),
-                    Tile("Pilotes", OutlineIcon.Chip, last.Drivers, last.WindowsChecked),
-                    Tile("Applis", OutlineIcon.Apps, last.Apps, last.AppsChecked),
-                    Problems(Tile("Sécurité", OutlineIcon.Shield, last.Security, true))), 8));
+                    Tile(L.T("Windows"), OutlineIcon.Windows, last.Windows, last.WindowsChecked),
+                    Tile(L.T("Pilotes"), OutlineIcon.Chip, last.Drivers, last.WindowsChecked),
+                    Tile(L.T("Applis"), OutlineIcon.Apps, last.Apps, last.AppsChecked),
+                    Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, last.Security, true))), 8));
             }
             // Bilan du mois : pour voir que l'app travaille.
             int month = History.All().Count(h => h.Date.Year == DateTime.Today.Year && h.Date.Month == DateTime.Today.Month);
             if (last != null && month > 0)
-                body.Add(Gap(Txt("Ce mois-ci, Scan Pilotes a installé " + Plural(month, "mise à jour", "mises à jour") + ".",
+                body.Add(Gap(Txt(L.F("Ce mois-ci, Scan Pilotes a installé {0}.", L.Plural(month, "mise à jour", "mises à jour")),
                                  Theme.Body, Theme.GreenText, false), 14));
-            body.Add(Gap(Txt("Rien n’est installé sans ton accord.", Theme.Body, Theme.TextSecondary, false), last != null ? (month > 0 ? 4 : 16) : 18));
+            body.Add(Gap(Txt(L.T("Rien n’est installé sans votre accord."), Theme.Body, Theme.TextSecondary, false), last != null ? (month > 0 ? 4 : 16) : 18));
             if (_update != null)
-                body.Add(Gap(new NoteRow("Une nouvelle version de Scan Pilotes est disponible (" + _update.Version + ").",
-                                         "Installer", ApplyUpdate), 20));
+                body.Add(Gap(new NoteRow(L.F("Une nouvelle version de Scan Pilotes est disponible ({0}).", _update.Version),
+                                         L.T("Installer"), ApplyUpdate), 20));
 
             SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(last != null ? 32 : 40), false,
-                Bar(Primary(last != null ? "Vérifier maintenant" : "Analyser mon PC", StartScan)));
+                Bar(Primary(L.T(last != null ? "Vérifier maintenant" : "Analyser mon PC"), StartScan)));
         }
 
         /// <summary>Accueil d'un PC d'entreprise ou d'école : analyse seulement, rien n'est installé.</summary>
         void ShowManagedHome()
         {
-            TextBlock intro = Txt("Il semble appartenir à une entreprise ou une école : ses mises à jour sont gérées par son service informatique. " +
-                                  "Scan Pilotes peut l’analyser, mais n’installera rien pour ne pas gêner leurs réglages.",
+            TextBlock intro = Txt(L.T("Il semble appartenir à une entreprise ou une école : ses mises à jour sont gérées par son service informatique. Scan Pilotes peut l’analyser, mais n’installera rien pour ne pas gêner leurs réglages."),
                                   Theme.Intro, Theme.TextSecondary, false);
             intro.MaxTextWidth = Theme.Px(480);
-            var sign = new NoteRow("Signe détecté" + Nbsp + ": " + ManagedPc.Describe(ManagedPc.Detected) + ".", null, null);
+            var sign = new NoteRow(L.F("Signe détecté : {0}.", ManagedPc.Describe(ManagedPc.Detected)), null, null);
 
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
-                    Txt("Ce PC est géré par une organisation", Theme.Title, Theme.Text, false),
+                    Txt(L.T("Ce PC est géré par une organisation"), Theme.Title, Theme.Text, false),
                     Gap(intro, 10),
                     Gap(sign, 20),
                 },
                 Theme.Px(40), false,
-                Bar(Primary("Analyser seulement", StartScan), new LinkButton("C’est mon PC personnel", ClaimPersonalPc, false)));
+                Bar(Primary(L.T("Analyser seulement"), StartScan), new LinkButton(L.T("C’est mon PC personnel"), ClaimPersonalPc, false)));
         }
 
         /// <summary>« C'est mon PC personnel » : après confirmation, Scan Pilotes installe comme d'habitude.</summary>
         void ClaimPersonalPc()
         {
             DialogResult answer = MessageBox.Show(this,
-                "Ce PC vous appartient vraiment" + Nbsp + "?\n\n" +
-                "Sur un PC d’entreprise ou d’école, installer des mises à jour soi-même peut gêner le service informatique " +
-                "(et c’est souvent interdit). Continuez seulement si ce PC est le vôtre.\n\n" +
-                "Vous pourrez changer d’avis dans Paramètres.",
+                L.T("Ce PC vous appartient vraiment ?\n\nSur un PC d’entreprise ou d’école, installer des mises à jour soi-même peut gêner le service informatique (et c’est souvent interdit). Continuez seulement si ce PC est le vôtre.\n\nVous pourrez changer d’avis dans Paramètres."),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes) return;
             Settings.PersonalPc = true;
@@ -150,9 +145,9 @@ namespace ScanPilotes.Ui
                     Gap(text, 6),
                 },
                 Theme.Px(20), true,
-                Bar(last ? Primary("C’est parti" + Nbsp + "!", EndTutorial) : Primary("Suivant", () => ShowTutorial(index + 1)),
-                    last ? null : new LinkButton("Passer", EndTutorial, false),
-                    index > 0 ? new LinkButton("Précédent", () => ShowTutorial(index - 1), false) : null));
+                Bar(last ? Primary(L.T("C’est parti !"), EndTutorial) : Primary(L.T("Suivant"), () => ShowTutorial(index + 1)),
+                    last ? null : new LinkButton(L.T("Passer"), EndTutorial, false),
+                    index > 0 ? new LinkButton(L.T("Précédent"), () => ShowTutorial(index - 1), false) : null));
         }
 
         void EndTutorial()
@@ -194,7 +189,7 @@ namespace ScanPilotes.Ui
         {
             if (_update == null) return;
             DialogResult answer = MessageBox.Show(this,
-                "Télécharger et installer la version " + _update.Version + " de Scan Pilotes" + Nbsp + "?\n\nL’app va redémarrer toute seule.",
+                L.F("Télécharger et installer la version {0} de Scan Pilotes ?\n\nL’app va redémarrer toute seule.", _update.Version),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != DialogResult.Yes) return;
             try
@@ -207,7 +202,7 @@ namespace ScanPilotes.Ui
             {
                 Cursor = Cursors.Default;
                 Log.Error("mise à jour de l'app", ex);
-                MessageBox.Show(this, "La mise à jour n’a pas pu être installée" + Nbsp + ": " + ex.Message,
+                MessageBox.Show(this, L.F("La mise à jour n’a pas pu être installée : {0}", ex.Message),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -236,13 +231,13 @@ namespace ScanPilotes.Ui
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
-                    Txt("Analyse en cours…", Theme.Title, Theme.Text, false),
-                    Gap(Txt("Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false), 8),
+                    Txt(L.T("Analyse en cours…"), Theme.Title, Theme.Text, false),
+                    Gap(Txt(L.T("Cela prend en général 1 à 3 minutes."), Theme.Intro, Theme.TextSecondary, false), 8),
                     Gap(progress, 24),
                     Gap(card, 20),
                 },
                 Theme.Px(40), false,
-                Bar(null, new LinkButton("Annuler", CancelScan, false)));
+                Bar(null, new LinkButton(L.T("Annuler"), CancelScan, false)));
             progress.Value = 0.05f;
 
             int finished = 0;

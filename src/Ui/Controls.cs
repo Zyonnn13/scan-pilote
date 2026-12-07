@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Ui
 {
@@ -591,7 +592,7 @@ namespace ScanPilotes.Ui
             {
                 get { return base.State | (_owner._checked ? AccessibleStates.Checked : AccessibleStates.None); }
             }
-            public override string DefaultAction { get { return _owner._checked ? "Décocher" : "Cocher"; } }
+            public override string DefaultAction { get { return L.T(_owner._checked ? "Décocher" : "Cocher"); } }
             public override void DoDefaultAction() { _owner.Toggle(); }
         }
 
@@ -664,7 +665,7 @@ namespace ScanPilotes.Ui
             _size = Px(size);
             Height = _size;
             AccessibleRole = AccessibleRole.Graphic;
-            AccessibleName = kind == HeaderBadge.Success ? "À jour" : kind == HeaderBadge.Failure ? "Échec" : "Mises à jour à faire";
+            AccessibleName = L.T(kind == HeaderBadge.Success ? "À jour" : kind == HeaderBadge.Failure ? "Échec" : "Mises à jour à faire");
         }
 
         public int PreferredWidth(int available) { return _size; }
@@ -738,7 +739,11 @@ namespace ScanPilotes.Ui
     /// </summary>
     class StepSidebar : Panel
     {
-        public static readonly string[] AppSteps = { "Analyse", "Résultat", "Installation", "Terminé" };
+        static string[] _appSteps;
+        public static string[] AppSteps
+        {
+            get { return _appSteps ?? (_appSteps = new[] { L.T("Analyse"), L.T("Résultat"), L.T("Installation"), L.T("Terminé") }); }
+        }
         static readonly OutlineIcon[] AppStepIcons = { OutlineIcon.Magnifier, OutlineIcon.List, OutlineIcon.Download, OutlineIcon.Check };
         readonly SidebarTitle _title = new SidebarTitle();
         PcLabel _pc;
@@ -892,8 +897,8 @@ namespace ScanPilotes.Ui
 
         void UpdateAccessibleName()
         {
-            AccessibleName = "Étape " + _number + " : " + _name + (_state == StepState.Done ? ", terminée"
-                           : _state == StepState.Current ? ", en cours" : "");
+            AccessibleName = L.F("Étape {0} : {1}", _number, _name) + (_state == StepState.Done ? L.T(", terminée")
+                           : _state == StepState.Current ? L.T(", en cours") : "");
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1000,7 +1005,7 @@ namespace ScanPilotes.Ui
             _current = current;
             Height = Px(8);
             AccessibleRole = AccessibleRole.StaticText;
-            AccessibleName = "Étape " + (current + 1) + " sur " + count;
+            AccessibleName = L.F("Étape {0} sur {1}", current + 1, count);
         }
 
         int Dot { get { return Px(8); } }
@@ -1218,8 +1223,8 @@ namespace ScanPilotes.Ui
     {
         static string ValueText(TileInfo t)
         {
-            if (!t.Problems) return t.Count + " à faire";
-            return t.Count == 1 ? "1 problème" : t.Count + " problèmes";
+            if (!t.Problems) return L.F("{0} à faire", t.Count);
+            return L.Plural(t.Count, "problème", "problèmes");
         }
 
         readonly TileInfo[] _tiles;
@@ -1231,8 +1236,8 @@ namespace ScanPilotes.Ui
             AccessibleRole = AccessibleRole.StaticText;
             var parts = new List<string>();
             foreach (TileInfo t in tiles)
-                parts.Add(t.Label + " : " + (t.Value != null ? t.Value
-                          : !t.Checked ? "non vérifié" : t.Count == 0 ? (t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
+                parts.Add(L.F("{0} : {1}", t.Label, t.Value != null ? t.Value
+                          : !t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T(t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
             AccessibleName = string.Join(" ; ", parts);
         }
 
@@ -1304,8 +1309,8 @@ namespace ScanPilotes.Ui
         {
             if (_focus < 0 || _focus >= _tiles.Length) return;
             TileInfo t = _tiles[_focus];
-            AccessibleName = t.Label + " : " + (t.Value ?? (!t.Checked ? "non vérifié" : t.Count == 0 ? "à jour" : ValueText(t)))
-                           + ". Entrée pour voir la liste, flèches pour changer de tuile.";
+            AccessibleName = L.F("{0} : {1}. Entrée pour voir la liste, flèches pour changer de tuile.", t.Label,
+                                 t.Value ?? (!t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T("à jour") : ValueText(t)));
             AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
         }
 
@@ -1377,8 +1382,8 @@ namespace ScanPilotes.Ui
                 Color color;
                 StatusIcon status;
                 if (t.Value != null) { value = t.Value; color = t.ValueColor; status = t.Status; }
-                else if (!t.Checked) { value = "Non vérifié"; color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
-                else if (t.Count == 0) { value = t.Problems ? "OK" : "À jour"; color = Theme.GreenText; status = StatusIcon.Done; }
+                else if (!t.Checked) { value = L.T("Non vérifié"); color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
+                else if (t.Count == 0) { value = t.Problems ? "OK" : L.T("À jour"); color = Theme.GreenText; status = StatusIcon.Done; }
                 else if (t.Problems) { value = ValueText(t); color = Theme.RedText; status = StatusIcon.Failed; }
                 else { value = ValueText(t); color = Theme.OrangeText; status = StatusIcon.Todo; }
 
@@ -1421,8 +1426,8 @@ namespace ScanPilotes.Ui
                 _state = value;
                 if (value == ItemState.Running) _timer.Start();
                 else _timer.Stop();
-                AccessibleName = _label + " : " + (value == ItemState.Running ? "en cours" : value == ItemState.Done ? "terminé"
-                                                 : value == ItemState.Failed ? "non vérifié" : "en attente");
+                AccessibleName = L.F("{0} : {1}", _label, L.T(value == ItemState.Running ? "en cours" : value == ItemState.Done ? "terminé"
+                                                 : value == ItemState.Failed ? "non vérifié" : "en attente"));
                 Invalidate();
             }
         }
@@ -1436,10 +1441,10 @@ namespace ScanPilotes.Ui
             Color color;
             switch (_state)
             {
-                case ItemState.Running: icon = StatusIcon.Running; status = "En cours…"; color = Theme.Link; break;
-                case ItemState.Done: icon = StatusIcon.Done; status = "Terminé"; color = Theme.GreenText; break;
-                case ItemState.Failed: icon = StatusIcon.NotChecked; status = "Non vérifié"; color = Theme.TextSecondary; break;
-                default: icon = StatusIcon.Waiting; status = "En attente"; color = Theme.TextSecondary; break;
+                case ItemState.Running: icon = StatusIcon.Running; status = L.T("En cours…"); color = Theme.Link; break;
+                case ItemState.Done: icon = StatusIcon.Done; status = L.T("Terminé"); color = Theme.GreenText; break;
+                case ItemState.Failed: icon = StatusIcon.NotChecked; status = L.T("Non vérifié"); color = Theme.TextSecondary; break;
+                default: icon = StatusIcon.Waiting; status = L.T("En attente"); color = Theme.TextSecondary; break;
             }
             Icons.Status(g, new RectangleF(Px(16), (Height - s) / 2f, s, s), icon, _angle, false);
             int right = Width - Px(16);
@@ -1463,7 +1468,7 @@ namespace ScanPilotes.Ui
         readonly UpdateItem _item;
         readonly Timer _timer;
         ItemState _state = ItemState.Waiting;
-        string _status = "En attente";
+        string _status = L.T("En attente");
         float _angle;
 
         public InstallRow(string title) : this(title, null) { }

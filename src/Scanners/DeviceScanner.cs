@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Management;
 using System.Text.RegularExpressions;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
@@ -31,15 +32,15 @@ namespace ScanPilotes.Scanners
                 var hardwareIds = o["HardwareID"] as string[];
                 string id = ShortId(hardwareIds != null && hardwareIds.Length > 0 ? hardwareIds[0] : pnp);
                 string name = SystemScanner.Clean(o["Name"]);
-                if (name.Length == 0) name = "Périphérique inconnu";
+                if (name.Length == 0) name = L.T("Périphérique inconnu");
                 if (!seen.Add(name + "|" + id)) continue;
 
                 string reason = Reason(code);
                 string sentence = code == 28
-                    ? "Un appareil de ton PC n’a pas de pilote, il ne marche peut-être pas."
-                    : "Windows signale un problème avec cet appareil, il ne marche peut-être pas.";
+                    ? L.T("Un appareil de votre PC n’a pas de pilote, il ne marche peut-être pas.")
+                    : L.T("Windows signale un problème avec cet appareil, il ne marche peut-être pas.");
                 var item = UpdateItem.Todo(name + " – " + reason, sentence, code == 28 ? 60 : 40,
-                    ActionKind.OpenLink, "Chercher le pilote", CatalogUrl + Uri.EscapeDataString(id));
+                    ActionKind.OpenLink, L.T("Chercher le pilote"), CatalogUrl + Uri.EscapeDataString(id));
                 item.TechInfo = id;
                 item.ShortTitle = name;
                 item.ShortText = id;
@@ -74,24 +75,24 @@ namespace ScanPilotes.Scanners
         {
             switch (code)
             {
-                case 1: return "Mal configuré";
-                case 3: return "Pilote endommagé";
-                case 10: return "Ne démarre pas";
-                case 12: return "Ressources insuffisantes";
-                case 14: return "Redémarrage nécessaire";
-                case 18: return "Pilote à réinstaller";
-                case 19: return "Configuration endommagée";
-                case 28: return "Aucun pilote installé";
-                case 31: return "Pilote défaillant";
-                case 32: return "Pilote désactivé";
-                case 37: return "Pilote en échec";
-                case 39: return "Pilote manquant ou endommagé";
-                case 40: return "Pilote endommagé";
-                case 41: return "Matériel introuvable";
-                case 43: return "Arrêté par Windows";
-                case 48: return "Pilote bloqué, incompatible";
-                case 52: return "Pilote non signé";
-                default: return "Problème (code " + code + ")";
+                case 1: return L.T("Mal configuré");
+                case 3: return L.T("Pilote endommagé");
+                case 10: return L.T("Ne démarre pas");
+                case 12: return L.T("Ressources insuffisantes");
+                case 14: return L.T("Redémarrage nécessaire");
+                case 18: return L.T("Pilote à réinstaller");
+                case 19: return L.T("Configuration endommagée");
+                case 28: return L.T("Aucun pilote installé");
+                case 31: return L.T("Pilote défaillant");
+                case 32: return L.T("Pilote désactivé");
+                case 37: return L.T("Pilote en échec");
+                case 39: return L.T("Pilote manquant ou endommagé");
+                case 40: return L.T("Pilote endommagé");
+                case 41: return L.T("Matériel introuvable");
+                case 43: return L.T("Arrêté par Windows");
+                case 48: return L.T("Pilote bloqué, incompatible");
+                case 52: return L.T("Pilote non signé");
+                default: return L.F("Problème (code {0})", code);
             }
         }
     }

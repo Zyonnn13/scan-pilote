@@ -28,24 +28,24 @@ namespace ScanPilotes.Scanners
                 bool anyOn = avs.Exists(a => a.Enabled);
                 Antivirus outdated = avs.Find(a => a.Enabled && !a.UpToDate);
                 if (!anyOn)
-                    items.Add(Problem("Aucun antivirus n’est actif",
-                        "Ton PC n’est pas protégé contre les virus. Réactive la protection de Microsoft Defender.",
-                        "Ouvrir la sécurité Windows", "windowsdefender://threat/", "Antivirus", "Désactivé"));
+                    items.Add(Problem(L.T("Aucun antivirus n’est actif"),
+                        L.T("Votre PC n’est pas protégé contre les virus. Réactivez la protection de Microsoft Defender."),
+                        L.T("Ouvrir la sécurité Windows"), "windowsdefender://threat/", L.T("Antivirus"), L.T("Désactivé")));
                 else if (outdated != null && !avs.Exists(a => a.Enabled && a.UpToDate))
-                    items.Add(Problem("L’antivirus n’est pas à jour",
-                        outdated.Name + " ne connaît pas les derniers virus. Lance sa mise à jour.",
-                        "Ouvrir la sécurité Windows", "windowsdefender://threat/", "Antivirus", "Pas à jour"));
+                    items.Add(Problem(L.T("L’antivirus n’est pas à jour"),
+                        L.F("{0} ne connaît pas les derniers virus. Lancez sa mise à jour.", outdated.Name),
+                        L.T("Ouvrir la sécurité Windows"), "windowsdefender://threat/", L.T("Antivirus"), L.T("Pas à jour")));
             }
 
             if (!FirewallOn())
-                items.Add(Problem("Le pare-feu de Windows est désactivé",
-                    "Le pare-feu bloque les connexions dangereuses venant d’Internet. Réactive-le.",
-                    "Ouvrir le pare-feu", "windowsdefender://network/", "Pare-feu", "Désactivé"));
+                items.Add(Problem(L.T("Le pare-feu de Windows est désactivé"),
+                    L.T("Le pare-feu bloque les connexions dangereuses venant d’Internet. Réactivez-le."),
+                    L.T("Ouvrir le pare-feu"), "windowsdefender://network/", L.T("Pare-feu"), L.T("Désactivé")));
 
             if (AutomaticUpdatesOff())
-                items.Add(Problem("Les mises à jour automatiques de Windows sont coupées",
-                    "Windows ne s’installe plus les correctifs de sécurité tout seul. Scan Pilotes le fera, mais seulement quand tu le lances.",
-                    "Ouvrir Windows Update", "ms-settings:windowsupdate-options", "Mises à jour auto", "Coupées"));
+                items.Add(Problem(L.T("Les mises à jour automatiques de Windows sont coupées"),
+                    L.T("Windows n’installe plus les correctifs de sécurité tout seul. Scan Pilotes le fera, mais seulement quand vous le lancerez."),
+                    L.T("Ouvrir Windows Update"), "ms-settings:windowsupdate-options", L.T("Mises à jour auto"), L.T("Coupées")));
             return items;
         }
 

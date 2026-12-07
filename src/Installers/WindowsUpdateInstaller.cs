@@ -50,7 +50,7 @@ namespace ScanPilotes.Installers
             dynamic update = item.Payload;
             if (update == null)
             {
-                message = "Windows Update ne la propose plus. Relance l’analyse.";
+                message = L.T("Windows Update ne la propose plus. Relancez l’analyse.");
                 item.ErrorCode = "UpdateID " + item.UpdateId + " introuvable";
                 return false;
             }
@@ -66,7 +66,7 @@ namespace ScanPilotes.Installers
 
                 if (!(bool)update.IsDownloaded)
                 {
-                    status("Téléchargement…");
+                    status(L.T("Téléchargement…"));
                     dynamic downloader = session.CreateUpdateDownloader();
                     downloader.Updates = collection;
                     dynamic download = Download(downloader, status);
@@ -74,12 +74,12 @@ namespace ScanPilotes.Installers
                     if (downloadCode != 2 && downloadCode != 3)
                     {
                         uint dhr = unchecked((uint)Convert.ToInt32(download.HResult));
-                        message = Friendly(item, dhr, "Le téléchargement a échoué. Tu pourras réessayer plus tard.");
+                        message = Friendly(item, dhr, L.T("Le téléchargement a échoué. Vous pourrez réessayer plus tard."));
                         return false;
                     }
                 }
 
-                status("Installation…");
+                status(L.T("Installation…"));
                 dynamic installer = session.CreateUpdateInstaller();
                 installer.Updates = collection;
                 dynamic result = Install(installer, status);
@@ -89,18 +89,18 @@ namespace ScanPilotes.Installers
 
                 if (code == 2 || code == 3)
                 {
-                    message = reboot ? "Installé, redémarrage nécessaire" : "Installé";
+                    message = reboot ? L.T("Installé, redémarrage nécessaire") : L.T("Installé");
                     return true;
                 }
                 uint hr = unchecked((uint)Convert.ToInt32(result.HResult));
-                message = Friendly(item, hr, "L’installation a échoué. Tu pourras réessayer plus tard.");
+                message = Friendly(item, hr, L.T("L’installation a échoué. Vous pourrez réessayer plus tard."));
                 return false;
             }
             catch (Exception ex)
             {
                 Log.Error("Windows Update « " + item.Title + " »", ex);
                 uint code = WindowsUpdateScanner.ErrorCode(ex);
-                message = Friendly(item, code, "L’installation a échoué. Tu pourras réessayer plus tard.");
+                message = Friendly(item, code, L.T("L’installation a échoué. Vous pourrez réessayer plus tard."));
                 return false;
             }
         }
@@ -119,7 +119,7 @@ namespace ScanPilotes.Installers
                 Log.Error("téléchargement asynchrone (repli sur la version simple)", ex);
                 return downloader.Download();
             }
-            WaitWithProgress(job, status, "Téléchargement…");
+            WaitWithProgress(job, status, L.T("Téléchargement…"));
             return downloader.EndDownload(job);
         }
 
@@ -136,7 +136,7 @@ namespace ScanPilotes.Installers
                 Log.Error("installation asynchrone (repli sur la version simple)", ex);
                 return installer.Install();
             }
-            WaitWithProgress(job, status, "Installation…");
+            WaitWithProgress(job, status, L.T("Installation…"));
             return installer.EndInstall(job);
         }
 
@@ -168,48 +168,48 @@ namespace ScanPilotes.Installers
         /// <summary>Message clair pour les erreurs courantes de Windows Update, ou null si le code est inconnu.</summary>
         internal static string Message(uint code)
         {
-            if (WindowsUpdateScanner.IsNetworkError(code)) return "Pas de connexion Internet.";
+            if (WindowsUpdateScanner.IsNetworkError(code)) return L.T("Pas de connexion Internet.");
             if (WingetInstaller.IsAntivirus(code)) return WingetInstaller.AntivirusMessage;
             if (WingetInstaller.IsPolicy(code)) return WingetInstaller.PolicyMessage;
             switch (code)
             {
                 case 0x80070070:
                 case 0x8024A105:
-                    return "Pas assez d’espace sur le disque. Libère de la place, puis réessaie.";
+                    return L.T("Pas assez d’espace sur le disque. Libérez de la place, puis réessayez.");
                 case 0x80240016:
-                    return "Windows installe déjà autre chose. Réessaie plus tard.";
+                    return L.T("Windows installe déjà autre chose. Réessayez plus tard.");
                 case 0x80240022:   // toutes les mises à jour ont échoué
                 case 0x80070643:   // erreur de l'installateur (souvent Defender ou .NET)
                 case 0x8024200D:   // téléchargement incomplet
                 case 0x80242016:   // étape après redémarrage pas terminée
                 case 0x8024001E:   // Windows Update s'arrêtait
                 case 0x8024A10A:
-                    return "Windows Update n’a pas réussi à l’installer cette fois. Redémarre le PC, puis réessaie.";
+                    return L.T("Windows Update n’a pas réussi à l’installer cette fois. Redémarrez le PC, puis réessayez.");
                 case 0x80240017:
-                    return "Cette mise à jour ne concerne plus ce PC : rien à faire.";
+                    return L.T("Cette mise à jour ne concerne plus ce PC : rien à faire.");
                 case 0x8024000B:
                 case 0x8024000C:
-                    return "L’installation a été annulée. Tu pourras réessayer plus tard.";
+                    return L.T("L’installation a été annulée. Vous pourrez réessayer plus tard.");
                 case 0x80070422:
-                    return "Le service Windows Update est désactivé sur ce PC : Paramètres → Windows Update ne marchera pas non plus.";
+                    return L.T("Le service Windows Update est désactivé sur ce PC : Paramètres → Windows Update ne marchera pas non plus.");
                 case 0x8024002E:
-                    return "Windows Update est bloqué sur ce PC (réglage de l’ordinateur).";
+                    return L.T("Windows Update est bloqué sur ce PC (réglage de l’ordinateur).");
                 case 0x80246007:
                 case 0x80246008:
                 case 0x80246017:
                 case 0x80240438:
-                    return "Le téléchargement s’est mal passé. Réessaie plus tard.";
+                    return L.T("Le téléchargement s’est mal passé. Réessayez plus tard.");
                 case 0x800F0922:
-                    return "Windows n’a pas pu terminer l’installation. Redémarre le PC, puis réessaie (avec le PC branché et connecté à Internet).";
+                    return L.T("Windows n’a pas pu terminer l’installation. Redémarrez le PC, puis réessayez (avec le PC branché et connecté à Internet).");
                 case 0x800F081F:
                 case 0x800F0831:
                 case 0x80073712:
                 case 0x800F0988:
-                    return "Des fichiers de Windows sont abîmés. Ouvre Paramètres → Windows Update et lance la mise à jour depuis là ; si ça bloque encore, envoie le rapport à quelqu’un pour t’aider.";
+                    return L.T("Des fichiers de Windows sont abîmés. Ouvrez Paramètres → Windows Update et lancez la mise à jour depuis là ; si ça bloque encore, envoyez le rapport à quelqu’un pour vous aider.");
                 case 0x80070005:
-                    return "Windows a refusé l’accès. Redémarre le PC, puis réessaie.";
+                    return L.T("Windows a refusé l’accès. Redémarrez le PC, puis réessayez.");
                 case 0x80070020:
-                    return "Un fichier était utilisé par un autre programme. Redémarre le PC, puis réessaie.";
+                    return L.T("Un fichier était utilisé par un autre programme. Redémarrez le PC, puis réessayez.");
                 default:
                     return null;
             }

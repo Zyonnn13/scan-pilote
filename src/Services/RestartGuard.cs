@@ -108,7 +108,7 @@ namespace ScanPilotes.Services
         {
             try
             {
-                if (block) ShutdownBlockReasonCreate(hwnd, "Installation des mises à jour en cours. Attends la fin avant de redémarrer.");
+                if (block) ShutdownBlockReasonCreate(hwnd, L.T("Installation des mises à jour en cours. Attendez la fin avant de redémarrer."));
                 else ShutdownBlockReasonDestroy(hwnd);
             }
             catch (Win32Exception) { }

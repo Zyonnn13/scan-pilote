@@ -74,18 +74,17 @@ namespace ScanPilotes.Scanners
             {
                 bool failing = bad.Value == DiskState.Failing;
                 UpdateItem item = UpdateItem.Todo(
-                    failing ? "Un disque est en train de lâcher" : "Un disque montre des signes de fatigue",
-                    "Windows signale un problème sur « " + bad.Key + " ». Sauvegarde dès maintenant tes photos et documents "
-                    + "(clé USB, disque externe ou OneDrive), puis fais vérifier le PC.",
-                    failing ? 98 : 92, ActionKind.OpenLink, "Sauvegarder mes fichiers", "ms-settings:backup");
+                    failing ? L.T("Un disque est en train de lâcher") : L.T("Un disque montre des signes de fatigue"),
+                    L.F("Windows signale un problème sur « {0} ». Sauvegardez dès maintenant vos photos et documents (clé USB, disque externe ou OneDrive), puis faites vérifier le PC.", bad.Key),
+                    failing ? 98 : 92, ActionKind.OpenLink, L.T("Sauvegarder mes fichiers"), "ms-settings:backup");
                 item.Important = true;
-                item.ShortTitle = "Santé du disque";
-                item.ShortText = failing ? "En panne : sauvegarde tes fichiers" : "Signes de fatigue";
-                item.ShortAction = "Sauvegarder";
+                item.ShortTitle = L.T("Santé du disque");
+                item.ShortText = failing ? L.T("En panne : sauvegardez vos fichiers") : L.T("Signes de fatigue");
+                item.ShortAction = L.T("Sauvegarder");
                 return item;
             }
             if (disks.All(d => d.Value == DiskState.Unknown)) return null;
-            return UpdateItem.Tip("Santé du disque", disks.Count > 1 ? "Les " + disks.Count + " disques sont en bon état" : "Bon état", null, null);
+            return UpdateItem.Tip(L.T("Santé du disque"), disks.Count > 1 ? L.F("Les {0} disques sont en bon état", disks.Count) : L.T("Bon état"), null, null);
         }
 
         // ── Sauvegarde des fichiers personnels ─────────────────────────────
@@ -101,25 +100,24 @@ namespace ScanPilotes.Scanners
 
             var folders = new[]
             {
-                new KeyValuePair<string, string>("Bureau", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
-                new KeyValuePair<string, string>("Documents", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
-                new KeyValuePair<string, string>("Images", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
+                new KeyValuePair<string, string>(L.T("Bureau"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
+                new KeyValuePair<string, string>(L.T("Documents"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+                new KeyValuePair<string, string>(L.T("Images"), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
             };
             List<string> missing = folders.Where(f => !IsBackedUp(f.Value, roots)).Select(f => f.Key).ToList();
             Log.Write("Sauvegarde : " + (missing.Count == 0 ? "Bureau, Documents et Images sur OneDrive" : "pas sur OneDrive : " + string.Join(", ", missing)));
 
             if (missing.Count == 0)
-                return UpdateItem.Tip("Sauvegarde de tes fichiers", "Bureau, Documents et Images sauvegardés sur OneDrive", null, null);
+                return UpdateItem.Tip(L.T("Sauvegarde de vos fichiers"), L.T("Bureau, Documents et Images sauvegardés sur OneDrive"), null, null);
 
             string list = JoinFrench(missing);
             UpdateItem item = UpdateItem.Todo(
-                "Tes fichiers ne sont pas sauvegardés",
-                "Si le PC tombe en panne ou est volé, " + list + " seraient perdus. Windows peut les sauvegarder sur OneDrive "
-                + "(5 Go gratuits). Si tu les sauvegardes déjà autrement, tu peux couper ce conseil dans « Paramètres ».",
-                40, ActionKind.OpenLink, "Activer la sauvegarde", "ms-settings:backup");
-            item.ShortTitle = "Sauvegarde";
-            item.ShortText = "Pas sauvegardé : " + list;
-            item.ShortAction = "Activer";
+                L.T("Vos fichiers ne sont pas sauvegardés"),
+                L.F("Si le PC tombe en panne ou est volé, {0} seraient perdus. Windows peut les sauvegarder sur OneDrive (5 Go gratuits). Si vous les sauvegardez déjà autrement, vous pouvez couper ce conseil dans « Paramètres ».", list),
+                40, ActionKind.OpenLink, L.T("Activer la sauvegarde"), "ms-settings:backup");
+            item.ShortTitle = L.T("Sauvegarde");
+            item.ShortText = L.F("Pas sauvegardé : {0}", list);
+            item.ShortAction = L.T("Activer");
             return item;
         }
 
@@ -137,7 +135,7 @@ namespace ScanPilotes.Scanners
         {
             if (words.Count == 0) return "";
             if (words.Count == 1) return words[0];
-            return string.Join(", ", words.Take(words.Count - 1)) + " et " + words[words.Count - 1];
+            return string.Join(", ", words.Take(words.Count - 1)) + " " + L.T("et") + " " + words[words.Count - 1];
         }
 
         // ── Programmes au démarrage ────────────────────────────────────────
@@ -157,18 +155,17 @@ namespace ScanPilotes.Scanners
             Log.Write("Démarrage : " + count + " programme(s)");
 
             const string link = "ms-settings:startupapps";
-            string text = count + " programme" + (count > 1 ? "s se lancent" : " se lance") + " avec Windows";
+            string text = L.Plural(count, "programme se lance avec Windows", "programmes se lancent avec Windows");
             if (count < TooManyStartupApps)
-                return UpdateItem.Tip("Démarrage du PC", text, "Choisir", link);
+                return UpdateItem.Tip(L.T("Démarrage du PC"), text, L.T("Choisir"), link);
 
             UpdateItem item = UpdateItem.Todo(
-                "Beaucoup de programmes se lancent au démarrage",
-                text + " : ça ralentit le démarrage et le PC. Coupe ceux dont tu ne te sers pas tous les jours "
-                + "(ils marcheront toujours quand tu les ouvres).",
-                30, ActionKind.OpenLink, "Choisir les programmes", link);
-            item.ShortTitle = "Démarrage du PC";
+                L.T("Beaucoup de programmes se lancent au démarrage"),
+                L.F("{0} : ça ralentit le démarrage et le PC. Coupez ceux dont vous ne vous servez pas tous les jours (ils marcheront toujours quand vous les ouvrirez).", text),
+                30, ActionKind.OpenLink, L.T("Choisir les programmes"), link);
+            item.ShortTitle = L.T("Démarrage du PC");
             item.ShortText = text;
-            item.ShortAction = "Choisir";
+            item.ShortAction = L.T("Choisir");
             return item;
         }
 

@@ -45,6 +45,9 @@ namespace ScanPilotes
             Web.Init();
             Demo.Enabled = args.Contains(Demo.Arg);
             ManagedPc.DemoManaged = Demo.Enabled && args.Contains(ManagedPc.DemoArg);
+            L.Init();
+            if (args.Contains("--anglais")) L.English = true;
+            if (args.Contains("--francais")) L.English = false;
             AppDomain.CurrentDomain.UnhandledException += (s, e) =>
             {
                 var ex = e.ExceptionObject as Exception;
@@ -88,7 +91,7 @@ namespace ScanPilotes
             Application.ThreadException += (s, e) =>
             {
                 Log.Error("erreur dans la fenêtre", e.Exception);
-                MessageBox.Show("Une erreur inattendue s’est produite. Elle a été notée dans le journal.\n\n" + e.Exception.Message,
+                MessageBox.Show(L.T("Une erreur inattendue s’est produite. Elle a été notée dans le journal.") + "\n\n" + e.Exception.Message,
                                 "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
             bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : Settings.ForceDark;
@@ -150,7 +153,7 @@ namespace ScanPilotes
         /// <summary>Ouvre la version installée avec les options d'affichage reçues.</summary>
         static void StartInstalled(string[] args)
         {
-            string pass = string.Join(" ", args.Where(a => a == "--clair" || a == "--sombre" || a == "--analyser" || a == "--sans-lancement"));
+            string pass = string.Join(" ", args.Where(a => a == "--clair" || a == "--sombre" || a == "--analyser" || a == "--sans-lancement" || a == "--anglais" || a == "--francais"));
             try { Process.Start(Installation.InstalledExe, pass); }
             catch (Exception ex) { Log.Error("ouverture de la version installée", ex); }
         }
@@ -161,7 +164,7 @@ namespace ScanPilotes
             if (!silent)
             {
                 DialogResult answer = MessageBox.Show(
-                    "Désinstaller Scan Pilotes de ce PC" + " ?\n\nLe rappel du samedi, les raccourcis et le journal seront aussi supprimés.",
+                    L.T("Désinstaller Scan Pilotes de ce PC ?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés."),
                     "Scan Pilotes", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes) return 1;
             }
@@ -174,7 +177,7 @@ namespace ScanPilotes
                 Log.Error("désinstallation", ex);
             }
             if (!silent)
-                MessageBox.Show("Scan Pilotes a été désinstallé.", "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.T("Scan Pilotes a été désinstallé."), "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Installation.DeleteFilesAfterExit();
             return 0;
         }
@@ -228,7 +231,7 @@ namespace ScanPilotes
             try
             {
                 job = InstallJob.Save(scan, location);
-                string extra = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a == "--clair" || a == "--sombre"));
+                string extra = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Where(a => a == "--clair" || a == "--sombre" || a == "--anglais" || a == "--francais"));
                 var psi = new ProcessStartInfo(Application.ExecutablePath, (ArgInstallJob + " \"" + job + "\" " + extra).Trim());
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
@@ -262,10 +265,10 @@ namespace ScanPilotes
             if (!GameMode.WaitUntilFree(TimeSpan.FromHours(2), "la notification")) return 0;
 
             string title = updates > 0
-                ? (updates > 1 ? updates + " mises à jour à faire" : "1 mise à jour à faire")
-                : "Il reste des choses à faire sur ton PC";
+                ? L.Plural(updates, "mise à jour à faire", "mises à jour à faire")
+                : L.T("Il reste des choses à faire sur votre PC");
             Log.Write("Rappel : notification (" + updates + " mises à jour, " + todos + " à faire)");
-            Notify(title, "Clique ici pour mettre ton PC à jour avec Scan Pilotes.", ToolTipIcon.Info,
+            Notify(title, L.T("Cliquez ici pour mettre votre PC à jour avec Scan Pilotes."), ToolTipIcon.Info,
                    () => Process.Start(Application.ExecutablePath, "--analyser"));
             return 0;
         }
@@ -330,16 +333,16 @@ namespace ScanPilotes
             string title, text;
             ToolTipIcon kind = ToolTipIcon.Info;
             if (summary.Succeeded > 0)
-                title = summary.Succeeded == 1 ? "1 mise à jour installée" : summary.Succeeded + " mises à jour installées";
+                title = L.Plural(summary.Succeeded, "mise à jour installée", "mises à jour installées");
             else if (summary.Failed == 0 && summary.Skipped > 0)
-                title = summary.Skipped == 1 ? "1 appli à mettre à jour était ouverte" : summary.Skipped + " applis à mettre à jour étaient ouvertes";
+                title = L.Plural(summary.Skipped, "appli à mettre à jour était ouverte", "applis à mettre à jour étaient ouvertes");
             else
-                title = items.Count > 0 ? "Les mises à jour n’ont pas pu s’installer" : "Il reste des choses à faire sur ton PC";
-            if (summary.RebootRequired) text = "Redémarre ton PC pour terminer.";
-            else if (summary.Failed > 0) { text = (summary.Failed == 1 ? "1 n’a" : summary.Failed + " n’ont") + " pas pu s’installer. Clique pour voir."; kind = ToolTipIcon.Warning; }
-            else if (summary.Skipped > 0) text = "Elles seront mises à jour la prochaine fois. Clique pour le faire maintenant.";
-            else if (todos > 0) text = "Il reste des choses à faire toi-même. Clique pour voir.";
-            else text = "Ton PC est à jour.";
+                title = (items.Count > 0 ? L.T("Les mises à jour n’ont pas pu s’installer") : L.T("Il reste des choses à faire sur votre PC"));
+            if (summary.RebootRequired) text = L.T("Redémarrez votre PC pour terminer.");
+            else if (summary.Failed > 0) { text = summary.Failed == 1 ? L.T("1 n’a pas pu s’installer. Cliquez pour voir.") : L.F("{0} n’ont pas pu s’installer. Cliquez pour voir.", summary.Failed); kind = ToolTipIcon.Warning; }
+            else if (summary.Skipped > 0) text = L.T("Elles seront mises à jour la prochaine fois. Cliquez pour le faire maintenant.");
+            else if (todos > 0) text = L.T("Il reste des choses à faire vous-même. Cliquez pour voir.");
+            else text = L.T("Votre PC est à jour.");
 
             // Le clic ouvre l'app installée sans les droits administrateur (via l'Explorateur).
             string app = Installation.IsInstalled ? Installation.InstalledExe : Reminder.InstalledExe;

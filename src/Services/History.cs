@@ -56,9 +56,9 @@ namespace ScanPilotes.Services
                 return new List<Entry>
                 {
                     new Entry { Date = DateTime.Today, Title = "Google Chrome" },
-                    new Entry { Date = DateTime.Today.AddDays(-1), Title = "Mise à jour cumulative de Windows 11" },
+                    new Entry { Date = DateTime.Today.AddDays(-1), Title = L.T("Mise à jour cumulative de Windows 11") },
                     new Entry { Date = DateTime.Today.AddDays(-9), Title = "Discord" },
-                    new Entry { Date = DateTime.Today.AddDays(-40), Title = "Pilote NVIDIA" },
+                    new Entry { Date = DateTime.Today.AddDays(-40), Title = L.T("Pilote NVIDIA") },
                 };
             try
             {
@@ -117,6 +117,9 @@ namespace ScanPilotes.Services
             t = t.Trim(' ', '-', '–');
             if (t.Length == 0) return title.Trim();
             if (when == null) return t;
+            if (L.English)   // « November 2026 Cumulative Update… »
+                return CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(Array.IndexOf(Months, when.Split(' ')[0]) + 1)
+                       + " " + when.Split(' ')[1] + " " + t;
             return t + ("aeiouéâ".IndexOf(when[0]) >= 0 ? " d’" : " de ") + when;   // « d’avril », « de mai »
         }
 
@@ -124,10 +127,9 @@ namespace ScanPilotes.Services
         public static string When(DateTime date, DateTime today)
         {
             int days = (today.Date - date.Date).Days;
-            if (days == 0) return "aujourd’hui";
-            if (days == 1) return "hier";
-            CultureInfo fr = CultureInfo.GetCultureInfo("fr-FR");
-            return date.Year == today.Year ? date.ToString("d MMMM", fr) : date.ToString("d MMMM yyyy", fr);
+            if (days == 0) return L.T("aujourd’hui");
+            if (days == 1) return L.T("hier");
+            return date.Year == today.Year ? date.ToString("d MMMM", L.Culture) : date.ToString("d MMMM yyyy", L.Culture);
         }
     }
 }

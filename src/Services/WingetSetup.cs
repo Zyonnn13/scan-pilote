@@ -20,11 +20,11 @@ namespace ScanPilotes.Services
         {
             if (IsAvailable()) return true;
 
-            status("Activation de l’outil…");
+            status(L.T("Activation de l’outil…"));
             RunPowerShell("Add-AppxPackage -RegisterByFamilyName -MainPackage " + Family, TimeSpan.FromMinutes(2));
             if (IsAvailable()) { Log.Write("winget : réactivé"); return true; }
 
-            status("Téléchargement de l’outil depuis Microsoft…");
+            status(L.T("Téléchargement de l’outil depuis Microsoft…"));
             RunPowerShell("$ProgressPreference='SilentlyContinue'; Add-AppxPackage -Path 'https://aka.ms/getwinget'", TimeSpan.FromMinutes(6));
             if (IsAvailable()) { Log.Write("winget : installé depuis aka.ms/getwinget"); return true; }
 

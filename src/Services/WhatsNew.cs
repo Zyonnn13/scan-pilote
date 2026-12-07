@@ -8,19 +8,24 @@ namespace ScanPilotes.Services
     /// </summary>
     public static class WhatsNew
     {
-        public static readonly string[] Lines =
+        public static string[] Lines
         {
-            "Ton PC a une note de santé sur 100, visible dès l’accueil.",
-            "Les vraies icônes de tes applis apparaissent dans les listes.",
-            "Une icône près de l’horloge est verte quand tout est à jour, orange sinon.",
-            "Tu choisis le jour et l’heure des vérifications dans « Paramètres ».",
-            "Rien ne s’installe pendant un jeu ou une vidéo en plein écran.",
-            "La couleur des boutons suit celle de Windows.",
-        };
+            get
+            {
+                return new[]
+                {
+                    L.T("Scan Pilotes existe maintenant en anglais (Paramètres → Langue)."),
+                    L.T("Sur un PC d’entreprise ou d’école, l’app analyse sans rien installer."),
+                    L.T("Un compte sans droits administrateur est guidé pas à pas."),
+                    L.T("Messages plus clairs quand un antivirus bloque une installation."),
+                    L.T("Nouveau : « Signaler un problème », avec un rapport sans votre nom."),
+                };
+            }
+        }
 
         public static string Title
         {
-            get { return "Nouveau dans Scan Pilotes " + AppUpdate.Current.ToString(2); }
+            get { return L.F("Nouveau dans Scan Pilotes {0}", AppUpdate.Current.ToString(2)); }
         }
 
         public static bool ShouldShow()

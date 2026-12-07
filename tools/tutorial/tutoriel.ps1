@@ -9,4 +9,6 @@ $exe = Join-Path ([IO.Path]::GetTempPath()) 'ScanPilotes-Tutoriel.exe'
 & $csc /nologo /codepage:65001 /target:exe "/out:$exe" /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'Tutoriel.cs')
 if ($LASTEXITCODE -ne 0) { throw "Compilation du tutoriel impossible" }
 & $exe (Join-Path $root 'tutoriel') (Join-Path $root 'assets\app.ico') (Join-Path $root 'assets\tuto')
+# Version anglaise : tutoriel\en\… et assets\tuto\tuto-en-1.png … tuto-en-6.png
+& $exe (Join-Path $root 'tutoriel\en') (Join-Path $root 'assets\app.ico') (Join-Path $root 'assets\tuto') en
 Remove-Item $exe -ErrorAction SilentlyContinue

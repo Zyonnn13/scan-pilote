@@ -57,6 +57,99 @@ static class Tests
 
     // ── 1.6 : note de santé, couleur de Windows, icônes, jour et heure, quoi de neuf ──
 
+    /// <summary>
+    /// Chaque texte passé à L.T / L.F / L.Plural dans le code a sa traduction anglaise, sans traduction en trop,
+    /// avec les mêmes {0}, {1}… Les textes sont lus dans les fichiers source (tous les littéraux du premier argument).
+    /// </summary>
+    static void Translations()
+    {
+        string src = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\src");
+        var used = new HashSet<string>();
+        var call = new System.Text.RegularExpressions.Regex(@"\bL\.(?:T|F)\(");
+        var plural = new System.Text.RegularExpressions.Regex(@"L\.Plural\([^,]+,\s*""((?:[^""\\]|\\.)*)"",\s*""((?:[^""\\]|\\.)*)""");
+        foreach (string file in System.IO.Directory.GetFiles(src, "*.cs", System.IO.SearchOption.AllDirectories))
+        {
+            string code = System.IO.File.ReadAllText(file);
+            foreach (System.Text.RegularExpressions.Match m in call.Matches(code))
+            {
+                int lineStart = code.LastIndexOf('\n', m.Index) + 1;
+                if (code.Substring(lineStart, m.Index - lineStart).TrimStart().StartsWith("//")) continue;   // commentaire
+                foreach (string s in FirstArgumentStrings(code, m.Index + m.Length)) used.Add(Unescape(s));
+            }
+            foreach (System.Text.RegularExpressions.Match m in plural.Matches(code))
+            {
+                used.Add(Unescape(m.Groups[1].Value));
+                used.Add(Unescape(m.Groups[2].Value));
+            }
+        }
+        IDictionary<string, string> en = L.Translations;
+        List<string> missing = used.Where(u => !en.ContainsKey(u)).ToList();
+        List<string> extra = en.Keys.Where(k => !used.Contains(k)).ToList();
+        foreach (string m in missing.Take(15)) Console.WriteLine("  sans traduction : " + m);
+        foreach (string x in extra.Take(15)) Console.WriteLine("  traduction en trop : " + x);
+        Check(used.Count > 0, "langues : textes trouvés dans le code (" + used.Count + ")");
+        Check(missing.Count == 0, "langues : tous les textes ont leur traduction anglaise (" + missing.Count + " manquantes)");
+        Check(extra.Count == 0, "langues : pas de traduction en trop (" + extra.Count + ")");
+        var holes = new System.Text.RegularExpressions.Regex(@"\{\d+[^}]*\}");
+        List<string> bad = en.Where(p => string.Join(",", holes.Matches(p.Key).Cast<System.Text.RegularExpressions.Match>().Select(m => m.Value).OrderBy(v => v))
+                                      != string.Join(",", holes.Matches(p.Value).Cast<System.Text.RegularExpressions.Match>().Select(m => m.Value).OrderBy(v => v)))
+                             .Select(p => p.Key).ToList();
+        foreach (string b in bad.Take(10)) Console.WriteLine("  {n} différents : " + b);
+        Check(bad.Count == 0, "langues : mêmes {0}, {1}… en français et en anglais");
+        List<string> tu = used.Where(u => System.Text.RegularExpressions.Regex.IsMatch(u, @"\b(tu|ton|ta|tes|toi|t’)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToList();
+        foreach (string t in tu.Take(10)) Console.WriteLine("  encore au « tu » : " + t);
+        Check(tu.Count == 0, "langues : tout est au « vous »");
+
+        bool was = L.English;
+        L.English = true;
+        Check(L.Plural(0, "mise à jour", "mises à jour").StartsWith("0 ") && L.Plural(1, "x", "y") == "1 x", "langues : pluriel anglais");
+        L.English = false;
+        Check(L.Plural(0, "x", "y") == "0 x" && L.Plural(2, "x", "y") == "2 y" && L.T("abc") == "abc", "langues : français");
+        L.English = was;
+        Check(L.IsFrench(System.Globalization.CultureInfo.GetCultureInfo("fr-CA")) && !L.IsFrench(System.Globalization.CultureInfo.GetCultureInfo("de-DE")),
+              "langues : français de Windows reconnu");
+    }
+
+    /// <summary>
+    /// Les littéraux du premier argument d'un appel (jusqu'à la virgule ou la parenthèse fermante de même niveau) :
+    /// L.T(x ? "a" : "b") donne « a » et « b ». Les appels imbriqués (L.T dans L.F) sont lus à part.
+    /// </summary>
+    static List<string> FirstArgumentStrings(string code, int start)
+    {
+        var found = new List<string>();
+        int depth = 0;
+        for (int i = start; i < code.Length; i++)
+        {
+            char c = code[i];
+            if (c == '"')
+            {
+                bool verbatim = i > 0 && code[i - 1] == '@';
+                var sb = new System.Text.StringBuilder();
+                for (i++; i < code.Length; i++)
+                {
+                    if (verbatim && code[i] == '"' && i + 1 < code.Length && code[i + 1] == '"') { sb.Append("\\\""); i++; continue; }
+                    if (!verbatim && code[i] == '\\') { sb.Append(code[i]).Append(code[i + 1]); i++; continue; }
+                    if (code[i] == '"') break;
+                    sb.Append(code[i]);
+                }
+                if (depth == 0) found.Add(sb.ToString());
+            }
+            else if (c == '(' || c == '[' || c == '{') depth++;
+            else if (c == ')' || c == ']' || c == '}')
+            {
+                if (depth == 0) break;
+                depth--;
+            }
+            else if (c == ',' && depth == 0) break;
+        }
+        return found;
+    }
+
+    static string Unescape(string s)
+    {
+        return System.Text.RegularExpressions.Regex.Unescape(s.Replace(@"\""", "\""));
+    }
+
     static void Design()
     {
         Equal(100, PcState.ComputeScore(0, 0, 0, 0, 0), "note : rien à faire = 100");
@@ -115,6 +208,8 @@ static class Tests
         Check(!Winget.IsSafeId("x\" --override \"cmd /c calc") && !Winget.IsSafeId("a b") && !Winget.IsSafeId("a\\b")
               && !Winget.IsSafeId("") && !Winget.IsSafeId(null) && !Winget.IsSafeId("-x") && !Winget.IsSafeId("a&b"),
               "sécurité : identifiants piégés refusés");
+        Translations();
+
         // Étape 2 « pour tout le monde » : PC géré, antivirus, rapport anonyme.
         Check(ManagedPc.Classify(true, 0, 0, null) == ManagedPc.Signal.Domain, "PC géré : domaine");
         Check(ManagedPc.Classify(false, 1, 0, null) == ManagedPc.Signal.Entra, "PC géré : compte de travail");
@@ -229,7 +324,7 @@ static class Tests
         Check(back.Id == "Parsec.Parsec" && back.Title == "Parsec" && back.Code == 0x8A150114, "à faire soi-même : écriture puis lecture");
         UpdateItem todo = ManualApps.Todo(entry);
         Check(todo.Category == Category.Manual && !todo.IsAuto && todo.Action == ActionKind.IgnoreApp, "à faire soi-même : plus installé automatiquement");
-        Check(todo.Subtitle.Contains("ouvre-la"), "à faire soi-même : explication « se met à jour elle-même »");
+        Check(todo.Subtitle.Contains("ouvrez-la"), "à faire soi-même : explication « se met à jour elle-même »");
 
         Check(RunningApps.NameMatches("Discord", "Discord"), "appli ouverte : même nom");
         Check(RunningApps.NameMatches("Microsoft Visual Studio Code (User)", "Microsoft Visual Studio"), "appli ouverte : nom raccourci par winget");

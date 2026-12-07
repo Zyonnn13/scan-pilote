@@ -115,8 +115,8 @@ namespace ScanPilotes.Services
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"
                 + "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n"
                 + "  <RegistrationInfo><Description>" + (highest
-                    ? "Installe chaque semaine les mises à jour du PC (Scan Pilotes, mode automatique)."
-                    : "Vérifie chaque semaine si le PC a des mises à jour à faire (Scan Pilotes).") + "</Description></RegistrationInfo>\r\n"
+                    ? L.T("Installe chaque semaine les mises à jour du PC (Scan Pilotes, mode automatique).")
+                    : L.T("Vérifie chaque semaine si le PC a des mises à jour à faire (Scan Pilotes).")) + "</Description></RegistrationInfo>\r\n"
                 + "  <Triggers><CalendarTrigger><StartBoundary>" + start.ToString("yyyy-MM-dd'T'HH:mm:ss") + "</StartBoundary>"
                 + "<ScheduleByWeek><DaysOfWeek><" + day + " /></DaysOfWeek><WeeksInterval>1</WeeksInterval></ScheduleByWeek></CalendarTrigger></Triggers>\r\n"
                 + "  <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>" + (highest ? "HighestAvailable" : "LeastPrivilege") + "</RunLevel></Principal></Principals>\r\n"
@@ -137,7 +137,7 @@ namespace ScanPilotes.Services
                 dynamic shortcut = shell.CreateShortcut(link);
                 shortcut.TargetPath = InstalledExe;
                 shortcut.WorkingDirectory = Log.Folder;
-                shortcut.Description = "Vérifie et installe les mises à jour du PC";
+                shortcut.Description = L.T("Vérifie et installe les mises à jour du PC");
                 shortcut.Save();
             }
             catch (Exception ex)

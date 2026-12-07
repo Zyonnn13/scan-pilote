@@ -87,7 +87,7 @@ namespace ScanPilotes.Installers
                 if (skipOpenApps && !Demo.Enabled && (gameRunning || !GameMode.WaitUntilFree(TimeSpan.FromMinutes(20), "l'installation")))
                 {
                     gameRunning = true;
-                    item.StateText = "Pas installé : un jeu était en plein écran (ce sera pour la prochaine fois).";
+                    item.StateText = L.T("Pas installé : un jeu était en plein écran (ce sera pour la prochaine fois).");
                     summary.Skipped++;
                     changed(item);
                     continue;
@@ -97,8 +97,8 @@ namespace ScanPilotes.Installers
                 if (Power.IsLow(Power.StopPercent))
                 {
                     item.State = ItemState.Failed;
-                    item.StateText = "Pas installé : la batterie est presque vide. Branche le chargeur, puis réessaie.";
-                    item.ErrorCode = "batterie faible";
+                    item.StateText = L.T("Pas installé : la batterie est presque vide. Branchez le chargeur, puis réessayez.");
+                    item.ErrorCode = L.T("batterie faible");
                     summary.Failed++;
                     Log.Write("Installation « " + item.Title + " » : sautée, batterie faible");
                     changed(item);
@@ -107,14 +107,14 @@ namespace ScanPilotes.Installers
 
                 if (skipOpenApps && item.Source == Source.Winget && !item.Reinstall && !Demo.Enabled && RunningApps.IsRunning(item.Title))
                 {
-                    item.StateText = "Pas mise à jour : l’appli était ouverte (ce sera pour la prochaine fois).";
+                    item.StateText = L.T("Pas mise à jour : l’appli était ouverte (ce sera pour la prochaine fois).");
                     summary.Skipped++;
                     Log.Write("Installation « " + item.Title + " » : sautée, l’appli est ouverte");
                     changed(item);
                     continue;
                 }
                 item.State = ItemState.Running;
-                item.StateText = "Préparation…";
+                item.StateText = L.T("Préparation…");
                 item.ErrorCode = null;
                 changed(item);
 
@@ -141,7 +141,7 @@ namespace ScanPilotes.Installers
                 {
                     ok = false;
                     item.ErrorCode = ex.Message;
-                    message = "L’installation a échoué. Tu pourras réessayer plus tard.";
+                    message = L.T("L’installation a échoué. Vous pourrez réessayer plus tard.");
                 }
 
                 Log.Write("Installation « " + item.Title + " » : " + message

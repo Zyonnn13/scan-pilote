@@ -36,6 +36,7 @@ static class Tutoriel
     static int Main(string[] args)
     {
         string outDir = args.Length > 0 ? args[0] : "tutoriel";
+        En = args.Length > 3 && args[3] == "en";
         if (args.Length > 1) _appIcon = LargestIconImage(args[1]);
         Directory.CreateDirectory(outDir);
 
@@ -63,11 +64,19 @@ static class Tutoriel
                 using (Graphics g = Prepare(small))
                 {
                     g.DrawImage(images[i], new Rectangle(0, 0, small.Width, small.Height), crop, GraphicsUnit.Pixel);
-                    small.Save(Path.Combine(args[2], "tuto-" + (i - 2) + ".png"), ImageFormat.Png);
+                    small.Save(Path.Combine(args[2], "tuto-" + (En ? "en-" : "") + (i - 2) + ".png"), ImageFormat.Png);
                 }
         }
         Console.WriteLine(steps.Count + " images dans " + Path.GetFullPath(outDir));
         return 0;
+    }
+
+    /// <summary>Vrai : textes en anglais (4e argument « en »).</summary>
+    static bool En;
+
+    static string Tr(string fr, string en)
+    {
+        return En ? en : fr;
     }
 
     static Graphics Prepare(Bitmap bmp)
@@ -84,7 +93,7 @@ static class Tutoriel
 
     static void Step1(Graphics g)
     {
-        Header(g, 1, "Double-clique sur Scan Pilotes", "Le fichier que je t’ai envoyé (dans Téléchargements, par exemple).");
+        Header(g, 1, Tr("Double-cliquez sur Scan Pilotes", "Double-click Scan Pilotes"), Tr("Le fichier téléchargé (dans Téléchargements, par exemple).", "The file you downloaded (in Downloads, for example)."));
         Rectangle screen = Monitor(g);
         using (var b = new LinearGradientBrush(screen, Hex(0x3A7BD5), Hex(0x6FB1FC), 60f)) g.FillRectangle(b, screen);
         // Quelques icônes de bureau grisées
@@ -104,31 +113,31 @@ static class Tutoriel
 
     static void Step2(Graphics g)
     {
-        Header(g, 2, "Windows t’avertit : c’est normal", "Clique sur « Informations complémentaires », puis « Exécuter quand même ».");
+        Header(g, 2, Tr("Windows vous avertit : c’est normal", "Windows warns you: that's normal"), Tr("Cliquez sur « Informations complémentaires », puis « Exécuter quand même ».", "Click “More info”, then “Run anyway”."));
         Rectangle screen = Monitor(g);
         g.FillRectangle(new SolidBrush(Hex(0x1C5FA8)), screen);
         int x = screen.X + 50, y = screen.Y + 40;
-        Text(g, "Windows a protégé votre ordinateur", 26, Color.White, new Rectangle(x, y, screen.Width - 100, 44), false, true);
+        Text(g, Tr("Windows a protégé votre ordinateur", "Windows protected your PC"), 26, Color.White, new Rectangle(x, y, screen.Width - 100, 44), false, true);
         Bars(g, x, y + 66, new[] { 560, 500, 380 }, Color.FromArgb(130, 255, 255, 255), 14, 26);
         var link = new Rectangle(x, y + 160, 420, 34);
-        Text(g, "Informations complémentaires", 18, Color.White, link, false, false, true);
+        Text(g, Tr("Informations complémentaires", "More info"), 18, Color.White, link, false, false, true);
         Highlight(g, Rectangle.Inflate(link, 14, 10), "1");
         var run = new Rectangle(screen.Right - 350, screen.Bottom - 90, 280, 56);
         Fill(g, Hex(0x1C5FA8), Round(run, 4));
         using (var p = new Pen(Color.White, 2)) g.DrawPath(p, Round(run, 4));
-        Text(g, "Exécuter quand même", 17, Color.White, run, true);
+        Text(g, Tr("Exécuter quand même", "Run anyway"), 17, Color.White, run, true);
         Highlight(g, Rectangle.Inflate(run, 12, 12), "2");
         Cursor(g, Corner(run));
-        Note(g, "ça n’arrive qu’au premier lancement.");
+        Note(g, Tr("ça n’arrive qu’au premier lancement.", "this only happens the first time."));
     }
 
     static void StepInstall(Graphics g)
     {
-        Header(g, 3, "Clique sur « Installer »", "Scan Pilotes s’installe sur ton PC, comme une vraie appli. Ça prend 2 secondes.");
-        Rectangle w = AppWindow(g, 0, new[] { "Bienvenue", "Installation", "Terminé" }, "Installer Scan Pilotes");
-        Text(g, "Installer Scan Pilotes", 26, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 80, 48), false, true);
+        Header(g, 3, Tr("Cliquez sur « Installer »", "Click “Install”"), Tr("Scan Pilotes s’installe sur votre PC, comme une vraie appli. Ça prend 2 secondes.", "Scan Pilotes installs on your PC like a real app. It takes 2 seconds."));
+        Rectangle w = AppWindow(g, 0, new[] { Tr("Bienvenue", "Welcome"), "Installation", Tr("Terminé", "Done") }, Tr("Installer Scan Pilotes", "Install Scan Pilotes"));
+        Text(g, Tr("Installer Scan Pilotes", "Install Scan Pilotes"), 26, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 80, 48), false, true);
         Bars(g, w.X + 40, w.Y + 106, new[] { 520, 360 }, Light, 12, 26);
-        string[] options = { "Ajouter un raccourci sur le Bureau", "Me prévenir chaque semaine" };
+        string[] options = { Tr("Ajouter un raccourci sur le Bureau", "Add a shortcut on the desktop"), Tr("Me prévenir chaque semaine", "Let me know every week") };
         for (int i = 0; i < options.Length; i++)
         {
             var box = new Rectangle(w.X + 40, w.Y + 186 + i * 48, 26, 26);
@@ -136,31 +145,31 @@ static class Tutoriel
             Check(g, Rectangle.Inflate(box, -3, -3), Color.White, true);
             Text(g, options[i], 16, Ink, new Rectangle(box.Right + 14, box.Y - 6, 460, 38), false);
         }
-        Rectangle button = PrimaryButton(g, w, "Installer");
+        Rectangle button = PrimaryButton(g, w, Tr("Installer", "Install"));
         Highlight(g, Rectangle.Inflate(button, 12, 12), null);
         Cursor(g, Corner(button));
     }
 
     static void Step3(Graphics g)
     {
-        Header(g, 4, "Clique sur « Analyser mon PC »", "Rien n’est installé à ce moment-là, l’app regarde seulement.");
+        Header(g, 4, Tr("Cliquez sur « Analyser mon PC »", "Click “Scan my PC”"), Tr("Rien n’est installé à ce moment-là, l’app regarde seulement.", "Nothing is installed at this point: the app only looks."));
         Rectangle w = AppWindow(g, 0);
-        Text(g, "Ton PC est-il à jour ?", 28, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 80, 50), false, true);
+        Text(g, Tr("Votre PC est-il à jour ?", "Is your PC up to date?"), 28, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 80, 50), false, true);
         Bars(g, w.X + 40, w.Y + 112, new[] { 480, 400, 260 }, Light, 12, 26);
-        Rectangle button = PrimaryButton(g, w, "Analyser mon PC");
+        Rectangle button = PrimaryButton(g, w, Tr("Analyser mon PC", "Scan my PC"));
         Highlight(g, Rectangle.Inflate(button, 12, 12), null);
         Cursor(g, Corner(button));
     }
 
     static void Step4(Graphics g)
     {
-        Header(g, 5, "Attends 1 à 3 minutes", "L’app vérifie Windows, les pilotes et les applications.");
+        Header(g, 5, Tr("Patientez 1 à 3 minutes", "Wait 1 to 3 minutes"), Tr("L’app vérifie Windows, les pilotes et les applications.", "The app checks Windows, drivers and apps."));
         Rectangle w = AppWindow(g, 0);
-        Text(g, "Analyse en cours…", 26, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 220, 48), false, true);
+        Text(g, Tr("Analyse en cours…", "Scanning…"), 26, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 220, 48), false, true);
         var track = new Rectangle(w.X + 40, w.Y + 118, w.Width - 80, 10);
         Fill(g, Light, Round(track, 5));
         Fill(g, Accent, Round(new Rectangle(track.X, track.Y, track.Width * 2 / 3, track.Height), 5));
-        string[] rows = { "Windows Update", "Pilotes et matériel", "Applications" };
+        string[] rows = { "Windows Update", Tr("Pilotes et matériel", "Drivers and hardware"), Tr("Applications", "Apps") };
         var card = new Rectangle(w.X + 40, track.Bottom + 30, w.Width - 80, 3 * 58);
         Card(g, card);
         for (int i = 0; i < rows.Length; i++)
@@ -177,7 +186,7 @@ static class Tutoriel
 
     static void Step5(Graphics g)
     {
-        Header(g, 6, "Clique sur « Tout mettre à jour »", "L’app liste ce qui manque sur ton PC.");
+        Header(g, 6, Tr("Cliquez sur « Tout mettre à jour »", "Click “Update all”"), Tr("L’app liste ce qui manque sur votre PC.", "The app lists what's missing on your PC."));
         Rectangle w = AppWindow(g, 1);
         var badge = new Rectangle(w.X + 40, w.Y + 34, 58, 58);
         g.FillEllipse(new SolidBrush(Orange), badge);
@@ -187,9 +196,9 @@ static class Tutoriel
             g.DrawLine(p, cx, badge.Y + 15, cx, badge.Y + 34);
             g.DrawLine(p, cx, badge.Y + 44, cx, badge.Y + 44.5f);
         }
-        Text(g, "27 mises à jour à faire", 26, Ink, new Rectangle(w.X + 40, badge.Bottom + 10, w.Width - 80, 48), false, true);
-        string[] tiles = { "Windows", "Pilotes", "Applis" };
-        string[] values = { "2 à faire", "À jour", "25 à faire" };
+        Text(g, Tr("27 mises à jour à faire", "27 updates to do"), 26, Ink, new Rectangle(w.X + 40, badge.Bottom + 10, w.Width - 80, 48), false, true);
+        string[] tiles = { "Windows", Tr("Pilotes", "Drivers"), Tr("Applis", "Apps") };
+        string[] values = { Tr("2 à faire", "2 to do"), Tr("À jour", "Up to date"), Tr("25 à faire", "25 to do") };
         int tw = (w.Width - 80 - 2 * 14) / 3;
         for (int i = 0; i < 3; i++)
         {
@@ -201,20 +210,20 @@ static class Tutoriel
             else g.FillEllipse(new SolidBrush(Ink), dot);
             Text(g, values[i], 15, Ink, new Rectangle(t.X + 40, t.Y + 46, t.Width - 44, 32), false, true);
         }
-        Rectangle button = PrimaryButton(g, w, "Tout mettre à jour");
+        Rectangle button = PrimaryButton(g, w, Tr("Tout mettre à jour", "Update all"));
         Highlight(g, Rectangle.Inflate(button, 12, 12), null);
         Cursor(g, Corner(button));
     }
 
     static void Step6(Graphics g)
     {
-        Header(g, 7, "Clique sur « Oui »", "Windows demande ton accord : c’est nécessaire pour installer les mises à jour.");
+        Header(g, 7, Tr("Cliquez sur « Oui »", "Click “Yes”"), Tr("Windows demande votre accord : c’est nécessaire pour installer les mises à jour.", "Windows asks for your permission: it's needed to install the updates."));
         Rectangle screen = Monitor(g);
         g.FillRectangle(new SolidBrush(Hex(0x2A2A2A)), screen);
         var d = new Rectangle(screen.X + screen.Width / 2 - 260, screen.Y + 34, 520, screen.Height - 68);
         Fill(g, Hex(0xF9F9F9), Round(d, 10));
-        Text(g, "Contrôle de compte d’utilisateur", 14, Gray, new Rectangle(d.X + 26, d.Y + 16, d.Width - 40, 26), false);
-        Text(g, "Voulez-vous autoriser cette application à apporter des modifications à votre appareil ?",
+        Text(g, Tr("Contrôle de compte d’utilisateur", "User Account Control"), 14, Gray, new Rectangle(d.X + 26, d.Y + 16, d.Width - 40, 26), false);
+        Text(g, Tr("Voulez-vous autoriser cette application à apporter des modifications à votre appareil ?", "Do you want to allow this app to make changes to your device?"),
              18, Ink, new Rectangle(d.X + 26, d.Y + 46, d.Width - 52, 92), false, true);
         var ic = new Rectangle(d.X + 26, d.Y + 150, 56, 56);
         AppIcon(g, ic);
@@ -223,23 +232,23 @@ static class Tutoriel
         var yes = new Rectangle(d.X + 26, d.Bottom - 70, bw, 46);
         var no = new Rectangle(yes.Right + 12, yes.Y, bw, 46);
         Fill(g, Accent, Round(yes, 6));
-        Text(g, "Oui", 18, Color.White, yes, true, true);
+        Text(g, Tr("Oui", "Yes"), 18, Color.White, yes, true, true);
         Fill(g, Hex(0xFFFFFF), Round(no, 6));
         using (var p = new Pen(Light, 2)) g.DrawPath(p, Round(no, 6));
-        Text(g, "Non", 18, Ink, no, true);
+        Text(g, Tr("Non", "No"), 18, Ink, no, true);
         Highlight(g, Rectangle.Inflate(yes, 12, 12), null);
         Cursor(g, Corner(yes));
     }
 
     static void Step7(Graphics g)
     {
-        Header(g, 8, "L’installation se fait toute seule", "Tu peux utiliser ton PC, mais ne l’éteins pas.");
+        Header(g, 8, Tr("L’installation se fait toute seule", "The installation runs by itself"), Tr("Vous pouvez utiliser votre PC, mais ne l’éteignez pas.", "You can use your PC, but don't turn it off."));
         Rectangle w = AppWindow(g, 2);
-        Text(g, "Installation en cours…", 26, Ink, new Rectangle(w.X + 40, w.Y + 36, w.Width - 80, 48), false, true);
+        Text(g, Tr("Installation en cours…", "Installing…"), 26, Ink, new Rectangle(w.X + 40, w.Y + 36, w.Width - 80, 48), false, true);
         var track = new Rectangle(w.X + 40, w.Y + 102, w.Width - 80, 10);
         Fill(g, Light, Round(track, 5));
         Fill(g, Accent, Round(new Rectangle(track.X, track.Y, track.Width * 2 / 5, track.Height), 5));
-        string[] apps = { "Google Chrome", "Discord", "Steam", "Mise à jour Windows" };
+        string[] apps = { "Google Chrome", "Discord", "Steam", Tr("Mise à jour Windows", "Windows update") };
         var card = new Rectangle(w.X + 40, track.Bottom + 28, w.Width - 80, 4 * 54);
         Card(g, card);
         for (int i = 0; i < apps.Length; i++)
@@ -266,22 +275,22 @@ static class Tutoriel
             g.DrawLine(p, power.X + 18, power.Bottom - 18, power.Right - 18, power.Y + 18);
         var tag = new Rectangle(power.X - 170, power.Y + 35, 160, 40);
         Fill(g, Hex(0xC42B1C), Round(tag, 20));
-        Text(g, "Ne l’éteins pas", 16, Color.White, tag, true, true);
+        Text(g, Tr("Ne l’éteignez pas", "Keep it on"), 16, Color.White, tag, true, true);
     }
 
     static void Step8(Graphics g)
     {
-        Header(g, 9, "C’est fini !", "Redémarre le PC si l’app te le demande. Ensuite, elle te prévient toute seule chaque semaine.");
+        Header(g, 9, Tr("C’est fini !", "All done!"), Tr("Redémarrez le PC si l’app vous le demande. Ensuite, elle vous prévient toute seule chaque semaine.", "Restart the PC if the app asks you to. After that, it lets you know by itself every week."));
         Rectangle w = AppWindow(g, 3);
         var badge = new Rectangle(w.X + 40, w.Y + 34, 58, 58);
         g.FillEllipse(new SolidBrush(Green), badge);
         Check(g, Rectangle.Inflate(badge, -12, -12), Color.White, true);
-        Text(g, "Ton PC est à jour", 28, Ink, new Rectangle(w.X + 40, badge.Bottom + 10, w.Width - 80, 50), false, true);
+        Text(g, Tr("Votre PC est à jour", "Your PC is up to date"), 28, Ink, new Rectangle(w.X + 40, badge.Bottom + 10, w.Width - 80, 50), false, true);
         Bars(g, w.X + 40, badge.Bottom + 80, new[] { 380 }, Light, 12, 24);
-        Rectangle button = PrimaryButton(g, w, "Redémarrer maintenant");
+        Rectangle button = PrimaryButton(g, w, Tr("Redémarrer maintenant", "Restart now"));
         Highlight(g, Rectangle.Inflate(button, 12, 12), null);
         Cursor(g, Corner(button));
-        Note(g, "enregistre ce qui est ouvert avant de redémarrer.");
+        Note(g, Tr("enregistrez ce qui est ouvert avant de redémarrer.", "save whatever is open before restarting."));
     }
 
     // ───────────────────────────── Éléments de dessin ─────────────────────────────
@@ -299,7 +308,7 @@ static class Tutoriel
     {
         var r = new Rectangle(140, S - 96, S - 280, 56);
         Fill(g, Hex(0xFFF4CE), Round(r, 28));
-        Text(g, "À savoir : " + text, 18, Ink, r, true);
+        Text(g, Tr("À savoir : ", "Good to know: ") + text, 18, Ink, r, true);
     }
 
     /// <summary>Écran d'ordinateur (bord, pied) ; renvoie la zone d'affichage.</summary>
@@ -322,7 +331,7 @@ static class Tutoriel
     /// </summary>
     static Rectangle AppWindow(Graphics g, int step)
     {
-        return AppWindow(g, step, new[] { "Analyse", "Résultat", "Installation", "Terminé" }, "Scan Pilotes");
+        return AppWindow(g, step, new[] { Tr("Analyse", "Scan"), Tr("Résultat", "Result"), "Installation", Tr("Terminé", "Done") }, "Scan Pilotes");
     }
 
     static Rectangle AppWindow(Graphics g, int step, string[] names, string windowTitle)
@@ -355,7 +364,7 @@ static class Tutoriel
         g.DrawLine(new Pen(Hex(0xE5E5E5), 2), side.Right, side.Y, side.Right, side.Bottom);
         AppIcon(g, new Rectangle(side.X + 24, side.Y + 26, 32, 32));
         Text(g, "Scan Pilotes", 17, Ink, new Rectangle(side.X + 66, side.Y + 22, 170, 40), false, true);
-        bool appSteps = names.Length == 4 && names[0] == "Analyse";   // la barre de l'app : une icône par étape
+        bool appSteps = names.Length == 4;   // la barre de l'app : une icône par étape
         for (int i = 0; i < names.Length; i++)
         {
             var dot = new Rectangle(side.X + 26, side.Y + 96 + i * 54, 32, 32);
@@ -491,7 +500,7 @@ static class Tutoriel
         }
         var label = new Rectangle(r.X - 10, r.Bottom + 8, 150, 40);
         Fill(g, Accent, Round(label, 20));
-        Text(g, "1 à 3 min", 17, Color.White, label, true, true);
+        Text(g, Tr("1 à 3 min", "1 to 3 min"), 17, Color.White, label, true, true);
     }
 
     static void Check(Graphics g, Rectangle r, Color color, bool bare = false)
@@ -572,7 +581,7 @@ static class Tutoriel
         using (Graphics g = Prepare(bmp))
         {
             g.Clear(Color.White);
-            Text(g, "Mettre ton PC à jour avec Scan Pilotes", 30, Ink, new Rectangle(0, 20, bmp.Width, 70), true, true);
+            Text(g, Tr("Mettre votre PC à jour avec Scan Pilotes", "Update your PC with Scan Pilotes"), 30, Ink, new Rectangle(0, 20, bmp.Width, 70), true, true);
             for (int i = 0; i < images.Count; i++)
             {
                 int x = margin + (i % cols) * (tile + margin);

@@ -109,7 +109,7 @@ namespace ScanPilotes.Services
                     continue;
                 }
                 UpdateItem todo = Todo(e);
-                todo.Title = "Mettre à jour " + item.Title;
+                todo.Title = L.F("Mettre à jour {0}", item.Title);
                 todo.NewVersion = item.NewVersion;
                 todo.CurrentVersion = item.CurrentVersion;
                 result.Add(todo);
@@ -126,20 +126,20 @@ namespace ScanPilotes.Services
             switch (e.Code)
             {
                 case UpgradeNotSupported:
-                    why = "Elle se met à jour elle-même : ouvre-la, elle te proposera sa mise à jour.";
+                    why = L.T("Elle se met à jour elle-même : ouvrez-la, elle vous proposera sa mise à jour.");
                     break;
                 case TechnologyMismatch:
-                    why = "La nouvelle version ne peut pas s’installer par-dessus l’ancienne : télécharge-la sur le site officiel de l’éditeur.";
+                    why = L.T("La nouvelle version ne peut pas s’installer par-dessus l’ancienne : téléchargez-la sur le site officiel de l’éditeur.");
                     break;
                 default:
-                    why = "L’outil de mise à jour ne la reconnaît pas : ouvre-la pour chercher une mise à jour, ou télécharge-la sur le site officiel de l’éditeur.";
+                    why = L.T("L’outil de mise à jour ne la reconnaît pas : ouvrez-la pour chercher une mise à jour, ou téléchargez-la sur le site officiel de l’éditeur.");
                     break;
             }
-            UpdateItem todo = UpdateItem.Todo("Mettre à jour " + e.Title, why, 5, ActionKind.IgnoreApp, "Ne plus me le rappeler", null);
+            UpdateItem todo = UpdateItem.Todo(L.F("Mettre à jour {0}", e.Title), why, 5, ActionKind.IgnoreApp, L.T("Ne plus me le rappeler"), null);
             todo.WingetId = e.Id;
             todo.ShortTitle = e.Title;
-            todo.ShortText = "À mettre à jour toi-même";
-            todo.ShortAction = "Ne plus rappeler";
+            todo.ShortText = L.T("À mettre à jour vous-même");
+            todo.ShortAction = L.T("Ne plus rappeler");
             return todo;
         }
 

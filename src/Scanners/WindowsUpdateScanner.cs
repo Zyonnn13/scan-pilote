@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
@@ -139,9 +140,9 @@ namespace ScanPilotes.Scanners
 
             if (title.IndexOf("Defender", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                item.Title = "Antivirus Microsoft Defender";
+                item.Title = L.T("Antivirus Microsoft Defender");
                 Match v = Regex.Match(title, @"version\s+([\d\.]+)", RegexOptions.IgnoreCase);
-                item.Subtitle = "Mise à jour des définitions de virus";
+                item.Subtitle = L.T("Mise à jour des définitions de virus");
                 if (v.Success) item.NewVersion = v.Groups[1].Value;
                 item.Important = true;
                 item.Priority = 5;
@@ -149,7 +150,7 @@ namespace ScanPilotes.Scanners
             }
 
             if (item.Important)
-                item.Subtitle = "Mise à jour de sécurité" + (kb != null ? " · KB" + kb : "");
+                item.Subtitle = L.T("Mise à jour de sécurité") + (kb != null ? " · KB" + kb : "");
             else if (kb != null)
                 item.Subtitle = "KB" + kb;
         }
@@ -168,8 +169,8 @@ namespace ScanPilotes.Scanners
             try { date = (DateTime)u.DriverVerDate; }
             catch { }
 
-            string sub = item.NewVersion != null ? "Version " + item.NewVersion : "Pilote";
-            if (date.HasValue && date.Value.Year > 2000) sub += " · pilote du " + date.Value.ToString("dd/MM/yyyy");
+            string sub = item.NewVersion != null ? L.F("Version {0}", item.NewVersion) : L.T("Pilote");
+            if (date.HasValue && date.Value.Year > 2000) sub += " · " + L.F("pilote du {0}", date.Value.ToString("d", L.Culture));
             item.Subtitle = sub;
         }
 
@@ -177,26 +178,26 @@ namespace ScanPilotes.Scanners
         {
             switch (cls.ToLowerInvariant())
             {
-                case "display": return "Carte graphique";
-                case "net": return "Réseau";
+                case "display": return L.T("Carte graphique");
+                case "net": return L.T("Réseau");
                 case "bluetooth": return "Bluetooth";
-                case "media": return "Son";
-                case "audioendpoint": return "Son";
-                case "system": return "Système";
+                case "media": return L.T("Son");
+                case "audioendpoint": return L.T("Son");
+                case "system": return L.T("Système");
                 case "extension": return "Extension";
-                case "softwarecomponent": return "Composant logiciel";
+                case "softwarecomponent": return L.T("Composant logiciel");
                 case "firmware": return "Firmware";
-                case "hidclass": return "Périphérique d'entrée";
-                case "mouse": return "Souris";
-                case "keyboard": return "Clavier";
-                case "camera": return "Caméra";
-                case "image": return "Caméra";
-                case "monitor": return "Écran";
+                case "hidclass": return L.T("Périphérique d’entrée");
+                case "mouse": return L.T("Souris");
+                case "keyboard": return L.T("Clavier");
+                case "camera": return L.T("Caméra");
+                case "image": return L.T("Caméra");
+                case "monitor": return L.T("Écran");
                 case "usb": return "USB";
-                case "hdc": return "Stockage";
-                case "scsiadapter": return "Stockage";
-                case "printer": return "Imprimante";
-                case "biometric": return "Biométrie";
+                case "hdc": return L.T("Stockage");
+                case "scsiadapter": return L.T("Stockage");
+                case "printer": return L.T("Imprimante");
+                case "biometric": return L.T("Biométrie");
                 default: return cls;
             }
         }
@@ -242,27 +243,27 @@ namespace ScanPilotes.Scanners
             if (code == 0x80070422)
             {
                 UpdateItem disabled = UpdateItem.CheckError(
-                    "Windows Update est désactivé",
-                    "Windows et les pilotes n’ont pas pu être vérifiés : le service Windows Update est désactivé.",
+                    L.T("Windows Update est désactivé"),
+                    L.T("Windows et les pilotes n’ont pas pu être vérifiés : le service Windows Update est désactivé."),
                     hex);
-                disabled.Subtitle = "Le service Windows Update est arrêté sur ce PC : les correctifs de sécurité ne peuvent plus arriver.";
+                disabled.Subtitle = L.T("Le service Windows Update est arrêté sur ce PC : les correctifs de sécurité ne peuvent plus arriver.");
                 disabled.Priority = 90;
                 disabled.Action = ActionKind.OpenLink;
-                disabled.ActionText = "Ouvrir Windows Update";
+                disabled.ActionText = L.T("Ouvrir Windows Update");
                 disabled.Link = "ms-settings:windowsupdate";
                 disabled.ShortTitle = "Windows Update";
-                disabled.ShortText = "Service désactivé";
-                disabled.ShortAction = "Ouvrir";
+                disabled.ShortText = L.T("Service désactivé");
+                disabled.ShortAction = L.T("Ouvrir");
                 return disabled;
             }
 
-            string reason = IsNetworkError(code) ? "pas de connexion Internet" : "erreur " + hex;
+            string reason = IsNetworkError(code) ? L.T("pas de connexion Internet") : L.F("erreur {0}", hex);
             UpdateItem item = UpdateItem.CheckError(
-                "Windows Update n’a pas pu être vérifié",
-                "Windows et les pilotes n’ont pas pu être vérifiés : " + reason + ".",
+                L.T("Windows Update n’a pas pu être vérifié"),
+                L.F("Windows et les pilotes n’ont pas pu être vérifiés : {0}.", reason),
                 hex);
             item.ShortTitle = "Windows Update";
-            item.ShortText = "Non vérifié : " + reason;
+            item.ShortText = L.F("Non vérifié : {0}", reason);
             return item;
         }
 

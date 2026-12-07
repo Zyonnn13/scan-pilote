@@ -62,12 +62,11 @@ namespace ScanPilotes.Services
         internal static UpdateItem Todo(UpdateItem item)
         {
             UpdateItem todo = UpdateItem.Todo(
-                "Installer « " + item.Title + " » avec Windows Update",
-                "Cette mise à jour a échoué " + MaxAttempts + " fois avec Scan Pilotes. Windows Update s’en sort souvent mieux tout seul : "
-                + "ouvre-le et clique sur « Rechercher des mises à jour ». Si ça échoue encore, redémarre le PC puis réessaie.",
-                60, ActionKind.OpenLink, "Ouvrir Windows Update", "ms-settings:windowsupdate");
+                L.F("Installer « {0} » avec Windows Update", item.Title),
+                L.F("Cette mise à jour a échoué {0} fois avec Scan Pilotes. Windows Update s’en sort souvent mieux tout seul : ouvrez-le et cliquez sur « Rechercher des mises à jour ». Si cela échoue encore, redémarrez le PC puis réessayez.", MaxAttempts),
+                60, ActionKind.OpenLink, L.T("Ouvrir Windows Update"), "ms-settings:windowsupdate");
             todo.ShortTitle = "Windows Update";
-            todo.ShortText = "À installer depuis Windows Update";
+            todo.ShortText = L.T("À installer depuis Windows Update");
             todo.ShortAction = "Ouvrir";
             return todo;
         }

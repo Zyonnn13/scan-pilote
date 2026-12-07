@@ -104,6 +104,13 @@ namespace ScanPilotes.Services
             set { SetBool("PcPersonnel", value); }
         }
 
+        /// <summary>Langue : « fr », « en », ou autre chose (null) pour suivre Windows.</summary>
+        public static string Language
+        {
+            get { return GetString("Langue"); }
+            set { SetString("Langue", value); }
+        }
+
         /// <summary>Dernière version dont « Quoi de neuf » a été vu (null : jamais ouvert).</summary>
         public static string LastSeenVersion
         {
@@ -111,20 +118,21 @@ namespace ScanPilotes.Services
             set { SetString("VersionVue", value); }
         }
 
-        static readonly string[] Days = { "dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi" };
 
+
+        /// <summary>« samedi » en français, « Saturday » en anglais.</summary>
         public static string DayName(DayOfWeek day)
         {
-            return Days[(int)day];
+            string name = L.Culture.DateTimeFormat.GetDayName(day);
+            return L.English ? name : name.ToLowerInvariant();
         }
 
         /// <summary>« le samedi vers 12 h ».</summary>
         public static string ScheduleText
         {
-            get { return "le " + DayName(ScheduleDay) + " vers " + ScheduleHour + Nbsp + "h"; }
+            get { return L.F("le {0} vers {1} h", DayName(ScheduleDay), ScheduleHour); }
         }
 
-        const char Nbsp = ' ';
 
         public static ThemeChoice Theme
         {

@@ -104,7 +104,7 @@ namespace ScanPilotes.Services
         {
             Log.Write("Installation de Scan Pilotes " + AppUpdate.Current + " dans " + InstallDir);
             bool fresh = InstalledVersion == null;
-            progress("Copie de Scan Pilotes…", 0.15f);
+            progress(L.T("Copie de Scan Pilotes…"), 0.15f);
             Directory.CreateDirectory(InstallDir);
             string source = Application.ExecutablePath;
             if (!SamePath(source, InstalledExe))
@@ -121,18 +121,18 @@ namespace ScanPilotes.Services
                 File.Copy(source, InstalledExe, true);
             }
 
-            progress("Création des raccourcis…", 0.5f);
+            progress(L.T("Création des raccourcis…"), 0.5f);
             CreateShortcut(StartMenuShortcut);
             if (desktopShortcut) CreateShortcut(DesktopShortcut);
             else DeleteFile(DesktopShortcut);
 
-            progress("Ajout dans les applications de Windows…", 0.8f);
+            progress(L.T("Ajout dans les applications de Windows…"), 0.8f);
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))
                 foreach (KeyValuePair<string, object> v in UninstallValues(InstalledExe, AppUpdate.Current, DateTime.Today, ExeSizeKb()))
                     k.SetValue(v.Key, v.Value, v.Value is int ? RegistryValueKind.DWord : RegistryValueKind.String);
 
             // Le rappel lance désormais la version installée (la tâche est recréée avec ce chemin).
-            progress("Réglage du rappel hebdomadaire…", 0.9f);
+            progress(L.T("Réglage du rappel hebdomadaire…"), 0.9f);
             if (weeklyReminder) Reminder.Enable();
             else if (Reminder.IsEnabled()) Reminder.Disable();
 
@@ -140,7 +140,7 @@ namespace ScanPilotes.Services
             DeleteFile(Path.Combine(Log.Folder, "ScanPilotes.exe"));
             // Nouvelle installation : pas de « Quoi de neuf » à la première ouverture.
             if (fresh && Settings.LastSeenVersion == null) WhatsNew.MarkSeen();
-            progress("Terminé", 1f);
+            progress(L.T("Terminé"), 1f);
             Log.Write("Installation terminée");
         }
 
@@ -215,7 +215,7 @@ namespace ScanPilotes.Services
                 dynamic shortcut = shell.CreateShortcut(link);
                 shortcut.TargetPath = InstalledExe;
                 shortcut.WorkingDirectory = InstallDir;
-                shortcut.Description = "Vérifie et installe les mises à jour du PC";
+                shortcut.Description = L.T("Vérifie et installe les mises à jour du PC");
                 shortcut.Save();
             }
             catch (Exception ex)

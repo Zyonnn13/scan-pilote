@@ -48,7 +48,10 @@ namespace ScanPilotes.Scanners
         public const int StepWindows = 0;
         public const int StepHardware = 1;
         public const int StepApps = 2;
-        public static readonly string[] StepNames = { "Windows Update", "Pilotes et matériel", "Applications" };
+        public static string[] StepNames
+        {
+            get { return new[] { L.T("Windows Update"), L.T("Pilotes et matériel"), L.T("Applications") }; }
+        }
 
         /// <summary>Temps maximum de chaque étape (Windows Update peut être lent la première fois).</summary>
         static readonly TimeSpan[] Timeouts = { TimeSpan.FromMinutes(8), TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(9) };
@@ -161,8 +164,8 @@ namespace ScanPilotes.Scanners
                     Log.Error("analyse « " + StepNames[index] + " »", ex);
                     UpdateItem error = onError != null
                         ? onError(ex)
-                        : UpdateItem.CheckError(StepNames[index] + " : vérification impossible",
-                                                StepNames[index] + " n’a pas pu être vérifié.", ex.Message);
+                        : UpdateItem.CheckError(L.F("{0} : vérification impossible", StepNames[index]),
+                                                L.F("{0} n’a pas pu être vérifié.", StepNames[index]), ex.Message);
                     items = new List<UpdateItem> { error };
                     ok = false;
                 }
@@ -186,15 +189,15 @@ namespace ScanPilotes.Scanners
             if (index == StepWindows)
             {
                 UpdateItem item = UpdateItem.CheckError(
-                    "Windows Update n’a pas répondu",
-                    "Windows et les pilotes n’ont pas pu être vérifiés : Windows Update ne répond pas.",
-                    "délai dépassé");
+                    L.T("Windows Update n’a pas répondu"),
+                    L.T("Windows et les pilotes n’ont pas pu être vérifiés : Windows Update ne répond pas."),
+                    L.T("délai dépassé"));
                 item.ShortTitle = "Windows Update";
-                item.ShortText = "Ne répond pas";
+                item.ShortText = L.T("Ne répond pas");
                 return item;
             }
-            return UpdateItem.CheckError(StepNames[index] + " : vérification impossible",
-                                         StepNames[index] + " n’a pas pu être vérifié (trop long).", "délai dépassé");
+            return UpdateItem.CheckError(L.F("{0} : vérification impossible", StepNames[index]),
+                                         L.F("{0} n’a pas pu être vérifié (trop long).", StepNames[index]), L.T("délai dépassé"));
         }
 
         static void Notify(Action<int, ItemState> onStep, int index, ItemState state)

@@ -19,7 +19,7 @@ namespace ScanPilotes.Ui
     {
         public enum Choice { None, Installed, Portable }
 
-        static readonly string[] Steps = { "Bienvenue", "Installation", "Terminé" };
+        static string[] Steps { get { return new[] { L.T("Bienvenue"), L.T("Installation"), L.T("Terminé") }; } }
         readonly StepSidebar _sidebar;
         readonly VBox _body, _footer;
         readonly Version _installedVersion;
@@ -32,7 +32,7 @@ namespace ScanPilotes.Ui
         public InstallerForm(Version installedVersion)
         {
             _installedVersion = installedVersion;
-            Text = Updating ? "Mettre à jour Scan Pilotes" : "Installer Scan Pilotes";
+            Text = Updating ? L.T("Mettre à jour Scan Pilotes") : L.T("Installer Scan Pilotes");
             AccessibleName = Text;
             BackColor = Theme.WindowBg;
             ForeColor = Theme.Text;
@@ -102,26 +102,25 @@ namespace ScanPilotes.Ui
         void ShowWelcome()
         {
             _sidebar.SetStep(0);
-            var desktop = new ToggleRow("Ajouter un raccourci sur le Bureau", !Updating || DesktopShortcutExists(), null);
+            var desktop = new ToggleRow(L.T("Ajouter un raccourci sur le Bureau"), !Updating || DesktopShortcutExists(), null);
             desktop.Font = Theme.Body;
-            var reminder = new ToggleRow("Me prévenir chaque semaine s’il y a des mises à jour",
+            var reminder = new ToggleRow(L.T("Me prévenir chaque semaine s’il y a des mises à jour"),
                                          !Updating || Reminder.IsEnabled(), null);
             reminder.Font = Theme.Body;
 
             string intro = Updating
-                ? "Une version plus ancienne de Scan Pilotes (" + _installedVersion.ToString(3) + ") est installée sur ce PC. " +
-                  "Elle va être remplacée par la version " + AppUpdate.Current.ToString(3) + "."
-                : "Scan Pilotes sera installé sur ce PC, pour ton compte. Aucune autorisation administrateur n’est demandée.";
+                ? L.F("Une version plus ancienne de Scan Pilotes ({0}) est installée sur ce PC. Elle va être remplacée par la version {1}.", _installedVersion.ToString(3), AppUpdate.Current.ToString(3))
+                : L.T("Scan Pilotes sera installé sur ce PC, pour votre compte. Aucune autorisation administrateur n’est demandée.");
 
             Show(new Control[]
                 {
-                    Txt(Updating ? "Mettre à jour Scan Pilotes" : "Installer Scan Pilotes", Theme.Title, Theme.Text),
+                    Txt(Updating ? L.T("Mettre à jour Scan Pilotes") : L.T("Installer Scan Pilotes"), Theme.Title, Theme.Text),
                     Gap(Txt(intro, Theme.Intro, Theme.TextSecondary), 8),
                     Gap(desktop, 22),
                     Gap(reminder, 12),
                 },
-                Bar(Primary(Updating ? "Mettre à jour" : "Installer", () => StartInstall(desktop.Checked, reminder.Checked)),
-                    Link("Utiliser sans installer", () => { Result = Choice.Portable; Close(); })));
+                Bar(Primary(Updating ? L.T("Mettre à jour") : L.T("Installer"), () => StartInstall(desktop.Checked, reminder.Checked)),
+                    Link(L.T("Utiliser sans installer"), () => { Result = Choice.Portable; Close(); })));
         }
 
         static bool DesktopShortcutExists()
@@ -136,10 +135,10 @@ namespace ScanPilotes.Ui
             _sidebar.SetStep(1);
             _busy = true;
             var progress = new SlimProgress();
-            TextBlock status = Txt("Préparation…", Theme.Intro, Theme.TextSecondary);
+            TextBlock status = Txt(L.T("Préparation…"), Theme.Intro, Theme.TextSecondary);
             Show(new Control[]
                 {
-                    Txt(Updating ? "Mise à jour…" : "Installation…", Theme.Title, Theme.Text),
+                    Txt(Updating ? L.T("Mise à jour…") : L.T("Installation…"), Theme.Title, Theme.Text),
                     Gap(status, 8),
                     Gap(progress, 20),
                 }, null);
@@ -182,12 +181,12 @@ namespace ScanPilotes.Ui
             Show(new Control[]
                 {
                     new BadgeIcon(HeaderBadge.Success, 48),
-                    Gap(Txt(Updating ? "Scan Pilotes est à jour" : "Scan Pilotes est installé", Theme.Title, Theme.Text), 14),
-                    Gap(Txt("Tu le trouveras dans le menu Démarrer" + (DesktopShortcutExists() ? " et sur le Bureau" : "") +
-                            ". Tu peux supprimer le fichier que tu as reçu.", Theme.Intro, Theme.TextSecondary), 6),
+                    Gap(Txt(Updating ? L.T("Scan Pilotes est à jour") : L.T("Scan Pilotes est installé"), Theme.Title, Theme.Text), 14),
+                    Gap(Txt((DesktopShortcutExists() ? L.T("Vous le trouverez dans le menu Démarrer et sur le Bureau.") : L.T("Vous le trouverez dans le menu Démarrer."))
+                            + " " + L.T("Vous pouvez supprimer le fichier que vous avez reçu."), Theme.Intro, Theme.TextSecondary), 6),
                 },
-                Bar(Primary("Ouvrir Scan Pilotes", () => { OpenAfter = true; Close(); }),
-                    Link("Fermer", Close)));
+                Bar(Primary(L.T("Ouvrir Scan Pilotes"), () => { OpenAfter = true; Close(); }),
+                    Link(L.T("Fermer"), Close)));
         }
 
         void ShowError(Exception error)
@@ -196,13 +195,13 @@ namespace ScanPilotes.Ui
             Show(new Control[]
                 {
                     new BadgeIcon(HeaderBadge.Failure, 48),
-                    Gap(Txt("L’installation n’a pas pu se faire", Theme.Title, Theme.Text), 14),
+                    Gap(Txt(L.T("L’installation n’a pas pu se faire"), Theme.Title, Theme.Text), 14),
                     Gap(Txt(error.Message, Theme.Intro, Theme.TextSecondary), 6),
-                    Gap(Txt("Si Scan Pilotes est ouvert, ferme-le puis réessaie. Tu peux aussi l’utiliser sans l’installer.",
+                    Gap(Txt(L.T("Si Scan Pilotes est ouvert, fermez-le puis réessayez. Vous pouvez aussi l’utiliser sans l’installer."),
                             Theme.Body, Theme.TextSecondary), 12),
                 },
-                Bar(Primary("Réessayer", ShowWelcome),
-                    Link("Utiliser sans installer", () => { Result = Choice.Portable; Close(); })));
+                Bar(Primary(L.T("Réessayer"), ShowWelcome),
+                    Link(L.T("Utiliser sans installer"), () => { Result = Choice.Portable; Close(); })));
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)

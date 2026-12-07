@@ -45,7 +45,7 @@ namespace ScanPilotes.Services
             s.AppsChecked = scan.AppsChecked;
             s.Score = ComputeScore(s.Windows, s.Drivers, s.Apps, s.Security, s.Todos);
             string name = scan.System != null ? scan.System.PcName : null;
-            s.PcName = Demo.Enabled ? "PC de démonstration"
+            s.PcName = Demo.Enabled ? L.T("PC de démonstration")
                      : string.IsNullOrEmpty(name) || name == "PC" ? Environment.MachineName : name;
             return s;
         }
@@ -115,7 +115,7 @@ namespace ScanPilotes.Services
                     _demo = new PcState
                     {
                         Date = DateTime.Now.AddDays(-9), Windows = 1, Drivers = 0, Apps = 3, Security = 0, Todos = 1,
-                        WindowsChecked = true, AppsChecked = true, PcName = "PC de démonstration",
+                        WindowsChecked = true, AppsChecked = true, PcName = L.T("PC de démonstration"),
                     };
                 _demo.Score = ComputeScore(_demo.Windows, _demo.Drivers, _demo.Apps, _demo.Security, _demo.Todos);
                 return _demo;
@@ -159,9 +159,9 @@ namespace ScanPilotes.Services
         public static string Ago(DateTime date, DateTime now)
         {
             int days = (now.Date - date.Date).Days;
-            if (days <= 0) return "aujourd’hui à " + date.ToString("HH:mm", CultureInfo.InvariantCulture);
-            if (days == 1) return "hier";
-            return "il y a " + days + " jours";
+            if (days <= 0) return L.F("aujourd’hui à {0}", date.ToString("HH:mm", CultureInfo.InvariantCulture));
+            if (days == 1) return L.T("hier");
+            return L.F("il y a {0} jours", days);
         }
     }
 }

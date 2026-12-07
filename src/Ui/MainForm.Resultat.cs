@@ -33,30 +33,30 @@ namespace ScanPilotes.Ui
             string title, sub;
             if (auto.Count > 0)
             {
-                title = Plural(auto.Count, "mise à jour à faire", "mises à jour à faire");
+                title = L.Plural(auto.Count, "mise à jour à faire", "mises à jour à faire");
                 sub = LastUpdateText();
             }
             else if (todos.Count > 0)
             {
-                title = "Presque à jour";
-                sub = "Il reste " + Plural(todos.Count, "chose", "choses") + " à faire toi-même.";
+                title = L.T("Presque à jour");
+                sub = L.F("Il reste {0} à faire vous-même.", L.Plural(todos.Count, "chose", "choses"));
             }
             else if (errors.Count > 0)
             {
-                title = "Vérification incomplète";
-                sub = "Certaines vérifications n’ont pas pu se faire.";
+                title = L.T("Vérification incomplète");
+                sub = L.T("Certaines vérifications n’ont pas pu se faire.");
             }
             else
             {
-                title = "Ton PC est à jour";
-                sub = "Windows, les pilotes et tes applications sont à jour. Rien à faire" + Nbsp + "!";
+                title = L.T("Votre PC est à jour");
+                sub = L.T("Windows, les pilotes et vos applications sont à jour. Rien à faire !");
             }
 
             TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
             subBlock.MaxTextWidth = Theme.Px(480);
 
-            Nav(1, new LinkButton("Voir le détail", () => ShowDetail(ShowResult), false),
-                   new LinkButton("Paramètres", () => ShowSettings(ShowResult), false));
+            Nav(1, new LinkButton(L.T("Voir le détail"), () => ShowDetail(ShowResult), false),
+                   new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowResult), false));
             var ring = new ScoreRing(PcState.From(_scan).Score, 56, !_instant);
             ring.ShowLabel = true;
             int security = _scan.Items.Count(i => i.Security);
@@ -67,15 +67,15 @@ namespace ScanPilotes.Ui
                 string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 6),
                 // Un clic sur une tuile ouvre la liste correspondante dans le détail.
                 Gap(new TileRow(
-                    Opens(Tile("Windows", OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked), "Windows"),
-                    Opens(Tile("Pilotes", OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked), "Pilotes"),
-                    Opens(Tile("Applis", OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked), "Applications"),
-                    security > 0 ? Opens(Problems(Tile("Sécurité", OutlineIcon.Shield, security, true)), "À faire toi-même")
-                                 : Problems(Tile("Sécurité", OutlineIcon.Shield, 0, true))),
+                    Opens(Tile(L.T("Windows"), OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked), L.T("Windows")),
+                    Opens(Tile(L.T("Pilotes"), OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked), L.T("Pilotes")),
+                    Opens(Tile(L.T("Applis"), OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked), L.T("Applications")),
+                    security > 0 ? Opens(Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, security, true)), L.T("À faire vous-même"))
+                                 : Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, 0, true))),
                     20),
             };
             foreach (UpdateItem error in errors)
-                body.Add(Gap(new NoteRow(error.Reason, "Réessayer", StartScan), 12));
+                body.Add(Gap(new NoteRow(error.Reason, L.T("Réessayer"), StartScan), 12));
 
             // Choix des mises à jour : toutes cochées par défaut, « Choisir » montre la liste.
             int selected = auto.Count(i => i.Selected);
@@ -83,27 +83,26 @@ namespace ScanPilotes.Ui
             if (auto.Count > 0 && managed)
             {
                 // PC d'entreprise ou d'école : on montre seulement ce qui manque.
-                body.Add(Gap(new NoteRow("Ce PC est géré par une organisation" + Nbsp + ": Scan Pilotes n’installe rien. " +
-                                         "Montrez ce résultat à son service informatique.",
-                                         "Enregistrer un rapport", SaveReport), 16));
+                body.Add(Gap(new NoteRow(L.T("Ce PC est géré par une organisation : Scan Pilotes n’installe rien. Montrez ce résultat à son service informatique."),
+                                         L.T("Enregistrer un rapport"), SaveReport), 16));
             }
             else if (auto.Count > 0)
             {
                 body.Add(Gap(new NoteRow(
-                    selected == auto.Count ? Plural(auto.Count, "mise à jour sera installée.", "mises à jour seront installées.")
-                                           : "Mises à jour choisies" + Nbsp + ": " + selected + " sur " + auto.Count + ".",
-                    _choosing ? "Masquer" : "Choisir", () => { _choosing = !_choosing; RedrawKeepingScroll(ShowResult); }), 16));
+                    selected == auto.Count ? L.Plural(auto.Count, "mise à jour sera installée.", "mises à jour seront installées.")
+                                           : L.F("Mises à jour choisies : {0} sur {1}.", selected, auto.Count),
+                    L.T(_choosing ? "Masquer" : "Choisir"), () => { _choosing = !_choosing; RedrawKeepingScroll(ShowResult); }), 16));
                 if (_choosing) body.Add(Gap(ChoiceCard(auto), 8));
             }
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
             if (clean) body.Add(Gap(ReminderToggle(), 20));
 
             RoundButton primary;
-            if (auto.Count == 0 || managed) primary = Primary("Fermer", Close);
-            else if (selected == auto.Count) primary = Primary("Tout mettre à jour", StartInstall);
-            else primary = Primary("Mettre à jour (" + selected + ")", StartInstall);
+            if (auto.Count == 0 || managed) primary = Primary(L.T("Fermer"), Close);
+            else if (selected == auto.Count) primary = Primary(L.T("Tout mettre à jour"), StartInstall);
+            else primary = Primary(L.F("Mettre à jour ({0})", selected), StartInstall);
             SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,
-                Bar(primary, new LinkButton("Relancer l’analyse", StartScan, false)));
+                Bar(primary, new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
         }
 
         TileInfo Opens(TileInfo t, string section)
@@ -149,7 +148,7 @@ namespace ScanPilotes.Ui
                 toggle.Height = Theme.Px(26);
                 row.Controls.Add(toggle);
                 if (item.Source == Source.Winget && item.WingetId != null)
-                    row.Controls.Add(new LinkButton("Ne plus proposer", () => IgnoreApp(it), false));
+                    row.Controls.Add(new LinkButton(L.T("Ne plus proposer"), () => IgnoreApp(it), false));
                 row.Height = Theme.Px(32);
 
                 var block = new VBox();
@@ -165,8 +164,7 @@ namespace ScanPilotes.Ui
         void IgnoreApp(UpdateItem item)
         {
             DialogResult answer = MessageBox.Show(this,
-                "Ne plus proposer de mettre à jour « " + item.Title + " »" + Nbsp + "?\n\n" +
-                "Tu pourras changer d’avis dans « Voir le détail ».",
+                L.F("Ne plus proposer de mettre à jour « {0} » ?\n\nVous pourrez changer d’avis dans « Voir le détail ».", item.Title),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != DialogResult.Yes) return;
             if (!Demo.Enabled) IgnoredApps.Add(item.WingetId);
@@ -188,8 +186,8 @@ namespace ScanPilotes.Ui
         {
             if (_scan == null || !_scan.LastWindowsUpdate.HasValue) return "";
             int days = (DateTime.Today - _scan.LastWindowsUpdate.Value.Date).Days;
-            string when = days <= 0 ? "aujourd’hui" : days == 1 ? "hier" : "il y a " + days + " jours";
-            return "Dernière mise à jour de Windows installée" + Nbsp + ": " + when + ".";
+            string when = days <= 0 ? L.T("aujourd’hui") : days == 1 ? L.T("hier") : L.F("il y a {0} jours", days);
+            return L.F("Dernière mise à jour de Windows installée : {0}.", when);
         }
 
         /// <summary>Carte « N choses à faire toi-même », avec un bouton par chose.</summary>
@@ -197,8 +195,8 @@ namespace ScanPilotes.Ui
         {
             var card = new CardBox();
             card.Controls.Add(new TodoHeader(
-                Plural(items.Count, "chose à faire toi-même", "choses à faire toi-même"),
-                "Scan Pilotes ne peut pas s’en occuper à ta place."));
+                L.Plural(items.Count, "chose à faire vous-même", "choses à faire vous-même"),
+                L.T("Scan Pilotes ne peut pas s’en occuper à votre place.")));
             foreach (UpdateItem item in items)
             {
                 UpdateItem it = item;
@@ -245,7 +243,7 @@ namespace ScanPilotes.Ui
             _reminderOn = Reminder.IsEnabled();
             Cursor = Cursors.Default;
             if (on && !ok)
-                MessageBox.Show(this, "Le rappel n’a pas pu être activé. Le détail est dans le journal.",
+                MessageBox.Show(this, L.T("Le rappel n’a pas pu être activé. Le détail est dans le journal."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

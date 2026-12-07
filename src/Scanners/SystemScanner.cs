@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Management;
 using Microsoft.Win32;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
 {
@@ -187,24 +188,24 @@ namespace ScanPilotes.Scanners
             if (IsRebootPending())
             {
                 UpdateItem reboot = UpdateItem.Todo(
-                    "Un redémarrage est en attente",
-                    "Des mises à jour attendent un redémarrage pour se terminer. Enregistre ton travail avant.",
-                    100, ActionKind.Restart, "Redémarrer maintenant", null);
-                reboot.ShortTitle = "Redémarrage en attente";
-                reboot.ShortText = "Demandé par une mise à jour précédente";
-                reboot.ShortAction = "Redémarrer";
+                    L.T("Un redémarrage est en attente"),
+                    L.T("Des mises à jour attendent un redémarrage pour se terminer. Enregistrez votre travail avant."),
+                    100, ActionKind.Restart, L.T("Redémarrer maintenant"), null);
+                reboot.ShortTitle = L.T("Redémarrage en attente");
+                reboot.ShortText = L.T("Demandé par une mise à jour précédente");
+                reboot.ShortAction = L.T("Redémarrer");
                 items.Add(reboot);
             }
 
             if (info.IsWindows10)
             {
                 UpdateItem win10 = UpdateItem.Todo(
-                    "Windows 10 n’est plus mis à jour",
-                    "Microsoft ne publie plus de correctifs de sécurité pour Windows 10. Passer à Windows 11 est gratuit si le PC est compatible.",
-                    95, ActionKind.OpenLink, "Passer à Windows 11",
-                    "https://www.microsoft.com/fr-fr/software-download/windows11");
+                    L.T("Windows 10 n’est plus mis à jour"),
+                    L.T("Microsoft ne publie plus de correctifs de sécurité pour Windows 10. Passer à Windows 11 est gratuit si le PC est compatible."),
+                    95, ActionKind.OpenLink, L.T("Passer à Windows 11"),
+                    L.English ? "https://www.microsoft.com/en-gb/software-download/windows11" : "https://www.microsoft.com/fr-fr/software-download/windows11");
                 win10.ShortTitle = "Windows 10";
-                win10.ShortText = "N’est plus mis à jour par Microsoft";
+                win10.ShortText = L.T("N’est plus mis à jour par Microsoft");
                 win10.ShortAction = "Windows 11";
                 items.Add(win10);
             }
@@ -215,18 +216,18 @@ namespace ScanPilotes.Scanners
             if (info.BiosVersion.Length > 0 || pc != "PC")
             {
                 string version = info.BiosVersion.Length > 0
-                    ? "Version " + info.BiosVersion + (info.BiosDate.HasValue ? " (" + info.BiosDate.Value.Year + ")" : "")
-                    : "Version inconnue";
+                    ? L.F("Version {0}", info.BiosVersion) + (info.BiosDate.HasValue ? " (" + info.BiosDate.Value.Year + ")" : "")
+                    : L.T("Version inconnue");
                 string[] tool = ManufacturerTool(info.Manufacturer);
                 string link = tool != null ? tool[1]
-                    : pc != "PC" ? "https://www.google.com/search?q=" + Uri.EscapeDataString(pc + " BIOS pilotes support")
+                    : pc != "PC" ? "https://www.google.com/search?q=" + Uri.EscapeDataString(pc + (L.English ? " BIOS drivers support" : " BIOS pilotes support"))
                     : null;
-                UpdateItem bios = UpdateItem.Tip(tool != null ? "BIOS et pilotes " + tool[2] : "BIOS", version,
-                                                 tool != null ? "Ouvrir " + tool[0] : "Site du fabricant", link);
+                UpdateItem bios = UpdateItem.Tip(tool != null ? L.F("BIOS et pilotes {0}", tool[2]) : "BIOS", version,
+                                                 tool != null ? L.F("Ouvrir {0}", tool[0]) : L.T("Site du fabricant"), link);
                 if (tool != null)
-                    bios.Subtitle = version + ". " + tool[0] + ", l’outil officiel de " + tool[2] + ", met à jour le BIOS et les pilotes prévus pour ton " + pc + ".";
+                    bios.Subtitle = version + ". " + L.F("{0}, l’outil officiel de {1}, met à jour le BIOS et les pilotes prévus pour votre {2}.", tool[0], tool[2], pc);
                 else if (pc != "PC")
-                    bios.Subtitle = version + ". Le site du fabricant de ton " + pc + " propose aussi le BIOS et des pilotes prévus pour ce modèle.";
+                    bios.Subtitle = version + ". " + L.F("Le site du fabricant de votre {0} propose aussi le BIOS et des pilotes prévus pour ce modèle.", pc);
                 bios.ShortText = version;
                 if (tool != null) bios.ShortAction = tool[0];
                 items.Add(bios);
@@ -238,12 +239,12 @@ namespace ScanPilotes.Scanners
         internal static string[] ManufacturerTool(string manufacturer)
         {
             string m = (manufacturer ?? "").ToLowerInvariant();
-            if (m.Contains("lenovo")) return new[] { "Lenovo Vantage", "https://www.lenovo.com/fr/fr/software/vantage", "Lenovo" };
-            if (m.Contains("asus")) return new[] { "MyASUS", "https://www.asus.com/fr/content/myasus/", "ASUS" };
-            if (m.Contains("hewlett") || m == "hp" || m.StartsWith("hp ")) return new[] { "HP Support Assistant", "https://support.hp.com/fr-fr/help/hp-support-assistant", "HP" };
-            if (m.Contains("dell")) return new[] { "Dell SupportAssist", "https://www.dell.com/fr-fr/lp/supportassist", "Dell" };
-            if (m.Contains("acer")) return new[] { "Acer Care Center", "https://www.acer.com/fr-fr/support", "Acer" };
-            if (m.Contains("micro-star") || m.Contains("msi")) return new[] { "MSI Center", "https://fr.msi.com/Landing/MSI-Center", "MSI" };
+            if (m.Contains("lenovo")) return new[] { "Lenovo Vantage", L.English ? "https://www.lenovo.com/gb/en/software/vantage" : "https://www.lenovo.com/fr/fr/software/vantage", "Lenovo" };
+            if (m.Contains("asus")) return new[] { "MyASUS", L.English ? "https://www.asus.com/content/myasus/" : "https://www.asus.com/fr/content/myasus/", "ASUS" };
+            if (m.Contains("hewlett") || m == "hp" || m.StartsWith("hp ")) return new[] { "HP Support Assistant", L.English ? "https://support.hp.com/gb-en/help/hp-support-assistant" : "https://support.hp.com/fr-fr/help/hp-support-assistant", "HP" };
+            if (m.Contains("dell")) return new[] { "Dell SupportAssist", L.English ? "https://www.dell.com/en-gb/lp/supportassist" : "https://www.dell.com/fr-fr/lp/supportassist", "Dell" };
+            if (m.Contains("acer")) return new[] { "Acer Care Center", L.English ? "https://www.acer.com/gb-en/support" : "https://www.acer.com/fr-fr/support", "Acer" };
+            if (m.Contains("micro-star") || m.Contains("msi")) return new[] { "MSI Center", L.English ? "https://www.msi.com/Landing/MSI-Center" : "https://fr.msi.com/Landing/MSI-Center", "MSI" };
             return null;
         }
 
@@ -254,23 +255,23 @@ namespace ScanPilotes.Scanners
                 var drive = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory));
                 long free = drive.AvailableFreeSpace / (1024L * 1024 * 1024);
                 long total = drive.TotalSize / (1024L * 1024 * 1024);
-                string text = free + " Go libres sur " + total + " Go";
+                string text = L.F("{0} Go libres sur {1} Go", free, total);
                 const string link = "ms-settings:storagesense";
 
                 if (free < 10)
                 {
                     UpdateItem full = UpdateItem.Todo(
-                        "Ton disque est presque plein",
-                        "Il ne reste que " + free + " Go : les mises à jour risquent d’échouer. Scan Pilotes peut faire un peu de ménage.",
-                        90, ActionKind.CleanDisk, "Nettoyer", link);
-                    full.ShortTitle = "Disque presque plein";
+                        L.T("Votre disque est presque plein"),
+                        L.F("Il ne reste que {0} Go : les mises à jour risquent d’échouer. Scan Pilotes peut faire un peu de ménage.", free),
+                        90, ActionKind.CleanDisk, L.T("Nettoyer"), link);
+                    full.ShortTitle = L.T("Disque presque plein");
                     full.ShortText = text;
-                    full.ShortAction = "Nettoyer";
+                    full.ShortAction = L.T("Nettoyer");
                     items.Add(full);
                 }
                 else
                 {
-                    UpdateItem disk = UpdateItem.Tip("Espace disque", text, "Nettoyer", link);
+                    UpdateItem disk = UpdateItem.Tip(L.T("Espace disque"), text, L.T("Nettoyer"), link);
                     disk.Action = ActionKind.CleanDisk;
                     items.Add(disk);
                 }

@@ -122,14 +122,14 @@ namespace ScanPilotes.Ui
                         if (oldHandle != IntPtr.Zero) DestroyIcon(oldHandle);
                     };
 
-                    menu.Items.Add("Ouvrir Scan Pilotes", null, (s, e) => Open(""));
-                    menu.Items.Add("Vérifier maintenant", null, (s, e) => Open("--analyser --sans-lancement"));
+                    menu.Items.Add(L.T("Ouvrir Scan Pilotes"), null, (s, e) => Open(""));
+                    menu.Items.Add(L.T("Vérifier maintenant"), null, (s, e) => Open("--analyser --sans-lancement"));
                     menu.Items.Add(new ToolStripSeparator());
-                    menu.Items.Add("Masquer cette icône", null, (s, e) =>
+                    menu.Items.Add(L.T("Masquer cette icône"), null, (s, e) =>
                     {
                         Settings.TrayIcon = false;
                         Stop();
-                        MessageBox.Show("L’icône ne s’affichera plus. Tu peux la remettre dans Scan Pilotes → Paramètres.",
+                        MessageBox.Show(L.T("L’icône ne s’affichera plus. Vous pouvez la remettre dans Scan Pilotes → Paramètres."),
                                         "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         Application.Exit();
                     });
@@ -143,9 +143,8 @@ namespace ScanPilotes.Ui
                     if (!Settings.TrayTipShown)
                     {
                         Settings.TrayTipShown = true;
-                        icon.BalloonTipTitle = "Scan Pilotes est près de l’horloge";
-                        icon.BalloonTipText = "Verte : ton PC est à jour. Orange : il y a quelque chose à faire. "
-                                            + "Si tu ne la vois pas, clique sur la flèche ^ et glisse-la dans la barre des tâches.";
+                        icon.BalloonTipTitle = L.T("Scan Pilotes est près de l’horloge");
+                        icon.BalloonTipText = L.T("Verte : votre PC est à jour. Orange : il y a quelque chose à faire. Si vous ne la voyez pas, cliquez sur la flèche ^ et glissez-la dans la barre des tâches.");
                         icon.BalloonTipIcon = ToolTipIcon.Info;
                         icon.ShowBalloonTip(15000);
                     }
@@ -270,14 +269,14 @@ namespace ScanPilotes.Ui
             if (state == null)
             {
                 level = Level.Unknown;
-                return "Scan Pilotes : ton PC n’a pas encore été vérifié";
+                return L.T("Scan Pilotes : votre PC n’a pas encore été vérifié");
             }
-            if (state.IsOld(now)) return "Scan Pilotes : à vérifier (dernière fois " + PcState.Ago(state.Date, now) + ")";
-            if (state.Security > 0) return "Scan Pilotes : " + (state.Security == 1 ? "1 problème" : state.Security + " problèmes") + " de sécurité";
-            if (state.Updates > 0) return "Scan Pilotes : " + (state.Updates == 1 ? "1 mise à jour" : state.Updates + " mises à jour") + " à faire";
-            if (state.Todos > 0) return "Scan Pilotes : " + (state.Todos == 1 ? "1 chose" : state.Todos + " choses") + " à faire toi-même";
+            if (state.IsOld(now)) return L.F("Scan Pilotes : à vérifier (dernière fois {0})", PcState.Ago(state.Date, now));
+            if (state.Security > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Security, "problème de sécurité", "problèmes de sécurité"));
+            if (state.Updates > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Updates, "mise à jour à faire", "mises à jour à faire"));
+            if (state.Todos > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Todos, "chose à faire vous-même", "choses à faire vous-même"));
             level = Level.Ok;
-            return "Scan Pilotes : ton PC est à jour";
+            return L.T("Scan Pilotes : votre PC est à jour");
         }
 
         /// <summary>L'icône de l'app avec une pastille de couleur en bas à droite.</summary>

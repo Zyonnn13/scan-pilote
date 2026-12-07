@@ -123,7 +123,7 @@ namespace ScanPilotes.Services
             {
                 File.Delete(downloaded);
                 Log.Write("Mise à jour de l'app refusée : signature invalide");
-                throw new InvalidDataException("Le fichier téléchargé n'est pas authentique, il n'a pas été installé.");
+                throw new InvalidDataException(L.T("Le fichier téléchargé n’est pas authentique, il n’a pas été installé."));
             }
 
             // Pas de retour en arrière : la version écrite dans l'exe signé doit être plus récente (une vieille version
@@ -134,7 +134,7 @@ namespace ScanPilotes.Services
             {
                 File.Delete(downloaded);
                 Log.Write("Mise à jour de l'app refusée : version " + signedVersion + " (annoncée " + info.Version + ", installée " + Current + ")");
-                throw new InvalidDataException("Le fichier téléchargé n'est pas une version plus récente, il n'a pas été installé.");
+                throw new InvalidDataException(L.T("Le fichier téléchargé n’est pas une version plus récente, il n’a pas été installé."));
             }
 
             if (File.Exists(old)) File.Delete(old);

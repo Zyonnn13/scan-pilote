@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using ScanPilotes.Services;
 
 namespace ScanPilotes.Ui
 {
@@ -24,7 +25,7 @@ namespace ScanPilotes.Ui
 
         public SplashForm(Version version)
         {
-            _version = "version " + version.ToString(2);
+            _version = L.F("version {0}", version.ToString(2));
             if (Theme.HighContrast)
             {
                 _back = SystemColors.Window;
@@ -44,7 +45,7 @@ namespace ScanPilotes.Ui
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
             Text = "Scan Pilotes";
-            AccessibleName = "Scan Pilotes, chargement";
+            AccessibleName = L.T("Scan Pilotes, chargement");
             BackColor = _back;
             ClientSize = new Size(Theme.Px(360), Theme.Px(240));
             Opacity = 0;

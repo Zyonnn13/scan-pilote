@@ -62,16 +62,16 @@ namespace ScanPilotes.Scanners
                 {
                     string vendor = g.Vendor ?? "";
                     UpdateItem missing = UpdateItem.Todo(
-                        ("La carte graphique " + vendor).TrimEnd() + " n’a pas de pilote",
-                        "Windows utilise un pilote de secours : les jeux et les vidéos tourneront mal.",
+                        L.F("La carte graphique {0} n’a pas de pilote", vendor).Replace("  ", " "),
+                        L.T("Windows utilise un pilote de secours : les jeux et les vidéos tourneront mal."),
                         80, ActionKind.OpenLink,
-                        g.Vendor != null ? "Ouvrir le site " + g.Vendor : "Ouvrir Windows Update",
+                        g.Vendor != null ? L.F("Ouvrir le site {0}", g.Vendor) : L.T("Ouvrir Windows Update"),
                         UrlFor(g.Vendor) ?? "ms-settings:windowsupdate");
-                    missing.ShortTitle = ("Pilote graphique " + vendor).TrimEnd();
-                    missing.ShortText = "Aucun pilote installé";
-                    missing.ShortAction = "Ouvrir le site";
-                    missing.DriverRowTitle = ("Carte graphique " + vendor).TrimEnd();
-                    missing.DriverRowText = "Aucun pilote installé";
+                    missing.ShortTitle = L.F("Pilote graphique {0}", vendor).Trim();
+                    missing.ShortText = L.T("Aucun pilote installé");
+                    missing.ShortAction = L.T("Ouvrir le site");
+                    missing.DriverRowTitle = L.F("Carte graphique {0}", vendor).Trim();
+                    missing.DriverRowText = L.T("Aucun pilote installé");
                     items.Add(missing);
                     continue;
                 }
@@ -102,19 +102,19 @@ namespace ScanPilotes.Scanners
                 if (flag)
                 {
                     var item = UpdateItem.Todo(
-                        "Pilote de carte graphique " + g.Vendor + " à mettre à jour",
+                        L.F("Pilote de carte graphique {0} à mettre à jour", g.Vendor),
                         latest != null
-                            ? "La version " + latest + " est disponible sur le site de " + g.Vendor + " (tu as la " + version + ")."
-                            : "Ce pilote se télécharge directement sur le site de " + g.Vendor + ".",
-                        50, ActionKind.OpenLink, "Ouvrir le site " + g.Vendor, UrlFor(g.Vendor));
+                            ? L.F("La version {0} est disponible sur le site de {1} (vous avez la {2}).", latest, g.Vendor, version)
+                            : L.F("Ce pilote se télécharge directement sur le site de {0}.", g.Vendor),
+                        50, ActionKind.OpenLink, L.F("Ouvrir le site {0}", g.Vendor), UrlFor(g.Vendor));
                     item.CurrentVersion = version;
                     item.NewVersion = latest;
-                    item.TechInfo = g.Name + ", pilote de " + Age(months) + " (version " + version + ")";
-                    item.ShortTitle = "Pilote " + g.Vendor;
-                    item.ShortText = "Mise à jour à télécharger soi-même";
-                    item.ShortAction = "Ouvrir le site";
+                    item.TechInfo = L.F("{0}, pilote de {1} (version {2})", g.Name, Age(months), version);
+                    item.ShortTitle = L.F("Pilote {0}", g.Vendor);
+                    item.ShortText = L.T("Mise à jour à télécharger soi-même");
+                    item.ShortAction = L.T("Ouvrir le site");
                     item.DriverRowTitle = g.Name;
-                    item.DriverRowText = (latest != null ? version + " → " + latest : version) + " · à faire toi-même";
+                    item.DriverRowText = (latest != null ? version + " → " + latest : version) + " · " + L.T("à faire vous-même");
                     items.Add(item);
                 }
                 else
@@ -123,8 +123,8 @@ namespace ScanPilotes.Scanners
                     info.Category = Category.Info;
                     info.Title = g.Name;
                     info.CurrentVersion = version;
-                    info.Subtitle = "Pilote récent" + (g.Date.HasValue ? " (du " + g.Date.Value.ToString("dd/MM/yyyy") + ")" : "");
-                    info.ShortText = version + (latest != null ? " · dernière version" : " · à jour");
+                    info.Subtitle = g.Date.HasValue ? L.F("Pilote récent (du {0})", g.Date.Value.ToString("d", L.Culture)) : L.T("Pilote récent");
+                    info.ShortText = version + " · " + (latest != null ? L.T("dernière version") : L.T("à jour"));
                     items.Add(info);
                 }
             }
@@ -272,9 +272,9 @@ namespace ScanPilotes.Scanners
 
         static string Age(int months)
         {
-            if (months < 12) return months + " mois";
+            if (months < 12) return L.F("{0} mois", months);
             int years = months / 12;
-            return years == 1 ? "plus d'un an" : "plus de " + years + " ans";
+            return years == 1 ? L.T("plus d’un an") : L.F("plus de {0} ans", years);
         }
     }
 }

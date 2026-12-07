@@ -46,9 +46,9 @@ namespace ScanPilotes.Services
         {
             switch (s)
             {
-                case Signal.Domain: return "ce PC est rattaché au réseau d’une organisation (domaine)";
-                case Signal.Entra: return "ce PC est relié à un compte de travail ou d’école (Microsoft Entra)";
-                case Signal.Wsus: return "les mises à jour Windows sont gérées par un serveur de l’organisation";
+                case Signal.Domain: return L.T("ce PC est rattaché au réseau d’une organisation (domaine)");
+                case Signal.Entra: return L.T("ce PC est relié à un compte de travail ou d’école (Microsoft Entra)");
+                case Signal.Wsus: return L.T("les mises à jour Windows sont gérées par un serveur de l’organisation");
                 default: return "";
             }
         }

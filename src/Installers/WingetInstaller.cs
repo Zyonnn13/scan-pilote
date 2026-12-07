@@ -24,18 +24,18 @@ namespace ScanPilotes.Installers
             if (!Winget.IsSafeId(item.WingetId))
             {
                 Log.Write("Identifiant winget refusé (forme inattendue) : " + item.WingetId);
-                item.ErrorCode = "identifiant refusé";
-                message = "Pas installé : son identifiant n’a pas la forme attendue (refusé par sécurité).";
+                item.ErrorCode = L.T("identifiant refusé");
+                message = L.T("Pas installé : son identifiant n’a pas la forme attendue (refusé par sécurité).");
                 return false;
             }
             if (item.Reinstall) return Reinstall(item, status, false, out message, out reboot);
 
             // Certaines mises à jour désinstallent l'ancienne version avant d'installer la nouvelle :
             // on note si l'appli est bien là avant, pour vérifier qu'elle l'est encore après.
-            status("Préparation…");
+            status(L.T("Préparation…"));
             bool? before = IsInstalled(item.WingetId);
 
-            status("Installation…");
+            status(L.T("Installation…"));
             string args = "upgrade --id \"" + item.WingetId + "\" --exact --silent --source winget"
                         + " --accept-package-agreements --accept-source-agreements --disable-interactivity";
             if (item.CurrentVersion != null && item.CurrentVersion.StartsWith("<"))
@@ -48,7 +48,7 @@ namespace ScanPilotes.Installers
             bool ok = Interpret(item, code, out message, out reboot);
             if (before != true || NothingChanged(code)) return ok;
 
-            status("Vérification…");
+            status(L.T("Vérification…"));
             if (IsInstalled(item.WingetId) != false) return ok;
 
             Log.Write("winget " + item.WingetId + " : l’appli a disparu après la mise à jour (code 0x" + code.ToString("X8") + ")");
@@ -62,7 +62,7 @@ namespace ScanPilotes.Installers
         static bool Reinstall(UpdateItem item, Action<string> status, bool afterUpdate, out string message, out bool reboot)
         {
             reboot = false;
-            status("Réinstallation…");
+            status(L.T("Réinstallation…"));
             string args = "install --id \"" + item.WingetId + "\" --exact --silent --source winget"
                         + " --accept-package-agreements --accept-source-agreements --disable-interactivity";
             WingetResult r = RunWithRetries(item, args, status);
@@ -72,7 +72,7 @@ namespace ScanPilotes.Installers
             bool ok = Interpret(item, code, out message, out reboot);
             if (ok)
             {
-                status("Vérification…");
+                status(L.T("Vérification…"));
                 ok = IsInstalled(item.WingetId) != false;
             }
             Log.Write("Réinstallation de " + item.WingetId + " : " + (ok ? "réussie" : "échec") + " (code 0x" + code.ToString("X8") + ")");
@@ -80,7 +80,7 @@ namespace ScanPilotes.Installers
             if (ok)
             {
                 LostApps.Remove(item.WingetId);
-                message = reboot ? "Installé, redémarrage nécessaire" : afterUpdate ? "Installé (réinstallé après la mise à jour)" : "Réinstallé";
+                message = reboot ? L.T("Installé, redémarrage nécessaire") : afterUpdate ? L.T("Installé (réinstallé après la mise à jour)") : L.T("Réinstallé");
                 item.Reinstall = false;
                 return true;
             }
@@ -88,9 +88,9 @@ namespace ScanPilotes.Installers
             LostApps.Add(item.WingetId, item.Title);
             item.Reinstall = true;      // « Réessayer » la réinstallera
             item.Permanent = false;
-            if (item.ErrorCode == null) item.ErrorCode = "absente après réinstallation";
-            message = (afterUpdate ? "La mise à jour a désinstallé " + item.Title + " et la réinstallation a échoué. " : "La réinstallation a échoué. ")
-                    + "Scan Pilotes la proposera à la prochaine analyse ; sinon, installe-la depuis le site de l’éditeur.";
+            if (item.ErrorCode == null) item.ErrorCode = L.T("absente après réinstallation");
+            message = (afterUpdate ? L.F("La mise à jour a désinstallé {0} et la réinstallation a échoué.", item.Title) : L.T("La réinstallation a échoué."))
+                    + " " + L.T("Scan Pilotes la proposera à la prochaine analyse ; sinon, installez-la depuis le site de l’éditeur.");
             return false;
         }
 
@@ -115,7 +115,7 @@ namespace ScanPilotes.Installers
             // en administrateur : on réessaie alors sans les droits administrateur.
             if (!IsSuccess(r) && !r.TimedOut && Program.IsAdmin && IsWorthRetryingUnelevated(r))
             {
-                status("Nouvel essai sans les droits administrateur…");
+                status(L.T("Nouvel essai sans les droits administrateur…"));
                 WingetResult retry = Winget.RunUnelevated(args, InstallTimeout, false);
                 if (retry != null)
                 {
@@ -128,8 +128,8 @@ namespace ScanPilotes.Installers
 
         static bool TooLong(UpdateItem item, out string message)
         {
-            item.ErrorCode = "délai dépassé";
-            message = "L’installation prend beaucoup de temps : elle continue en arrière-plan. Relance Scan Pilotes plus tard pour vérifier.";
+            item.ErrorCode = L.T("délai dépassé");
+            message = L.T("L’installation prend beaucoup de temps : elle continue en arrière-plan. Relancez Scan Pilotes plus tard pour vérifier.");
             return false;
         }
 
@@ -181,7 +181,7 @@ namespace ScanPilotes.Installers
                 && code != TechnologyMismatch && code != UpgradeNotSupported && code != NotFound;
         }
 
-        public const string AlreadyUpToDate = "Déjà à jour";
+        public static string AlreadyUpToDate { get { return L.T("Déjà à jour"); } }
 
         /// <summary>Le code de winget gardé dans ErrorCode (« 0x8A150114 »), ou 0.</summary>
         public static uint Code(UpdateItem item)
@@ -204,10 +204,14 @@ namespace ScanPilotes.Installers
             return code == 0x8A15003A || code == 0x800704EC || code == 0x800711C7;
         }
 
-        public const string AntivirusMessage =
-            "Votre antivirus a bloqué l’installation. Ce n’est pas grave" + " " + ": vous pourrez la mettre à jour vous-même plus tard.";
-        public const string PolicyMessage =
-            "Un réglage de ce PC bloque cette installation (souvent mis par une entreprise ou une école).";
+        public static string AntivirusMessage
+        {
+            get { return L.T("Votre antivirus a bloqué l’installation. Ce n’est pas grave : vous pourrez la mettre à jour vous-même plus tard."); }
+        }
+        public static string PolicyMessage
+        {
+            get { return L.T("Un réglage de ce PC bloque cette installation (souvent mis par une entreprise ou une école)."); }
+        }
 
         /// <summary>Traduit le code de sortie de winget en message pour l'utilisateur.</summary>
         internal static bool Interpret(UpdateItem item, uint code, out string message, out bool reboot)
@@ -219,7 +223,7 @@ namespace ScanPilotes.Installers
             switch (code)
             {
                 case 0:
-                    message = "Installé";
+                    message = L.T("Installé");
                     return true;
                 case NoApplicableUpgrade:
                     message = AlreadyUpToDate;
@@ -227,46 +231,46 @@ namespace ScanPilotes.Installers
                 case RebootToFinish:
                 case RebootForInstall:
                     reboot = true;
-                    message = "Installé, redémarrage nécessaire";
+                    message = L.T("Installé, redémarrage nécessaire");
                     return true;
                 case InUse:
                 case FileInUse:
-                    message = item.Title + " était ouvert : clique sur « Réessayer », Scan Pilotes le fermera pour toi.";
+                    message = L.F("{0} était ouvert : cliquez sur « Réessayer », Scan Pilotes le fermera pour vous.", item.Title);
                     return false;
                 case NoNetwork:
-                    message = "Pas de connexion Internet.";
+                    message = L.T("Pas de connexion Internet.");
                     return false;
                 case DiskFull:
-                    message = "Pas assez d’espace sur le disque.";
+                    message = L.T("Pas assez d’espace sur le disque.");
                     return false;
                 case TechnologyMismatch:
-                    message = "Cette version ne peut pas s’installer par-dessus l’ancienne : mets-la à jour depuis le site de l’éditeur.";
+                    message = L.T("Cette version ne peut pas s’installer par-dessus l’ancienne : mettez-la à jour depuis le site de l’éditeur.");
                     return false;
                 case UpgradeNotSupported:
-                    message = "Cette appli se met à jour elle-même : ouvre-la pour lancer sa mise à jour.";
+                    message = L.T("Cette appli se met à jour elle-même : ouvrez-la pour lancer sa mise à jour.");
                     return false;
                 case NotFound:
-                    message = "L’outil de mise à jour ne retrouve pas cette appli : mets-la à jour depuis l’appli elle-même.";
+                    message = L.T("L’outil de mise à jour ne retrouve pas cette appli : mettez-la à jour depuis l’appli elle-même.");
                     return false;
                 case AnotherInstall:
-                    message = "Une autre installation était déjà en cours. Réessaie dans quelques minutes.";
+                    message = L.T("Une autre installation était déjà en cours. Réessayez dans quelques minutes.");
                     return false;
                 case 0x8A150106:
-                    message = "Pas assez de mémoire. Ferme d’autres applis, puis réessaie.";
+                    message = L.T("Pas assez de mémoire. Fermez d’autres applis, puis réessayez.");
                     return false;
                 case 0x8A150111:
-                    message = "L’appli est utilisée par un autre programme. Redémarre le PC, puis réessaie.";
+                    message = L.T("L’appli est utilisée par un autre programme. Redémarrez le PC, puis réessayez.");
                     return false;
                 case 0x8A15010C:
-                    message = "L’installation a été annulée.";
+                    message = L.T("L’installation a été annulée.");
                     return false;
                 case 0x8A150011:
-                    message = "Le fichier téléchargé ne correspond pas à celui attendu (sécurité). Réessaie plus tard.";
+                    message = L.T("Le fichier téléchargé ne correspond pas à celui attendu (sécurité). Réessayez plus tard.");
                     return false;
                 default:
                     if (IsAntivirus(code)) message = AntivirusMessage;
                     else if (IsPolicy(code)) message = PolicyMessage;
-                    else message = "L’installation a échoué (code " + item.ErrorCode + "). Tu pourras réessayer plus tard.";
+                    else message = L.F("L’installation a échoué (code {0}). Vous pourrez réessayer plus tard.", item.ErrorCode);
                     return false;
             }
         }

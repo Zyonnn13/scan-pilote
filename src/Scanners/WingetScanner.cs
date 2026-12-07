@@ -185,7 +185,7 @@ namespace ScanPilotes.Scanners
                 items = Parse(r.Output);
             }
 
-            if (r.TimedOut) throw new TimeoutException("winget ne répond pas");
+            if (r.TimedOut) throw new TimeoutException(L.T("winget ne répond pas"));
             uint code = unchecked((uint)r.ExitCode);
             if (items.Count == 0 && code != 0 && code != NoApplicableUpgrade && code != NoApplicationsFound)
                 throw new InvalidOperationException("winget a renvoyé l'erreur 0x" + code.ToString("X8"));
@@ -225,7 +225,7 @@ namespace ScanPilotes.Scanners
                 item.Reinstall = true;
                 item.Important = true;
                 item.Priority = 20;
-                item.Subtitle = "Désinstallée par une mise à jour qui a échoué : à réinstaller";
+                item.Subtitle = L.T("Désinstallée par une mise à jour qui a échoué : à réinstaller");
                 lost.Add(item);
             }
             return lost;
@@ -317,26 +317,26 @@ namespace ScanPilotes.Scanners
             if (ex is WingetMissingException)
             {
                 UpdateItem missing = UpdateItem.CheckError(
-                    "Installe l’outil de mise à jour des applications",
-                    "Les applications n’ont pas pu être vérifiées : l’outil winget de Windows est absent.",
+                    L.T("Installez l’outil de mise à jour des applications"),
+                    L.T("Les applications n’ont pas pu être vérifiées : l’outil winget de Windows est absent."),
                     null);
-                missing.Subtitle = "Il sert à mettre à jour Chrome, Discord, Steam… Scan Pilotes peut l’installer pour toi.";
+                missing.Subtitle = L.T("Il sert à mettre à jour Chrome, Discord, Steam… Scan Pilotes peut l’installer pour vous.");
                 missing.Priority = 30;
                 missing.Action = ActionKind.InstallWinget;
-                missing.ActionText = "Installer l’outil";
+                missing.ActionText = L.T("Installer l’outil");
                 missing.Link = ScanPilotes.Services.WingetSetup.StoreLink;
-                missing.ShortTitle = "Outil winget";
-                missing.ShortText = "Absent de ce PC";
-                missing.ShortAction = "Installer";
+                missing.ShortTitle = L.T("Outil winget");
+                missing.ShortText = L.T("Absent de ce PC");
+                missing.ShortAction = L.T("Installer");
                 return missing;
             }
-            string reason = ex is TimeoutException ? "winget ne répond pas" : "winget a rencontré un problème";
+            string reason = ex is TimeoutException ? L.T("winget ne répond pas") : L.T("winget a rencontré un problème");
             UpdateItem item = UpdateItem.CheckError(
-                "Les applications n’ont pas pu être vérifiées",
-                "Les applications n’ont pas pu être vérifiées : " + reason + ".",
+                L.T("Les applications n’ont pas pu être vérifiées"),
+                L.F("Les applications n’ont pas pu être vérifiées : {0}.", reason),
                 ex.Message);
-            item.ShortTitle = "Applications";
-            item.ShortText = "Non vérifiées : " + reason;
+            item.ShortTitle = L.T("Applications");
+            item.ShortText = L.F("Non vérifiées : {0}", reason);
             return item;
         }
     }
