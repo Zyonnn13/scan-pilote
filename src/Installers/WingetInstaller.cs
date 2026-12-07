@@ -192,6 +192,23 @@ namespace ScanPilotes.Installers
             return code;
         }
 
+        /// <summary>L'antivirus a bloqué l'installateur (vérification de sécurité de winget, ou fichier signalé comme virus).</summary>
+        internal static bool IsAntivirus(uint code)
+        {
+            return code == 0x8A15002D || code == 0x800700E1 || code == 0x800700E2;
+        }
+
+        /// <summary>Bloqué par un réglage du PC (stratégie de groupe, contrôle des applications…), souvent mis par une organisation.</summary>
+        internal static bool IsPolicy(uint code)
+        {
+            return code == 0x8A15003A || code == 0x800704EC || code == 0x800711C7;
+        }
+
+        public const string AntivirusMessage =
+            "Votre antivirus a bloqué l’installation. Ce n’est pas grave" + " " + ": vous pourrez la mettre à jour vous-même plus tard.";
+        public const string PolicyMessage =
+            "Un réglage de ce PC bloque cette installation (souvent mis par une entreprise ou une école).";
+
         /// <summary>Traduit le code de sortie de winget en message pour l'utilisateur.</summary>
         internal static bool Interpret(UpdateItem item, uint code, out string message, out bool reboot)
         {
@@ -247,7 +264,9 @@ namespace ScanPilotes.Installers
                     message = "Le fichier téléchargé ne correspond pas à celui attendu (sécurité). Réessaie plus tard.";
                     return false;
                 default:
-                    message = "L’installation a échoué (code " + item.ErrorCode + "). Tu pourras réessayer plus tard.";
+                    if (IsAntivirus(code)) message = AntivirusMessage;
+                    else if (IsPolicy(code)) message = PolicyMessage;
+                    else message = "L’installation a échoué (code " + item.ErrorCode + "). Tu pourras réessayer plus tard.";
                     return false;
             }
         }

@@ -20,6 +20,7 @@ namespace ScanPilotes
             var sb = new StringBuilder();
             sb.AppendLine("Rapport Scan Pilotes – " + r.Date.ToString("dd/MM/yyyy HH:mm"));
             sb.AppendLine(new string('=', 60));
+            sb.AppendLine("Version  : Scan Pilotes " + ScanPilotes.Services.AppUpdate.Current.ToString(3));
             sb.AppendLine("PC       : " + r.System.PcName);
             sb.AppendLine("Système  : " + r.System.OsLabel);
             if (r.LastWindowsUpdate.HasValue)
@@ -32,6 +33,35 @@ namespace ScanPilotes
             Section(sb, "Vérifié et à jour", r.Of(Category.Info), "Rien.");
             Section(sb, "Pour aller plus loin", r.Of(Category.Tip), "Rien.");
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Retire du rapport ce qui identifie la personne : nom d'utilisateur (et dossier personnel), noms du PC,
+        /// adresses e-mail. Comparaison sans tenir compte des majuscules ; les noms trop courts (1-2 lettres) sont ignorés
+        /// pour ne pas abîmer le texte.
+        /// </summary>
+        public static string Anonymize(string text, string userName, string profilePath, params string[] pcNames)
+        {
+            if (string.IsNullOrEmpty(text)) return text ?? "";
+            // Du plus long au plus court : « bob.martin@… » et « BOB-PC » avant « bob » tout seul.
+            text = System.Text.RegularExpressions.Regex.Replace(text,
+                @"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", "[e-mail]");
+            foreach (string pc in pcNames)
+                if (!string.IsNullOrEmpty(pc) && pc.Length > 2)
+                    text = ReplaceIgnoreCase(text, pc, "[PC]");
+            if (!string.IsNullOrEmpty(profilePath) && profilePath.Length > 3)
+                text = ReplaceIgnoreCase(text, profilePath.TrimEnd('\\'), @"C:\Users\[utilisateur]");
+            if (!string.IsNullOrEmpty(userName) && userName.Length > 2)
+                text = ReplaceIgnoreCase(text, userName, "[utilisateur]");
+            return text;
+        }
+
+        static string ReplaceIgnoreCase(string text, string find, string replacement)
+        {
+            // Mot entier seulement : un compte « admin » ne doit pas abîmer « administrateur ».
+            return System.Text.RegularExpressions.Regex.Replace(text,
+                @"(?<![\p{L}\p{N}])" + System.Text.RegularExpressions.Regex.Escape(find) + @"(?![\p{L}\p{N}])",
+                replacement.Replace("$", "$$"), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
         static void Section(StringBuilder sb, string name, List<UpdateItem> items, string emptyText)

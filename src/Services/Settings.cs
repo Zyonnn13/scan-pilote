@@ -94,6 +94,16 @@ namespace ScanPilotes.Services
             set { SetInt("HeureDuRappel", value); }
         }
 
+        /// <summary>
+        /// L'utilisateur a dit « C'est mon PC personnel » alors que le PC semble géré par une organisation :
+        /// Scan Pilotes installe quand même (non par défaut).
+        /// </summary>
+        public static bool PersonalPc
+        {
+            get { return GetBool("PcPersonnel", false); }
+            set { SetBool("PcPersonnel", value); }
+        }
+
         /// <summary>Dernière version dont « Quoi de neuf » a été vu (null : jamais ouvert).</summary>
         public static string LastSeenVersion
         {

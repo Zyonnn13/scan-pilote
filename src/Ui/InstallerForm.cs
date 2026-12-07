@@ -87,7 +87,8 @@ namespace ScanPilotes.Ui
             try
             {
                 int dark = Theme.Dark ? 1 : 0;
-                DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+                // Windows 10 avant la version 2004 : l'attribut s'appelait 19.
+                if (DwmSetWindowAttribute(Handle, 20, ref dark, 4) != 0) DwmSetWindowAttribute(Handle, 19, ref dark, 4);
                 int caption = ColorTranslator.ToWin32(Theme.WindowBg);
                 DwmSetWindowAttribute(Handle, 35, ref caption, 4);
                 int text = ColorTranslator.ToWin32(Theme.Text);

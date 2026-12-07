@@ -169,6 +169,8 @@ namespace ScanPilotes.Installers
         internal static string Message(uint code)
         {
             if (WindowsUpdateScanner.IsNetworkError(code)) return "Pas de connexion Internet.";
+            if (WingetInstaller.IsAntivirus(code)) return WingetInstaller.AntivirusMessage;
+            if (WingetInstaller.IsPolicy(code)) return WingetInstaller.PolicyMessage;
             switch (code)
             {
                 case 0x80070070:

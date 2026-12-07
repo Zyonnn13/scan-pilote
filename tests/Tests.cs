@@ -115,6 +115,35 @@ static class Tests
         Check(!Winget.IsSafeId("x\" --override \"cmd /c calc") && !Winget.IsSafeId("a b") && !Winget.IsSafeId("a\\b")
               && !Winget.IsSafeId("") && !Winget.IsSafeId(null) && !Winget.IsSafeId("-x") && !Winget.IsSafeId("a&b"),
               "sécurité : identifiants piégés refusés");
+        // Étape 2 « pour tout le monde » : PC géré, antivirus, rapport anonyme.
+        Check(ManagedPc.Classify(true, 0, 0, null) == ManagedPc.Signal.Domain, "PC géré : domaine");
+        Check(ManagedPc.Classify(false, 1, 0, null) == ManagedPc.Signal.Entra, "PC géré : compte de travail");
+        Check(ManagedPc.Classify(false, 0, 1, "http://wsus.ecole.local:8530") == ManagedPc.Signal.Wsus, "PC géré : serveur WSUS");
+        Check(ManagedPc.Classify(false, 0, 1, "") == ManagedPc.Signal.None && ManagedPc.Classify(false, 0, 0, "http://x") == ManagedPc.Signal.None,
+              "PC géré : WSUS seulement si activé avec un serveur");
+        Check(ManagedPc.Classify(false, 0, 0, null) == ManagedPc.Signal.None, "PC personnel : rien détecté");
+        Check(WingetInstaller.IsAntivirus(0x8A15002D) && WingetInstaller.IsAntivirus(0x800700E1) && !WingetInstaller.IsAntivirus(0x8A150101),
+              "antivirus : codes reconnus");
+        Check(WingetInstaller.IsPolicy(0x800711C7) && WingetInstaller.IsPolicy(0x8A15003A) && !WingetInstaller.IsPolicy(0),
+              "réglage bloquant : codes reconnus");
+        string blockedMsg;
+        bool blockedReboot;
+        Check(!WingetInstaller.Interpret(new UpdateItem { Title = "Firefox" }, 0x8A15002D, out blockedMsg, out blockedReboot)
+              && blockedMsg.Contains("antivirus"), "antivirus : message clair");
+        Check(WindowsUpdateInstaller.Message(0x800700E2).Contains("antivirus"), "antivirus : message Windows Update");
+        string anon = Report.Anonymize(
+            "PC : Bob-PC\r\nC:\\Users\\Bob\\AppData\\Local\\x.log\r\nBob a lancé l'administrateur\r\ncontact: bob.martin@exemple.fr",
+            "bob", @"C:\Users\Bob", "BOB-PC");
+        Check(!anon.ToLowerInvariant().Contains("bob") && anon.Contains(@"C:\Users\[utilisateur]\AppData") && anon.Contains("[PC]")
+              && anon.Contains("[e-mail]"), "rapport : nom, PC et e-mail retirés");
+        Check(Report.Anonymize("Compte admin, droits administrateur", "admin", null).Contains("administrateur"),
+              "rapport : un nom court n'abîme pas les autres mots");
+        Check(Report.Anonymize("Max", "Max", null, "") == "[utilisateur]" && Report.Anonymize(null, "x", null) == "",
+              "rapport : cas limites");
+        string issue = MainForm.IssueUrl("1.7.0");
+        Check(issue.StartsWith("https://github.com/" + AppUpdate.GitHubRepo + "/issues/new?title=") && issue.Length < 2000 && !issue.Contains(" "),
+              "signalement : adresse GitHub courte et propre");
+
         Check(Winget.IsSafeName("VLC media player") && !Winget.IsSafeName("x\" --override \"y") && !Winget.IsSafeName("a\\"),
               "sécurité : noms d'applis");
         Check(LostApps.Parse("x\" --override \"cmd\tPiège") == null && LostApps.Parse("Oracle.VirtualBox\tVirtualBox") != null,

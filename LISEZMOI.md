@@ -94,6 +94,12 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - le mode « tout seul » lance une copie protégée dans `Program Files` et la tâche planifiée ne peut plus le couper en pleine installation (8 h au plus, attentes pour les jeux raccourcies).
 - À faire soi-même : garder une copie de la clé privée (`%APPDATA%\ScanPilotes-signature\cle-privee.xml`) hors du PC, et activer la double authentification sur GitHub.
 
+**Pour des inconnus** (en préparation de la diffusion à tout le monde) :
+- **PC d'entreprise ou d'école** : si le PC est rattaché à un domaine, à un compte de travail (Microsoft Entra) ou si Windows Update passe par un serveur de l'organisation (WSUS), l'app analyse seulement et n'installe rien (ni à la main, ni en mode « tout seul »). Le lien « C'est mon PC personnel » (avec confirmation, réversible dans Paramètres) lève ce blocage.
+- **Compte sans droits administrateur** : l'app prévient qu'il faut le mot de passe de la personne qui gère le PC, et propose de réessayer si Windows a été refusé.
+- **Antivirus ou réglage qui bloque une installation** : message clair au lieu d'un code d'erreur.
+- **Signaler un problème** (Paramètres, Voir le détail, écran de fin en cas d'échec) : la personne voit tout le rapport, sans son nom d'utilisateur, le nom du PC ni les adresses e-mail, puis l'ouvre en ticket GitHub (copié-collé), l'enregistre ou l'envoie par e-mail. Rien n'est envoyé tout seul.
+
 **Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 
 **Avant d'installer**, l'app crée un **point de restauration** Windows (Windows n'en garde qu'un par 24 h : le plus récent sert alors). Si une mise à jour pose problème : Démarrer → « Créer un point de restauration » → **Restauration du système**.
@@ -162,6 +168,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 | `--icone` | Icône près de l'horloge (lancée avec Windows) |
 | `--verifier` | Analyse sans fenêtre ni notification (lancée une fois par jour par l'icône) |
 | `--demo` | Fausse analyse et fausses installations, pour tester les écrans |
+| `--demo --pc-gere` | Mode démo sur un faux PC d'entreprise (écrans « analyse seulement ») |
 
 ## Design
 
@@ -215,6 +222,7 @@ src/
 │   ├── GameMode.cs               attente pendant un jeu en plein écran
 │   ├── Power.cs                  batterie
 │   ├── WhatsNew.cs               « Quoi de neuf »
+│   ├── ManagedPc.cs              PC géré par une entreprise ou une école
 │   └── Demo.cs                   mode démo (--demo)
 └── Ui/
     ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette

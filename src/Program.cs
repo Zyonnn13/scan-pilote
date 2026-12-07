@@ -44,6 +44,7 @@ namespace ScanPilotes
         {
             Web.Init();
             Demo.Enabled = args.Contains(Demo.Arg);
+            ManagedPc.DemoManaged = Demo.Enabled && args.Contains(ManagedPc.DemoArg);
             AppDomain.CurrentDomain.UnhandledException += (s, e) =>
             {
                 var ex = e.ExceptionObject as Exception;
@@ -187,6 +188,36 @@ namespace ScanPilotes
             }
         }
 
+        [System.Runtime.InteropServices.DllImport("advapi32.dll", SetLastError = true)]
+        static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int length, out int returned);
+
+        const int TokenElevationTypeClass = 18, TokenElevationTypeDefault = 1;
+
+        /// <summary>
+        /// Compte « standard » (pas administrateur) : pour installer, Windows demande le mot de passe
+        /// d'un autre compte, pas juste « Oui ». (Un administrateur sans droits élevés a le type « limité ».)
+        /// </summary>
+        public static bool IsStandardUser
+        {
+            get
+            {
+                if (IsAdmin) return false;
+                try
+                {
+                    using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+                    {
+                        int type, size;
+                        if (!GetTokenInformation(id.Token, TokenElevationTypeClass, out type, 4, out size)) return false;
+                        return type == TokenElevationTypeDefault;
+                    }
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
         /// <summary>
         /// Relance l'app en administrateur pour installer le résultat de cette analyse.
         /// Faux si l'utilisateur a refusé (ou si Windows n'a pas pu la relancer).
@@ -247,6 +278,11 @@ namespace ScanPilotes
         {
             Log.Write("Mode automatique : début" + (IsAdmin ? "" : " (sans droits admin : simple rappel)"));
             if (!IsAdmin) return RunReminder();
+            if (ManagedPc.IsManaged)
+            {
+                Log.Write("Mode automatique : PC géré par une organisation, pas d’installation (simple rappel)");
+                return RunReminder();
+            }
 
             // Portable sur batterie faible : pas d'installation (une coupure au milieu peut tout abîmer), juste le rappel.
             int? battery = Power.OnBattery();

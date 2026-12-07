@@ -52,6 +52,13 @@ namespace ScanPilotes.Ui
         /// <param name="screen">L'écran à redessiner après (détail ou paramètres).</param>
         void SetAutoMode(bool on, Action screen)
         {
+            if (on && ManagedPc.IsManaged)
+            {
+                MessageBox.Show(this, "Ce PC est géré par une organisation" + Nbsp + ": Scan Pilotes n’installe rien tout seul dessus. " +
+                                "Si c’est votre PC personnel, indiquez-le dans Paramètres.",
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             if (on)
             {
                 DialogResult answer = MessageBox.Show(this,
@@ -179,20 +186,88 @@ namespace ScanPilotes.Ui
 
         string ReportText()
         {
-            return Report.Build(_scan)
+            string head = _scan != null ? Report.Build(_scan)
+                : "Rapport Scan Pilotes – " + DateTime.Now.ToString("dd/MM/yyyy HH:mm") + Environment.NewLine
+                  + "Version  : Scan Pilotes " + AppUpdate.Current.ToString(3) + Environment.NewLine
+                  + "(pas d’analyse dans cette session)" + Environment.NewLine;
+            return head
                 + Environment.NewLine + "Journal (dernières lignes)" + Environment.NewLine
                 + "--------------------------" + Environment.NewLine + Log.Tail(6000);
+        }
+
+        /// <summary>Le rapport sans le nom d'utilisateur, le nom du PC ni les adresses e-mail.</summary>
+        string AnonymousReportText()
+        {
+            return Report.Anonymize(ReportText(), Environment.UserName,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.MachineName);
+        }
+
+        const string IssueTitle = "Problème avec Scan Pilotes";
+
+        /// <summary>Adresse d'un nouveau ticket GitHub, pré-rempli (le rapport lui-même est collé à la main : trop long pour une adresse).</summary>
+        internal static string IssueUrl(string version)
+        {
+            string body = "**Ce qui s’est passé :**\n\n\n**Rapport de Scan Pilotes** (collez-le ici avec Ctrl + V) :\n\n";
+            return "https://github.com/" + AppUpdate.GitHubRepo + "/issues/new?title=" + Uri.EscapeDataString(IssueTitle + " (" + version + ")")
+                 + "&body=" + Uri.EscapeDataString(body);
+        }
+
+        /// <summary>
+        /// « Signaler un problème » : la personne voit exactement le rapport (sans son nom ni celui du PC),
+        /// puis choisit de l'ouvrir sur GitHub, de l'enregistrer ou de l'envoyer par e-mail. Rien n'est envoyé tout seul.
+        /// </summary>
+        void ShowReportProblem(Action back)
+        {
+            _redraw = () => ShowReportProblem(back);
+            string report = AnonymousReportText();
+            var header = new Control[]
+            {
+                Links(new LinkButton("Retour", back, true), true),
+                Gap(Txt("Signaler un problème", Theme.Title, Theme.Text, false), 4),
+            };
+            TextBlock intro = Txt("Voici exactement ce qui sera envoyé. Votre nom d’utilisateur et le nom du PC ont été retirés. " +
+                                  "Le rapport s’ouvre sur GitHub (un compte gratuit est nécessaire)" + Nbsp + "; sans compte, enregistrez-le ou envoyez-le par e-mail.",
+                                  Theme.Body, Theme.TextSecondary, false);
+            intro.MaxTextWidth = Theme.Px(520);
+            TextBlock preview = Txt(report, Theme.Caption, Theme.TextSecondary, false);
+            _sidebar.SetLinks();
+            SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
+                new Control[] { Gap(intro, 8), Gap(preview, 16) }, 0, false,
+                Bar(Primary("Ouvrir sur GitHub", () => OpenIssue(report)),
+                    new LinkButton("Envoyer par e-mail", () => EmailReport(report), false),
+                    new LinkButton("Enregistrer le rapport", () => SaveReport(report), false)));
+        }
+
+        void OpenIssue(string report)
+        {
+            try
+            {
+                Clipboard.SetText(report);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("copie du rapport", ex);
+                MessageBox.Show(this, "Le rapport n’a pas pu être copié. Utilisez « Enregistrer le rapport ».",
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            MessageBox.Show(this,
+                "Le rapport est copié.\n\nGitHub va s’ouvrir" + Nbsp + ": connectez-vous (compte gratuit), décrivez ce qui s’est passé, " +
+                "collez le rapport à l’endroit indiqué (Ctrl + V), puis cliquez sur « Create ».",
+                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Log.Write("Signalement : ouverture d’un ticket GitHub");
+            OpenLink(IssueUrl(AppUpdate.Current.ToString(3)));
         }
 
         /// <summary>
         /// Pour demander de l'aide : le rapport est copié, et un nouvel e-mail s'ouvre (on colle le rapport dedans).
         /// Un lien « mailto » ne peut pas joindre de fichier, d'où le copier-coller.
         /// </summary>
-        void EmailReport()
+        void EmailReport(string report)
         {
             try
             {
-                Clipboard.SetText(ReportText());
+                Clipboard.SetText(report);
                 MessageBox.Show(this,
                     "Le rapport est copié.\n\nUn nouvel e-mail va s’ouvrir : écris l’adresse de la personne qui t’aide, " +
                     "clique dans le message et colle le rapport (Ctrl + V).",
@@ -210,10 +285,14 @@ namespace ScanPilotes.Ui
 
         void SaveReport()
         {
+            SaveReport(ReportText());
+        }
+
+        void SaveReport(string text)
+        {
             try
             {
                 string path = Report.DefaultPath();
-                string text = ReportText();
                 File.WriteAllText(path, text, new UTF8Encoding(true));
                 MessageBox.Show(this,
                     "Rapport enregistré sur le Bureau" + Nbsp + ": " + Path.GetFileName(path) +

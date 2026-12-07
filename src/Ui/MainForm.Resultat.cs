@@ -79,7 +79,15 @@ namespace ScanPilotes.Ui
 
             // Choix des mises à jour : toutes cochées par défaut, « Choisir » montre la liste.
             int selected = auto.Count(i => i.Selected);
-            if (auto.Count > 0)
+            bool managed = ManagedPc.IsManaged;
+            if (auto.Count > 0 && managed)
+            {
+                // PC d'entreprise ou d'école : on montre seulement ce qui manque.
+                body.Add(Gap(new NoteRow("Ce PC est géré par une organisation" + Nbsp + ": Scan Pilotes n’installe rien. " +
+                                         "Montrez ce résultat à son service informatique.",
+                                         "Enregistrer un rapport", SaveReport), 16));
+            }
+            else if (auto.Count > 0)
             {
                 body.Add(Gap(new NoteRow(
                     selected == auto.Count ? Plural(auto.Count, "mise à jour sera installée.", "mises à jour seront installées.")
@@ -91,7 +99,7 @@ namespace ScanPilotes.Ui
             if (clean) body.Add(Gap(ReminderToggle(), 20));
 
             RoundButton primary;
-            if (auto.Count == 0) primary = Primary("Fermer", Close);
+            if (auto.Count == 0 || managed) primary = Primary("Fermer", Close);
             else if (selected == auto.Count) primary = Primary("Tout mettre à jour", StartInstall);
             else primary = Primary("Mettre à jour (" + selected + ")", StartInstall);
             SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,

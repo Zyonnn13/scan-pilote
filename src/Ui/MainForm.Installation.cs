@@ -26,6 +26,20 @@ namespace ScanPilotes.Ui
             StartInstall(null, false);
         }
 
+        /// <summary>
+        /// Compte sans droits administrateur : explique qu'il faut le mot de passe de la personne qui gère le PC.
+        /// Vrai : on (re)demande à Windows. <paramref name="refused"/> : Windows a déjà été refusé une fois.
+        /// </summary>
+        bool AdminPasswordNeeded(bool refused)
+        {
+            string text = (refused ? "Le mot de passe n’a pas été donné, rien n’a été installé.\n\n" : "") +
+                "Votre compte ne peut pas installer de mises à jour. Windows va demander le mot de passe d’un compte administrateur" + Nbsp + ": " +
+                "demandez à la personne qui gère ce PC de le taper.";
+            DialogResult answer = MessageBox.Show(this, text, "Un mot de passe administrateur est nécessaire",
+                refused ? MessageBoxButtons.RetryCancel : MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+            return answer == DialogResult.Retry || answer == DialogResult.OK;
+        }
+
         /// <param name="retry">Null : installer ce qui est coché. Sinon : les échecs à réessayer (écran de fin).</param>
         /// <param name="fromRelaunch">App relancée en administrateur : la question de la batterie a déjà été posée.</param>
         void StartInstall(List<UpdateItem> retry, bool fromRelaunch)
@@ -35,17 +49,30 @@ namespace ScanPilotes.Ui
                 MessageBox.Show(this, "Coche au moins une mise à jour à installer.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            if (ManagedPc.IsManaged)
+            {
+                Log.Write("Installation refusée : PC géré par une organisation");
+                return;
+            }
             if (!fromRelaunch && !BatteryOk()) return;
 
             // Windows ne permet d'installer qu'avec l'autorisation administrateur : l'app se relance avec,
             // en gardant le résultat de l'analyse (la fenêtre « Oui / Non » de Windows apparaît ici).
             if (!Program.IsAdmin && !Demo.Enabled)
             {
-                if (Program.RelaunchElevatedToInstall(_scan, Location))
+                // Compte standard : Windows demandera le mot de passe d'un administrateur, on prévient avant.
+                bool standard = Program.IsStandardUser;
+                if (standard && !AdminPasswordNeeded(false)) return;
+                while (true)
                 {
-                    Close();
-                    return;
+                    if (Program.RelaunchElevatedToInstall(_scan, Location))
+                    {
+                        Close();
+                        return;
+                    }
+                    if (!standard || !AdminPasswordNeeded(true)) break;
                 }
+                if (standard) return;
                 MessageBox.Show(this,
                     "Pour installer les mises à jour, Windows demande ton accord." +
                     "\n\nClique sur « Tout mettre à jour », puis sur « Oui » dans la fenêtre de Windows.",
@@ -417,6 +444,8 @@ namespace ScanPilotes.Ui
                                                              : " ne pourront pas être mises à jour par Scan Pilotes : à la prochaine analyse, elles passeront")
                                      + " dans « À faire toi-même », avec ce qu’il faut faire.",
                                      Theme.Body, Theme.TextSecondary, false), 10));
+                body.Add(Gap(new NoteRow("Un échec que vous ne comprenez pas" + Nbsp + "? Signalez-le pour aider à corriger Scan Pilotes.",
+                                         "Signaler un problème", () => ShowReportProblem(ShowDone)), 14));
             }
             if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
             body.Add(Gap(ReminderToggle(), 20));

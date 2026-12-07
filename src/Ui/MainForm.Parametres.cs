@@ -97,9 +97,19 @@ namespace ScanPilotes.Ui
                     Settings.TrayIcon = on;
                     TrayApp.Sync();
                 }, again),
+                Row("Signaler un problème", "Envoyer un rapport à l’auteur de Scan Pilotes", "Signaler", () => ShowReportProblem(() => ShowSettings(back))),
                 Row("Historique", "Les mises à jour installées par Scan Pilotes", "Ouvrir", () => OpenLink(History.FilePath)),
                 Row("Journal", "Pour dépanner en cas de problème", "Ouvrir", () => OpenLink(Log.FilePath)),
             };
+            if (ManagedPc.Detected != ManagedPc.Signal.None)
+                app.Add(Row("PC géré par une organisation",
+                    Settings.PersonalPc ? "Vous avez indiqué que c’est votre PC personnel : Scan Pilotes installe" : "Scan Pilotes analyse seulement, sans rien installer",
+                    Settings.PersonalPc ? "Analyser seulement" : "C’est mon PC personnel", () =>
+                    {
+                        if (Settings.PersonalPc) Settings.PersonalPc = false;
+                        else ClaimPersonalPc();
+                        again();
+                    }));
             if (Installation.IsInstalled && !Demo.Enabled)
                 app.Add(Row("Désinstaller Scan Pilotes", "Retire l’app, ses raccourcis, le rappel et ses réglages", "Désinstaller", UninstallFromSettings));
             AddSection(body, "Scan Pilotes", null, app);

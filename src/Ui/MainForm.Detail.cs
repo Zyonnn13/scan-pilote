@@ -102,7 +102,7 @@ namespace ScanPilotes.Ui
             {
                 SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
                     body.ToArray(), 0, false,
-                    Bar(Wide("Enregistrer un rapport sur le Bureau", SaveReport), new LinkButton("Envoyer par e-mail", EmailReport, false)));
+                    Bar(Wide("Enregistrer un rapport sur le Bureau", SaveReport), new LinkButton("Signaler un problème", () => ShowReportProblem(() => ShowDetail(back)), false)));
             }
             finally
             {

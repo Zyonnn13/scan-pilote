@@ -26,6 +26,11 @@ namespace ScanPilotes.Ui
             _redraw = ShowHome;
             Nav(0, new LinkButton("Comment ça marche" + Nbsp + "?", () => ShowTutorial(0), false),
                    new LinkButton("Paramètres", () => ShowSettings(ShowHome), false));
+            if (ManagedPc.IsManaged)
+            {
+                ShowManagedHome();
+                return;
+            }
             PcState last = PcState.Load();
             TextBlock intro = Txt("Scan Pilotes vérifie Windows, les pilotes et tes applications, puis installe ce qui manque. " +
                                   "Ça prend en général 1 à 3 minutes.", Theme.Intro, Theme.TextSecondary, false);
@@ -64,6 +69,41 @@ namespace ScanPilotes.Ui
 
             SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(last != null ? 32 : 40), false,
                 Bar(Primary(last != null ? "Vérifier maintenant" : "Analyser mon PC", StartScan)));
+        }
+
+        /// <summary>Accueil d'un PC d'entreprise ou d'école : analyse seulement, rien n'est installé.</summary>
+        void ShowManagedHome()
+        {
+            TextBlock intro = Txt("Il semble appartenir à une entreprise ou une école : ses mises à jour sont gérées par son service informatique. " +
+                                  "Scan Pilotes peut l’analyser, mais n’installera rien pour ne pas gêner leurs réglages.",
+                                  Theme.Intro, Theme.TextSecondary, false);
+            intro.MaxTextWidth = Theme.Px(480);
+            var sign = new NoteRow("Signe détecté" + Nbsp + ": " + ManagedPc.Describe(ManagedPc.Detected) + ".", null, null);
+
+            SetScreen(null, Padding.Empty,
+                new Control[]
+                {
+                    Txt("Ce PC est géré par une organisation", Theme.Title, Theme.Text, false),
+                    Gap(intro, 10),
+                    Gap(sign, 20),
+                },
+                Theme.Px(40), false,
+                Bar(Primary("Analyser seulement", StartScan), new LinkButton("C’est mon PC personnel", ClaimPersonalPc, false)));
+        }
+
+        /// <summary>« C'est mon PC personnel » : après confirmation, Scan Pilotes installe comme d'habitude.</summary>
+        void ClaimPersonalPc()
+        {
+            DialogResult answer = MessageBox.Show(this,
+                "Ce PC vous appartient vraiment" + Nbsp + "?\n\n" +
+                "Sur un PC d’entreprise ou d’école, installer des mises à jour soi-même peut gêner le service informatique " +
+                "(et c’est souvent interdit). Continuez seulement si ce PC est le vôtre.\n\n" +
+                "Vous pourrez changer d’avis dans Paramètres.",
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+            Settings.PersonalPc = true;
+            Log.Write("PC géré : l’utilisateur indique que c’est son PC personnel");
+            if (_redraw != null) _redraw();
         }
 
         /// <summary>Barre de gauche : étape en cours (-1 = aucune) et liens en bas.</summary>
