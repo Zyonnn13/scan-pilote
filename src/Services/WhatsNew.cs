@@ -14,11 +14,10 @@ namespace ScanPilotes.Services
             {
                 return new[]
                 {
-                    L.T("Scan Pilotes existe maintenant en anglais (Paramètres → Langue)."),
-                    L.T("Sur un PC d’entreprise ou d’école, l’app analyse sans rien installer."),
-                    L.T("Un compte sans droits administrateur est guidé pas à pas."),
-                    L.T("Messages plus clairs quand un antivirus bloque une installation."),
-                    L.T("Nouveau : « Signaler un problème », avec un rapport sans votre nom."),
+                    L.T("Nouveau look : un bandeau de couleur montre tout de suite l’état de votre PC."),
+                    L.T("L’accueil va droit au but : la note du PC et un grand bouton pour le vérifier."),
+                    L.T("« Tout mettre à jour » est maintenant juste à côté du résultat."),
+                    L.T("Les échecs et les choses à faire vous-même s’affichent plus calmement."),
                 };
             }
         }

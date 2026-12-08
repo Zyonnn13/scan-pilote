@@ -322,11 +322,10 @@ namespace ScanPilotes.Services
             { "C’est fini !", "All done!" },
             { "Redémarrez le PC si l’app vous le demande. Ensuite, elle vous prévient chaque semaine s’il y a du nouveau.", "Restart the PC if the app asks you to. After that, it lets you know every week if there's anything new." },
             // ── WhatsNew.cs ──
-            { "Scan Pilotes existe maintenant en anglais (Paramètres → Langue).", "Scan Pilotes is now available in English (Settings → Language)." },
-            { "Sur un PC d’entreprise ou d’école, l’app analyse sans rien installer.", "On a work or school PC, the app scans without installing anything." },
-            { "Un compte sans droits administrateur est guidé pas à pas.", "An account without administrator rights is guided step by step." },
-            { "Messages plus clairs quand un antivirus bloque une installation.", "Clearer messages when an antivirus blocks an installation." },
-            { "Nouveau : « Signaler un problème », avec un rapport sans votre nom.", "New: \"Report a problem\", with a report that leaves out your name." },
+            { "Nouveau look : un bandeau de couleur montre tout de suite l’état de votre PC.", "New look: a coloured banner shows your PC's state at a glance." },
+            { "L’accueil va droit au but : la note du PC et un grand bouton pour le vérifier.", "The home screen gets straight to the point: your PC's score and a big button to check it." },
+            { "« Tout mettre à jour » est maintenant juste à côté du résultat.", "\"Update everything\" now sits right next to the result." },
+            { "Les échecs et les choses à faire vous-même s’affichent plus calmement.", "Failures and things to do yourself are shown more calmly." },
             { "Nouveau dans Scan Pilotes {0}", "New in Scan Pilotes {0}" },
             // ── WindowsFailures.cs ──
             { "Installer « {0} » avec Windows Update", "Install \"{0}\" with Windows Update" },
