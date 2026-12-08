@@ -272,28 +272,6 @@ namespace ScanPilotes.Ui
 
         // ───────────────────────────── Écran 5 : terminé ─────────────────────────────
 
-        /// <summary>Bilan en tuiles : installées, échecs, et la note de santé (avec ce qu'elle a gagné).</summary>
-        Control SummaryTiles(InstallSummary s)
-        {
-            var done = new TileInfo { Label = L.T("Installées"), Icon = OutlineIcon.Download, Checked = true };
-            done.Value = s.Succeeded == 0 ? L.T("Aucune") : s.Succeeded.ToString();
-            done.ValueColor = s.Succeeded == 0 ? Theme.TextSecondary : Theme.GreenText;
-            done.Status = s.Succeeded == 0 ? StatusIcon.None : StatusIcon.Done;
-
-            var failed = new TileInfo { Label = L.T("Échecs"), Icon = OutlineIcon.Info, Checked = true };
-            failed.Value = s.Failed == 0 ? L.T("Aucun") : s.Failed.ToString();
-            failed.ValueColor = s.Failed == 0 ? Theme.GreenText : Theme.RedText;
-            failed.Status = s.Failed == 0 ? StatusIcon.Done : StatusIcon.Failed;
-
-            int score = PcState.From(_scan).Score;
-            int gain = _scoreAtScan >= 0 ? score - _scoreAtScan : 0;
-            var health = new TileInfo { Label = L.T("Santé du PC"), Icon = OutlineIcon.Shield, Checked = true };
-            health.Value = score + "/100" + (gain > 0 ? "  (+" + gain + ")" : "");
-            health.ValueColor = ScoreRing.TextColorFor(score);
-            health.Status = StatusIcon.None;
-            return new TileRow(done, failed, health);
-        }
-
         void ShowDone()
         {
             _redraw = ShowDone;
@@ -316,51 +294,52 @@ namespace ScanPilotes.Ui
                     + L.Plural(s.Failed, "n’a pas pu s’installer.", "n’ont pas pu s’installer.");
             }
 
-            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
-            subBlock.MaxTextWidth = Theme.Px(480);
             Nav(3, new LinkButton(L.T("Voir le détail"), () => ShowDetail(ShowDone), false),
                    new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowDone), false));
+
+            // Bandeau vert avec la coche dès qu'au moins une mise à jour s'est installée ; les échecs sont dessous, sans « ! ».
+            int score = PcState.From(_scan).Score;
+            bool good = s.Failed == 0 || s.Succeeded > 0;
+            Control visual;
+            if (good)
+            {
+                var check = new CheckAnimation(104, !_instant);
+                check.Confetti = true;
+                visual = check;
+            }
+            else
+            {
+                var ring = new ScoreRing(score, 104, !_instant);
+                ring.TrackColor = MoodColors.For(Mood.Todo).Track;
+                visual = ring;
+            }
             var body = new List<Control>
             {
-                s.Failed == 0 ? (Control)new CheckAnimation(56, !_instant) : new BadgeIcon(HeaderBadge.Almost, 48),
-                Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
-                Gap(subBlock, 6),
-                Gap(SummaryTiles(s), 20),
+                new HeroBanner(good ? Mood.Good : Mood.Todo, visual, title, sub,
+                               good ? new ScorePill(score, _scoreAtScan) : null, null),
             };
 
             // Prévenir : Windows redémarre de lui-même pour finir les mises à jour si on ne le fait pas.
             if (reboot)
-                body.Add(Gap(new InfoBanner(L.T("Un redémarrage est nécessaire. Sinon, Windows peut redémarrer tout seul (souvent la nuit ou en dehors de vos heures d’activité) : enregistrez votre travail.")), 16));
+                body.Add(Gap(new SoftCard(OutlineIcon.Power, L.T("Un redémarrage termine l’installation"),
+                    L.T("Sinon, Windows peut redémarrer tout seul (souvent la nuit ou en dehors de vos heures d’activité) : enregistrez votre travail."),
+                    null, null), 16));
             if (_restartBlocked)
                 body.Add(Gap(new InfoBanner(L.T("Un programme a voulu redémarrer le PC pendant l’installation : Scan Pilotes l’en a empêché.")), 10));
 
             if (failed.Count > 0)
             {
-                var card = new CardBox();
-                bool first = true;
-                foreach (UpdateItem item in failed)
-                {
-                    var row = new InstallRow(item.Title, item);
-                    row.TopLine = !first;
-                    row.SetState(ItemState.Failed, item.StateText);
-                    card.Controls.Add(row);
-                    first = false;
-                }
-                body.Add(Gap(card, 20));
-
                 // « Réessayer » tout de suite (les applis ouvertes seront fermées, après accord).
                 int retryable = failed.Count(i => !i.Permanent);
-                if (retryable > 0)
-                {
-                    var retry = new RoundButton(retryable == failed.Count ? L.T("Réessayer") : L.F("Réessayer ({0})", retryable), ButtonKind.Secondary);
-                    retry.LeftAligned = true;
-                    retry.Margin = Padding.Empty;
-                    retry.Click += delegate { RetryFailed(); };
-                    body.Add(Gap(retry, 12));
-                    if (reboot)
-                        body.Add(Gap(Txt(L.T("Si cela échoue encore, redémarrez votre PC, puis relancez Scan Pilotes."),
-                                         Theme.Body, Theme.TextSecondary, false), 8));
-                }
+                string names = string.Join(", ", failed.Select(i => L.F("« {0} »", i.Title)));
+                body.Add(Gap(new SoftCard(OutlineIcon.Retry,
+                    L.Plural(failed.Count, "mise à jour n’a pas pu s’installer", "mises à jour n’ont pas pu s’installer"),
+                    names + (retryable > 0 ? "\n" + L.T("Pas d’inquiétude : vous pouvez réessayer maintenant, sinon elles seront reproposées à la prochaine analyse.") : ""),
+                    retryable == 0 ? null : retryable == failed.Count ? L.T("Réessayer") : L.F("Réessayer ({0})", retryable),
+                    RetryFailed), 12));
+                if (retryable > 0 && reboot)
+                    body.Add(Gap(Txt(L.T("Si cela échoue encore, redémarrez votre PC, puis relancez Scan Pilotes."),
+                                     Theme.Body, Theme.TextSecondary, false), 8));
                 List<string> permanent = failed.Where(i => i.Permanent).Select(i => L.F("« {0} »", i.Title)).ToList();
                 if (permanent.Count > 0)
                     body.Add(Gap(Txt(string.Join(", ", permanent)
@@ -370,10 +349,10 @@ namespace ScanPilotes.Ui
                 body.Add(Gap(new NoteRow(L.T("Un échec que vous ne comprenez pas ? Signalez-le pour aider à corriger Scan Pilotes."),
                                          L.T("Signaler un problème"), () => ShowReportProblem(ShowDone)), 14));
             }
-            if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+            AddTodos(body, todos, ShowDone);
             body.Add(Gap(ReminderToggle(), 20));
 
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), false,
                 Bar(reboot ? Primary(L.T("Redémarrer maintenant"), AskRestart) : Primary(L.T("Fermer"), Close),
                     reboot ? new LinkButton(L.T("Plus tard"), Close, false) : new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
         }

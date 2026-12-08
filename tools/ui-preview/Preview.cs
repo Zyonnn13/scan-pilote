@@ -43,6 +43,9 @@ static class Preview
             switch (screen)
             {
                 case "home": break;
+                case "analyse":   // vraie analyse (lecture seule : rien n'est installé)
+                    typeof(MainForm).GetMethod("StartScan", F).Invoke(form, null);
+                    break;
                 case "tuto1": case "tuto2": case "tuto3": case "tuto4": case "tuto5": case "tuto6":
                     typeof(MainForm).GetMethod("ShowTutorial", F).Invoke(form, new object[] { screen[4] - '1' });
                     break;

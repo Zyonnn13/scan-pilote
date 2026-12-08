@@ -41,6 +41,8 @@ namespace ScanPilotes.Ui
         AppUpdateInfo _update;
         bool? _reminderOn;
         bool _choosing;
+        /// <summary>La liste des « choses à faire vous-même » est dépliée.</summary>
+        bool _todosOpen;
         /// <summary>Un redémarrage a été refusé ou annulé pendant l'installation (on le dit sur l'écran de fin).</summary>
         bool _restartBlocked;
 

@@ -1,5 +1,5 @@
 ﻿# Opens one screen of the app with fake data (nothing is scanned or installed).
-# Usage:  .\tools\ui-preview\preview.ps1 [home|tuto1..tuto6|b|c|d|install|done|detail] [dark] [contraste] [texte150] [en]
+# Usage:  .\tools\ui-preview\preview.ps1 [home|analyse|tuto1..tuto6|b|c|d|install|done|detail] [dark] [contraste] [texte150] [en]
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

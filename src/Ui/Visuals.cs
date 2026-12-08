@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -18,12 +18,11 @@ namespace ScanPilotes.Ui
     {
         const int Delay = 180, Duration = 800;
         readonly int _score, _size;
-        readonly string _caption, _verdict;   // traduits une fois (pas à chaque image de l'animation)
         readonly Timer _timer;
         DateTime _start;
         float _shown;
-        /// <summary>Texte « Santé du PC / Très bonne » à droite de l'anneau.</summary>
-        public bool ShowLabel;
+        /// <summary>Couleur du fond de l'anneau (vide : la couleur habituelle ; blanc dans les bandeaux).</summary>
+        public Color TrackColor = Color.Empty;
 
         public static string Verdict(int score)
         {
@@ -35,11 +34,9 @@ namespace ScanPilotes.Ui
         {
             _score = Math.Max(0, Math.Min(100, score));
             _size = Px(size);
-            _caption = L.T("Santé du PC");
-            _verdict = Verdict(_score);
             Height = _size;
             AccessibleRole = AccessibleRole.Graphic;
-            AccessibleName = L.F("Santé du PC : {0} sur 100, {1}", _score, _verdict.ToLowerInvariant());
+            AccessibleName = L.F("Santé du PC : {0} sur 100, {1}", _score, Verdict(_score).ToLowerInvariant());
             if (animate && Theme.Animations)
             {
                 _timer = new Timer();
@@ -67,9 +64,7 @@ namespace ScanPilotes.Ui
 
         public int PreferredWidth(int available)
         {
-            if (!ShowLabel) return _size;
-            int text = Math.Max(Measure(_caption, Theme.Caption).Width, Measure(_verdict, Theme.Section).Width);
-            return Math.Min(available, _size + Px(14) + text + Px(4));
+            return _size;
         }
 
         public bool AlignLeft { get { return true; } }
@@ -98,23 +93,15 @@ namespace ScanPilotes.Ui
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            Graphics g = e.Graphics;
-            Draw(g, new RectangleF(0, 0, _size, _size), _score, _shown);
-            if (!ShowLabel) return;
-            int x = _size + Px(14), w = Width - x;
-            int h = Theme.Caption.Height + Px(2) + Theme.Section.Height;
-            int y = (Height - h) / 2;
-            DrawText(g, _caption, Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), Theme.TextSecondary, OneLine);
-            y += Theme.Caption.Height + Px(2);
-            DrawText(g, _verdict, Theme.Section, new Rectangle(x, y, w, Theme.Section.Height), TextColorFor(_score), OneLine);
+            Draw(e.Graphics, new RectangleF(0, 0, _size, _size), _score, _shown, TrackColor);
         }
 
-        public static void Draw(Graphics g, RectangleF box, int score, float shown)
+        public static void Draw(Graphics g, RectangleF box, int score, float shown, Color trackColor = default(Color))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float stroke = Math.Max(3f, box.Width * 0.09f);
             RectangleF r = RectangleF.Inflate(box, -stroke / 2 - 1, -stroke / 2 - 1);
-            using (var track = new Pen(Theme.Track, stroke)) g.DrawEllipse(track, r);
+            using (var track = new Pen(trackColor.IsEmpty ? Theme.Track : trackColor, stroke)) g.DrawEllipse(track, r);
             if (shown > 0.5f)
                 using (var arc = new Pen(ColorFor(score), stroke))
                 {
@@ -155,6 +142,8 @@ namespace ScanPilotes.Ui
         readonly Timer _timer;
         DateTime _start;
         float _t;
+        /// <summary>Petits confettis autour de la coche (bandeau de l'écran de fin) : la coche est alors plus petite.</summary>
+        public bool Confetti;
 
         public CheckAnimation(int size, bool animate)
         {
@@ -196,17 +185,21 @@ namespace ScanPilotes.Ui
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            // Avec les confettis, la coche occupe 70 % de la place, au centre.
+            float size = Confetti ? _size * 0.7f : _size, off = (_size - size) / 2f;
             // Le rond grossit (avec un léger rebond) pendant les 45 premiers %, puis la coche se dessine.
             float grow = Math.Min(1, _t / 0.45f);
             float scale = grow >= 1 ? 1 : (float)(1 + 1.7 * Math.Pow(grow - 1, 3) + 0.7 * Math.Pow(grow - 1, 2));
-            float d = _size * Math.Max(0, scale);
+            float d = size * Math.Max(0, scale);
             if (d > 1)
                 using (var b = new SolidBrush(Theme.Green))
                     g.FillEllipse(b, (_size - d) / 2f, (_size - d) / 2f, d, d);
 
             float draw = Math.Max(0, Math.Min(1, (_t - 0.4f) / 0.6f));
             if (draw <= 0) return;
-            float k = _size / 24f;
+            if (Confetti && !Theme.HighContrast) DrawConfetti(g, draw);
+            float k = size / 24f;
+            g.TranslateTransform(off, off);
             var pts = new[] { new PointF(7.2f * k, 12.4f * k), new PointF(10.6f * k, 15.8f * k), new PointF(17 * k, 9 * k) };
             float l1 = Distance(pts[0], pts[1]), l2 = Distance(pts[1], pts[2]);
             float len = (l1 + l2) * draw;
@@ -226,6 +219,22 @@ namespace ScanPilotes.Ui
             }
         }
 
+        /// <summary>Points jaunes et bleus qui s'écartent un peu de la coche en apparaissant.</summary>
+        void DrawConfetti(Graphics g, float t)
+        {
+            float k = _size / 108f, spread = 0.6f + 0.4f * t;
+            int alpha = (int)(255 * Math.Min(1, t * 2));
+            var dots = new[] { new { X = 14f, Y = 24f, R = 4f, Yellow = true }, new { X = 94f, Y = 18f, R = 3f, Yellow = false },
+                               new { X = 96f, Y = 86f, R = 4f, Yellow = true }, new { X = 12f, Y = 88f, R = 3f, Yellow = false },
+                               new { X = 54f, Y = 6f, R = 2.5f, Yellow = true } };
+            foreach (var d in dots)
+            {
+                float x = 54 + (d.X - 54) * spread, y = 54 + (d.Y - 54) * spread;
+                Color c = d.Yellow ? Color.FromArgb(alpha, 0xF2, 0xB5, 0x44) : Color.FromArgb(alpha, Theme.Accent);
+                using (var b = new SolidBrush(c)) g.FillEllipse(b, (x - d.R) * k, (y - d.R) * k, 2 * d.R * k, 2 * d.R * k);
+            }
+        }
+
         static float Distance(PointF a, PointF b)
         {
             return (float)Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
@@ -240,211 +249,6 @@ namespace ScanPilotes.Ui
         {
             if (disposing && _timer != null) _timer.Dispose();
             base.Dispose(disposing);
-        }
-    }
-
-    // ───────────────────────────── Accueil ─────────────────────────────
-
-    /// <summary>Carte « État de ton PC » de l'accueil : note, nom du PC, dernière vérification, ce qu'il reste à faire.</summary>
-    class PcStateCard : Part, IMeasurable
-    {
-        readonly PcState _state;
-        readonly ScoreRing _ring;
-        readonly string _when, _status;
-        readonly Color _whenColor, _statusColor;
-
-        public PcStateCard(PcState state)
-        {
-            _state = state;
-            _ring = new ScoreRing(state.Score, 64, true);
-            _ring.Fill = Theme.Surface;
-            Controls.Add(_ring);
-
-            DateTime now = DateTime.Now;
-            bool old = state.IsOld(now);
-            _when = L.F(old ? "Dernière vérification : {0}, relancez une analyse" : "Dernière vérification : {0}", PcState.Ago(state.Date, now));
-            _whenColor = old ? Theme.OrangeText : Theme.TextSecondary;
-            if (state.Security > 0)
-            {
-                _status = L.Plural(state.Security, "problème de sécurité", "problèmes de sécurité");
-                _statusColor = Theme.RedText;
-            }
-            else if (state.Updates > 0)
-            {
-                _status = L.Plural(state.Updates, "mise à jour à faire", "mises à jour à faire");
-                _statusColor = Theme.OrangeText;
-            }
-            else if (state.Todos > 0)
-            {
-                _status = L.Plural(state.Todos, "chose à faire vous-même", "choses à faire vous-même");
-                _statusColor = Theme.OrangeText;
-            }
-            else
-            {
-                _status = L.T("Tout est à jour");
-                _statusColor = Theme.GreenText;
-            }
-            AccessibleRole = AccessibleRole.StaticText;
-            AccessibleName = L.F("État de votre PC, {0}. Santé : {1} sur 100. {2}. {3}.", state.PcName, state.Score, _when, _status);
-        }
-
-        int Pad { get { return Px(16); } }
-        int TextX { get { return Pad + Px(64) + Px(16); } }
-
-        int TextHeight
-        {
-            get { return Theme.ItemTitle.Height + Px(4) + Theme.Caption.Height + Px(6) + Theme.Body.Height; }
-        }
-
-        public int MeasureHeight(int width)
-        {
-            return 2 * Pad + Math.Max(Px(64), TextHeight);
-        }
-
-        protected override void OnLayout(LayoutEventArgs e)
-        {
-            base.OnLayout(e);
-            _ring.SetBounds(Pad, (Height - Px(64)) / 2, Px(64), Px(64));
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.Clear(Back);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath path = Theme.RoundRect(new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f), Px(8)))
-            {
-                using (var b = new SolidBrush(Theme.Surface)) g.FillPath(b, path);
-                using (var p = new Pen(Theme.Border)) g.DrawPath(p, path);
-            }
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            int x = TextX, w = Width - x - Pad;
-            int y = (Height - TextHeight) / 2;
-            // « Nom du PC · santé moyenne »
-            string health = L.F("santé {0}", ScoreRing.Verdict(_state.Score).ToLowerInvariant());
-            int healthW = Measure(health, Theme.Body).Width + Px(4);
-            int sep = Measure(" · ", Theme.Body).Width;
-            int nameW = Math.Min(Measure(_state.PcName, Theme.ItemTitle).Width + Px(2), Math.Max(Px(40), w - healthW - sep));
-            DrawText(g, _state.PcName, Theme.ItemTitle, new Rectangle(x, y, nameW, Theme.ItemTitle.Height), Theme.Text, OneLine);
-            DrawText(g, " · ", Theme.Body, new Rectangle(x + nameW, y, sep, Theme.ItemTitle.Height), Theme.TextSecondary, OneLine);
-            DrawText(g, health, Theme.Body, new Rectangle(x + nameW + sep, y, Math.Max(0, w - nameW - sep), Theme.ItemTitle.Height),
-                     ScoreRing.TextColorFor(_state.Score), OneLine);
-            y += Theme.ItemTitle.Height + Px(4);
-            DrawText(g, _when, Theme.Caption, new Rectangle(x, y, w, Theme.Caption.Height), _whenColor, OneLine);
-            y += Theme.Caption.Height + Px(6);
-            float s = Px(16);
-            StatusIcon icon = _statusColor == Theme.GreenText ? StatusIcon.Done : _statusColor == Theme.RedText ? StatusIcon.Failed : StatusIcon.Todo;
-            Icons.Status(g, new RectangleF(x, y + (Theme.Body.Height - s) / 2f, s, s), icon, 0, true);
-            DrawText(g, _status, Theme.ButtonFont, new Rectangle(x + (int)s + Px(6), y, w - (int)s - Px(6), Theme.Body.Height + Px(2)), _statusColor, OneLine);
-        }
-    }
-
-    /// <summary>« Quoi de neuf » : ce qui a changé depuis la dernière ouverture, avec « Compris » pour le masquer.</summary>
-    class WhatsNewCard : Part, IMeasurable
-    {
-        readonly string _title;
-        readonly string[] _lines;
-        readonly Action _close;
-        static string LinkText { get { return L.T("Compris"); } }
-        Rectangle _linkRect;
-        bool _hover;
-
-        public WhatsNewCard(string title, string[] lines, Action close)
-        {
-            _title = title;
-            _lines = lines;
-            _close = close;
-            MakeFocusable();
-            AccessibleRole = AccessibleRole.Grouping;
-            AccessibleName = L.F("{0} : {1}. Appuyez sur Entrée pour masquer.", title, string.Join(" ; ", lines));
-        }
-
-        int Pad { get { return Px(16); } }
-        int TextX { get { return Pad + Px(20) + Px(12); } }
-        int TextWidth(int width) { return width - TextX - Pad; }
-
-        int LineHeight(string line, int width)
-        {
-            return MeasureWrapped(line, Theme.Body, TextWidth(width) - Px(14));
-        }
-
-        public int MeasureHeight(int width)
-        {
-            int h = Pad + Theme.ItemTitle.Height + Px(8);
-            foreach (string line in _lines) h += LineHeight(line, width) + Px(4);
-            return h + Pad - Px(4);
-        }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
-            {
-                e.Handled = true;
-                _close();
-                return;
-            }
-            base.OnKeyDown(e);
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e)
-        {
-            base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Left && _linkRect.Contains(e.Location)) _close();
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            bool h = _linkRect.Contains(e.Location);
-            if (h != _hover)
-            {
-                _hover = h;
-                Cursor = h ? Cursors.Hand : Cursors.Default;
-                Invalidate();
-            }
-            base.OnMouseMove(e);
-        }
-
-        protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.Clear(Back);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath path = Theme.RoundRect(new RectangleF(0, 0, Width, Height), Px(8)))
-            using (var b = new SolidBrush(Theme.AccentLight))
-                g.FillPath(b, path);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            float s = Px(20);
-            Icons.Outline(g, new RectangleF(Pad, Pad - Px(1), s, s), OutlineIcon.Sparkle, Theme.Accent, 1.6f);
-            Size link = Measure(LinkText, Theme.Body);
-            _linkRect = new Rectangle(Width - Pad - link.Width, Pad, link.Width, Theme.ItemTitle.Height);
-            Color linkColor = _hover ? Theme.LinkHover : Theme.Link;
-            DrawText(g, LinkText, Theme.Body, _linkRect, linkColor, OneLine);
-            if (_hover)
-                using (var pen = new Pen(linkColor))
-                    g.DrawLine(pen, _linkRect.X, _linkRect.Bottom - Px(2), _linkRect.Right, _linkRect.Bottom - Px(2));
-
-            int x = TextX, y = Pad;
-            DrawText(g, _title, Theme.ItemTitle, new Rectangle(x, y, _linkRect.X - x - Px(8), Theme.ItemTitle.Height), Theme.Text, OneLine);
-            y += Theme.ItemTitle.Height + Px(8);
-            foreach (string line in _lines)
-            {
-                int h = LineHeight(line, Width);
-                using (var b = new SolidBrush(Theme.Accent))
-                    g.FillEllipse(b, x + Px(1), y + Theme.Body.Height / 2f - Px(2.5f), Px(5), Px(5));
-                DrawText(g, line, Theme.Body, new Rectangle(x + Px(14), y, TextWidth(Width) - Px(14), h), Theme.Text, Wrapped);
-                y += h + Px(4);
-            }
-            DrawFocus(g, new RectangleF(1, 1, Width - 2, Height - 2), Px(8));
         }
     }
 

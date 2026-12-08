@@ -24,50 +24,71 @@ namespace ScanPilotes.Ui
         void ShowHome()
         {
             _redraw = ShowHome;
-            Nav(0, new LinkButton(L.T("Comment ça marche ?"), () => ShowTutorial(0), false),
-                   new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowHome), false));
+            Nav(0, new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowHome), false));
             if (ManagedPc.IsManaged)
             {
                 ShowManagedHome();
                 return;
             }
             PcState last = PcState.Load();
-            TextBlock intro = Txt(L.T("Scan Pilotes vérifie Windows, les pilotes et vos applications, puis installe ce qui manque. Cela prend en général 1 à 3 minutes."), Theme.Intro, Theme.TextSecondary, false);
-            intro.MaxTextWidth = Theme.Px(460);
-
-            var body = new List<Control>
-            {
-                Txt(L.T("Votre PC est-il à jour ?"), Theme.Title, Theme.Text, false),
-                Gap(intro, 10),
-            };
+            var body = new List<Control>();
             if (WhatsNew.ShouldShow())
-                body.Add(Gap(new WhatsNewCard(WhatsNew.Title, WhatsNew.Lines, () =>
+                body.Add(new WhatsNewBanner(WhatsNew.Title, WhatsNew.Lines, () =>
                 {
                     WhatsNew.MarkSeen();
                     RedrawKeepingScroll(ShowHome);
-                }), 20));
-            if (last != null)
-            {
-                // État de la dernière vérification : note, ce qu'il reste à faire, et les 4 tuiles.
-                body.Add(Gap(new PcStateCard(last), 20));
-                body.Add(Gap(new TileRow(
-                    Tile(L.T("Windows"), OutlineIcon.Windows, last.Windows, last.WindowsChecked),
-                    Tile(L.T("Pilotes"), OutlineIcon.Chip, last.Drivers, last.WindowsChecked),
-                    Tile(L.T("Applis"), OutlineIcon.Apps, last.Apps, last.AppsChecked),
-                    Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, last.Security, true))), 8));
-            }
-            // Bilan du mois : pour voir que l'app travaille.
-            int month = History.All().Count(h => h.Date.Year == DateTime.Today.Year && h.Date.Month == DateTime.Today.Month);
-            if (last != null && month > 0)
-                body.Add(Gap(Txt(L.F("Ce mois-ci, Scan Pilotes a installé {0}.", L.Plural(month, "mise à jour", "mises à jour")),
-                                 Theme.Body, Theme.GreenText, false), 14));
-            body.Add(Gap(Txt(L.T("Rien n’est installé sans votre accord."), Theme.Body, Theme.TextSecondary, false), last != null ? (month > 0 ? 4 : 16) : 18));
+                }));
+            body.Add(Gap(HomeHero(last), body.Count > 0 ? 16 : 0));
+
+            // Le grand bouton, juste sous l'état du PC.
+            var start = new RoundButton(L.T(last != null ? "Vérifier mon PC" : "Analyser mon PC"), ButtonKind.Big);
+            start.Click += delegate { StartScan(); };
+            body.Add(Gap(start, 22));
+            body.Add(Gap(new LinkButton(L.T("Comment ça marche ?"), () => ShowTutorial(0), false), 8));
+            body.Add(Gap(Txt(L.T("Rien n’est installé sans votre accord."), Theme.Caption, Theme.TextSecondary, true), 6));
             if (_update != null)
                 body.Add(Gap(new NoteRow(L.F("Une nouvelle version de Scan Pilotes est disponible ({0}).", _update.Version),
                                          L.T("Installer"), ApplyUpdate), 20));
 
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(last != null ? 32 : 40), false,
-                Bar(Primary(L.T(last != null ? "Vérifier maintenant" : "Analyser mon PC"), StartScan)));
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), false, null);
+            ActiveControl = start;
+        }
+
+        /// <summary>
+        /// Bandeau de l'accueil : la note du PC en grand et ce qu'il reste à faire (vert ou orange),
+        /// ou, avant la première analyse, une invitation (bleu).
+        /// </summary>
+        HeroBanner HomeHero(PcState last)
+        {
+            if (last == null)
+            {
+                MoodColors blue = MoodColors.For(Mood.Busy);
+                return new HeroBanner(Mood.Busy, new HeroArt(HeroArtKind.PcScan, blue.Accent, 104),
+                    L.T("Votre PC est-il à jour ?"),
+                    L.T("Scan Pilotes vérifie Windows, les pilotes et vos applications, puis installe ce qui manque. Cela prend en général 1 à 3 minutes."),
+                    null, null);
+            }
+
+            string title;
+            if (last.Security > 0) title = L.Plural(last.Security, "problème de sécurité", "problèmes de sécurité");
+            else if (last.Updates > 0) title = L.Plural(last.Updates, "mise à jour à faire", "mises à jour à faire");
+            else if (last.Todos > 0) title = L.Plural(last.Todos, "chose à faire vous-même", "choses à faire vous-même");
+            else title = L.T("Votre PC va bien");
+            Mood mood = last.Security > 0 || last.Updates > 0 ? Mood.Todo : Mood.Good;
+
+            DateTime now = DateTime.Now;
+            string sub = L.F(last.IsOld(now) ? "Dernière vérification : {0}, relancez une analyse" : "Dernière vérification : {0}",
+                             PcState.Ago(last.Date, now));
+            if (mood == Mood.Good && last.Todos == 0) sub += "\n" + L.T("Rien d’urgent à faire.");
+            // Bilan du mois : pour voir que l'app travaille.
+            int month = History.All().Count(h => h.Date.Year == DateTime.Today.Year && h.Date.Month == DateTime.Today.Month);
+            if (month > 0) sub += "\n" + L.F("Ce mois-ci, Scan Pilotes a installé {0}.", L.Plural(month, "mise à jour", "mises à jour"));
+
+            MoodColors colors = MoodColors.For(mood);
+            var ring = new ScoreRing(last.Score, 112, !_instant);
+            ring.TrackColor = colors.Track;
+            return new HeroBanner(mood, ring, title, sub, null,
+                mood == Mood.Good ? new HeroArt(HeroArtKind.PcOk, colors.Accent, 88) : null);
         }
 
         /// <summary>Accueil d'un PC d'entreprise ou d'école : analyse seulement, rien n'est installé.</summary>
@@ -216,8 +237,11 @@ namespace ScanPilotes.Ui
             _scan = null;
             _install = null;
             _choosing = false;
+            _todosOpen = false;
 
+            MoodColors blue = MoodColors.For(Mood.Busy);
             var progress = new SlimProgress();
+            progress.TrackColor = blue.Track;
             var card = new CardBox();
             var rows = new StepRow[ScanEngine.StepNames.Length];
             for (int i = 0; i < rows.Length; i++)
@@ -231,12 +255,11 @@ namespace ScanPilotes.Ui
             SetScreen(null, Padding.Empty,
                 new Control[]
                 {
-                    Txt(L.T("Analyse en cours…"), Theme.Title, Theme.Text, false),
-                    Gap(Txt(L.T("Cela prend en général 1 à 3 minutes."), Theme.Intro, Theme.TextSecondary, false), 8),
-                    Gap(progress, 24),
-                    Gap(card, 20),
+                    new HeroBanner(Mood.Busy, new HeroArt(HeroArtKind.PcScan, blue.Accent, 104), L.T("Analyse en cours…"),
+                                   L.T("Cela prend en général 1 à 3 minutes."), progress, null),
+                    Gap(card, 18),
                 },
-                Theme.Px(40), false,
+                Theme.Px(24), false,
                 Bar(null, new LinkButton(L.T("Annuler"), CancelScan, false)));
             progress.Value = 0.05f;
 

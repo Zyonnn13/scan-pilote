@@ -52,7 +52,9 @@ namespace ScanPilotes.Ui
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            if (InCard) CardBox.PaintSlice(e.Graphics, this, Back);
+            var hero = Parent as HeroBanner;
+            if (hero != null && Fill.IsEmpty) hero.PaintBehind(e.Graphics, this);
+            else if (InCard) CardBox.PaintSlice(e.Graphics, this, Back);
             else e.Graphics.Clear(Back);
             if (TopLine) CardBox.PaintTopLine(e.Graphics, this);
         }
@@ -355,9 +357,12 @@ namespace ScanPilotes.Ui
         }
     }
 
-    enum ButtonKind { Primary, Secondary, SecondaryWide }
+    enum ButtonKind { Primary, Secondary, SecondaryWide, Big }
 
-    /// <summary>Bouton principal bleu (320 × 48) ou bouton secondaire blanc (hauteur 32, ou 40 en pleine largeur).</summary>
+    /// <summary>
+    /// Bouton principal bleu (hauteur 40), grand bouton bleu de l'accueil (hauteur 52)
+    /// ou bouton secondaire blanc (hauteur 32, ou 40 en pleine largeur).
+    /// </summary>
     class RoundButton : Part, IFixedWidth
     {
         readonly ButtonKind _kind;
@@ -371,14 +376,15 @@ namespace ScanPilotes.Ui
             Text = text;
             TabStop = true;
             Cursor = Cursors.Hand;
-            Font = kind == ButtonKind.Primary ? Theme.ButtonFont : Theme.Body;
-            Height = Px(kind == ButtonKind.Secondary ? 32 : 40);
+            Font = kind == ButtonKind.Big ? Theme.Section : kind == ButtonKind.Primary ? Theme.ButtonFont : Theme.Body;
+            Height = Px(kind == ButtonKind.Secondary ? 32 : kind == ButtonKind.Big ? 52 : 40);
             AccessibleRole = AccessibleRole.PushButton;
             AccessibleName = text;
         }
 
         public int PreferredWidth(int available)
         {
+            if (_kind == ButtonKind.Big) return Math.Min(available, Math.Max(Px(280), Measure(Text, Font).Width + Px(64)));
             if (_kind != ButtonKind.Secondary) return Math.Min(available, Math.Max(Px(140), Measure(Text, Font).Width + Px(48)));
             return Math.Min(available, Measure(Text, Font).Width + Px(32) + 2);
         }
@@ -396,7 +402,7 @@ namespace ScanPilotes.Ui
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-            bool primary = _kind == ButtonKind.Primary;
+            bool primary = _kind == ButtonKind.Primary || _kind == ButtonKind.Big;
             Color fill, text, border = Color.Empty;
 
             if (primary)
@@ -690,16 +696,21 @@ namespace ScanPilotes.Ui
         readonly Timer _timer;
         float _angle = -90;
 
-        public AnalyseIcon()
+        readonly int _size;
+
+        public AnalyseIcon() : this(112) { }
+
+        public AnalyseIcon(int size)
         {
-            Height = Px(112);
+            _size = Px(size);
+            Height = _size;
             _timer = new Timer();
             _timer.Interval = 30;
             _timer.Tick += delegate { _angle = (_angle + 9.8f) % 360; Invalidate(); };
             _timer.Start();
         }
 
-        public int PreferredWidth(int available) { return Px(112); }
+        public int PreferredWidth(int available) { return _size; }
         public bool AlignLeft { get { return false; } }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1036,6 +1047,8 @@ namespace ScanPilotes.Ui
     {
         readonly Timer _timer;
         float _target, _shown;
+        /// <summary>Couleur du fond de la barre (vide : la couleur habituelle).</summary>
+        public Color TrackColor = Color.Empty;
 
         public SlimProgress()
         {
@@ -1070,7 +1083,7 @@ namespace ScanPilotes.Ui
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float h = Height;
             using (GraphicsPath track = Theme.RoundRect(new RectangleF(0, 0, Width, h), h / 2))
-            using (var b = new SolidBrush(Theme.Track))
+            using (var b = new SolidBrush(TrackColor.IsEmpty ? Theme.Track : TrackColor))
                 g.FillPath(b, track);
             float w = Math.Max(h, _shown * Width);
             using (GraphicsPath bar = Theme.RoundRect(new RectangleF(0, 0, w, h), h / 2))
@@ -1210,10 +1223,6 @@ namespace ScanPilotes.Ui
         public bool Checked;
         /// <summary>Compte des problèmes (rouge, « N problème(s) ») au lieu de choses à faire (orange).</summary>
         public bool Problems;
-        /// <summary>Texte, couleur et icône imposés (tuiles du bilan de fin) au lieu du compte.</summary>
-        public string Value;
-        public Color ValueColor;
-        public StatusIcon Status;
         /// <summary>Clic sur la tuile (ouvre la liste correspondante) ; null : pas cliquable.</summary>
         public Action Click;
     }
@@ -1236,8 +1245,8 @@ namespace ScanPilotes.Ui
             AccessibleRole = AccessibleRole.StaticText;
             var parts = new List<string>();
             foreach (TileInfo t in tiles)
-                parts.Add(L.F("{0} : {1}", t.Label, t.Value != null ? t.Value
-                          : !t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T(t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
+                parts.Add(L.F("{0} : {1}", t.Label,
+                          !t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T(t.Problems ? "aucun problème" : "à jour") : ValueText(t)));
             AccessibleName = string.Join(" ; ", parts);
         }
 
@@ -1310,7 +1319,7 @@ namespace ScanPilotes.Ui
             if (_focus < 0 || _focus >= _tiles.Length) return;
             TileInfo t = _tiles[_focus];
             AccessibleName = L.F("{0} : {1}. Entrée pour voir la liste, flèches pour changer de tuile.", t.Label,
-                                 t.Value ?? (!t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T("à jour") : ValueText(t)));
+                                 !t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T("à jour") : ValueText(t));
             AccessibilityNotifyClients(AccessibleEvents.NameChange, -1);
         }
 
@@ -1381,8 +1390,7 @@ namespace ScanPilotes.Ui
                 string value;
                 Color color;
                 StatusIcon status;
-                if (t.Value != null) { value = t.Value; color = t.ValueColor; status = t.Status; }
-                else if (!t.Checked) { value = L.T("Non vérifié"); color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
+                if (!t.Checked) { value = L.T("Non vérifié"); color = Theme.TextSecondary; status = StatusIcon.NotChecked; }
                 else if (t.Count == 0) { value = t.Problems ? "OK" : L.T("À jour"); color = Theme.GreenText; status = StatusIcon.Done; }
                 else if (t.Problems) { value = ValueText(t); color = Theme.RedText; status = StatusIcon.Failed; }
                 else { value = ValueText(t); color = Theme.OrangeText; status = StatusIcon.Todo; }
@@ -1660,39 +1668,6 @@ namespace ScanPilotes.Ui
                 DrawText(g, _count, Theme.Caption, new Rectangle(x, 0, Width - x, Height - Px(2)), Theme.TextSecondary,
                          TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
             }
-        }
-    }
-
-    /// <summary>En-tête orangé de la carte « N choses à faire toi-même ».</summary>
-    class TodoHeader : Part, IMeasurable
-    {
-        readonly string _title, _subtitle;
-
-        public TodoHeader(string title, string subtitle)
-        {
-            _title = title;
-            _subtitle = subtitle;
-            Fill = Theme.OrangeLight;
-            AccessibleRole = AccessibleRole.StaticText;
-            AccessibleName = title + ". " + subtitle;
-        }
-
-        int TextX { get { return Px(16) + Px(20) + Px(12); } }
-
-        public int MeasureHeight(int width)
-        {
-            return Px(14) + Theme.ButtonFont.Height + Px(2) + MeasureWrapped(_subtitle, Theme.Caption, width - TextX - Px(16)) + Px(14);
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            float s = Px(20);
-            Icons.Status(g, new RectangleF(Px(16), Px(14), s, s), StatusIcon.Todo, 0, false);
-            int w = Width - TextX - Px(16);
-            DrawText(g, _title, Theme.ButtonFont, new Rectangle(TextX, Px(14), w, Theme.ButtonFont.Height), Theme.Text, OneLine);
-            int y = Px(14) + Theme.ButtonFont.Height + Px(2);
-            DrawText(g, _subtitle, Theme.Caption, new Rectangle(TextX, y, w, Height - y), Theme.TextSecondary, Wrapped);
         }
     }
 

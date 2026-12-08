@@ -52,19 +52,23 @@ namespace ScanPilotes.Ui
                 sub = L.T("Windows, les pilotes et vos applications sont à jour. Rien à faire !");
             }
 
-            TextBlock subBlock = Txt(sub, Theme.Intro, Theme.TextSecondary, false);
-            subBlock.MaxTextWidth = Theme.Px(480);
-
             Nav(1, new LinkButton(L.T("Voir le détail"), () => ShowDetail(ShowResult), false),
                    new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowResult), false));
-            var ring = new ScoreRing(PcState.From(_scan).Score, 56, !_instant);
-            ring.ShowLabel = true;
+            int selected = auto.Count(i => i.Selected);
+            bool managed = ManagedPc.IsManaged;
+
+            // Le bouton principal est dans le bandeau, à côté de la note, quand il y a quelque chose à installer.
+            RoundButton install = null;
+            if (auto.Count > 0 && !managed)
+                install = Primary(selected == auto.Count ? L.T("Tout mettre à jour") : L.F("Mettre à jour ({0})", selected), StartInstall);
+            Mood mood = clean ? Mood.Good : Mood.Todo;
+            MoodColors colors = MoodColors.For(mood);
+            var ring = new ScoreRing(PcState.From(_scan).Score, 104, !_instant);
+            ring.TrackColor = colors.Track;
             int security = _scan.Items.Count(i => i.Security);
             var body = new List<Control>
             {
-                ring,
-                Gap(Txt(title, Theme.Title, Theme.Text, false), 14),
-                string.IsNullOrEmpty(sub) ? null : Gap(subBlock, 6),
+                new HeroBanner(mood, ring, title, sub, install, clean ? new HeroArt(HeroArtKind.PcOk, colors.Accent, 88) : null),
                 // Un clic sur une tuile ouvre la liste correspondante dans le détail.
                 Gap(new TileRow(
                     Opens(Tile(L.T("Windows"), OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked), L.T("Windows")),
@@ -72,14 +76,12 @@ namespace ScanPilotes.Ui
                     Opens(Tile(L.T("Applis"), OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked), L.T("Applications")),
                     security > 0 ? Opens(Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, security, true)), L.T("À faire vous-même"))
                                  : Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, 0, true))),
-                    20),
+                    16),
             };
             foreach (UpdateItem error in errors)
                 body.Add(Gap(new NoteRow(error.Reason, L.T("Réessayer"), StartScan), 12));
 
             // Choix des mises à jour : toutes cochées par défaut, « Choisir » montre la liste.
-            int selected = auto.Count(i => i.Selected);
-            bool managed = ManagedPc.IsManaged;
             if (auto.Count > 0 && managed)
             {
                 // PC d'entreprise ou d'école : on montre seulement ce qui manque.
@@ -94,15 +96,27 @@ namespace ScanPilotes.Ui
                     L.T(_choosing ? "Masquer" : "Choisir"), () => { _choosing = !_choosing; RedrawKeepingScroll(ShowResult); }), 16));
                 if (_choosing) body.Add(Gap(ChoiceCard(auto), 8));
             }
-            if (todos.Count > 0) body.Add(Gap(TodoCard(todos), 16));
+            AddTodos(body, todos, ShowResult);
             if (clean) body.Add(Gap(ReminderToggle(), 20));
 
-            RoundButton primary;
-            if (auto.Count == 0 || managed) primary = Primary(L.T("Fermer"), Close);
-            else if (selected == auto.Count) primary = Primary(L.T("Tout mettre à jour"), StartInstall);
-            else primary = Primary(L.F("Mettre à jour ({0})", selected), StartInstall);
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(32), false,
-                Bar(primary, new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
+            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), false,
+                Bar(install == null ? Primary(L.T("Fermer"), Close) : null, new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
+            if (install != null) ActiveControl = install;
+        }
+
+        /// <summary>
+        /// Les « choses à faire vous-même » : une carte discrète avec « Voir », qui déplie la liste
+        /// (avec un bouton par chose).
+        /// </summary>
+        void AddTodos(List<Control> body, List<UpdateItem> todos, Action screen)
+        {
+            if (todos.Count == 0) return;
+            body.Add(Gap(new SoftCard(OutlineIcon.Person,
+                L.Plural(todos.Count, "chose à faire vous-même", "choses à faire vous-même"),
+                L.T("Scan Pilotes ne peut pas s’en occuper à votre place."),
+                L.T(_todosOpen ? "Masquer" : "Voir"),
+                () => { _todosOpen = !_todosOpen; RedrawKeepingScroll(screen); }), 12));
+            if (_todosOpen) body.Add(Gap(TodoCard(todos), 8));
         }
 
         TileInfo Opens(TileInfo t, string section)
@@ -190,18 +204,17 @@ namespace ScanPilotes.Ui
             return L.F("Dernière mise à jour de Windows installée : {0}.", when);
         }
 
-        /// <summary>Carte « N choses à faire toi-même », avec un bouton par chose.</summary>
+        /// <summary>La liste des choses à faire vous-même, avec un bouton par chose.</summary>
         Control TodoCard(List<UpdateItem> items)
         {
             var card = new CardBox();
-            card.Controls.Add(new TodoHeader(
-                L.Plural(items.Count, "chose à faire vous-même", "choses à faire vous-même"),
-                L.T("Scan Pilotes ne peut pas s’en occuper à votre place.")));
+            bool first = true;
             foreach (UpdateItem item in items)
             {
                 UpdateItem it = item;
                 var block = new VBox();
-                block.TopLine = true;
+                block.TopLine = !first;
+                first = false;
                 block.Padding = new Padding(Theme.Px(48), Theme.Px(14), Theme.Px(16), Theme.Px(16));
                 block.Controls.Add(Txt(item.Title, Theme.ItemTitle, Theme.Text, false));
                 if (!string.IsNullOrEmpty(item.Subtitle))
