@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="" width="96">
+
 # Scan Pilotes
 
 Petite app Windows qui vérifie si un PC est à jour (Windows, pilotes, applications) et installe ce qui manque en un clic.
@@ -150,7 +152,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 .\tools\ui-preview\preview.ps1 detail dark
 ```
 
-- `build.ps1` crée `dist\ScanPilotes.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque).
+- `build.ps1` crée `dist\ScanPilotes.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque). Le logo est dessiné une seule fois, dans `Icons.AppIcon` (`src\Ui\Theme.cs`) : après l'avoir changé, relancer `tools\make-icon.ps1` (icône et `assets\logo.png`) puis `tools\tutorial\tutoriel.ps1`.
 - `test.ps1` lance les tests automatiques (lecture du tableau de winget, versions NVIDIA, identifiants matériels, rappel, numéros de version…).
 - `preview.ps1` affiche un écran avec de fausses données : `home`, `b` (choses à faire), `c` (tout à jour), `d` (non vérifié), `install`, `done`, `detail`, et `dark` pour le mode sombre, `contraste` pour le contraste élevé, `texte150` pour le texte agrandi à 150 %.
 
