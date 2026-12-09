@@ -106,15 +106,16 @@ namespace ScanPilotes
             Theme.Init(dark, null, null, Settings.WindowsAccent);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
                       + (Demo.Enabled ? " — mode démo" : ""));
+            Wpf.MainWindow.Init();
             if (Demo.Enabled)
             {
-                Application.Run(new MainForm(args.Contains("--analyser")));
+                Wpf.MainWindow.Run(new Wpf.MainWindow(args.Contains("--analyser")));
                 return 0;
             }
             if (job != null && IsAdmin)
             {
                 // Relance pour installer : pas d'écran de lancement, l'installation démarre tout de suite.
-                Application.Run(new MainForm(job.Scan, new Point(job.Left, job.Top)));
+                Wpf.MainWindow.Run(new Wpf.MainWindow(job.Scan, new Point(job.Left, job.Top)));
                 return 0;
             }
             if (args.Contains(Installation.ArgUninstall)) return RunUninstall(args.Contains("--silencieux"));
@@ -143,12 +144,12 @@ namespace ScanPilotes
                     }
                 }
                 // « Utiliser sans installer » : on continue avec ce fichier.
-                Application.Run(new MainForm(args.Contains("--analyser")));
+                Wpf.MainWindow.Run(new Wpf.MainWindow(args.Contains("--analyser")));
                 return 0;
             }
 
             ShowSplash(args);
-            Application.Run(new MainForm(args.Contains("--analyser")));
+            Wpf.MainWindow.Run(new Wpf.MainWindow(args.Contains("--analyser")));
             return 0;
         }
 

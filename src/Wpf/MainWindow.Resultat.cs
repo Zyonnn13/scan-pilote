@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -9,15 +8,27 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Services;
 
-namespace ScanPilotes.Ui
+using System.Windows;
+using System.Windows.Media;
+using ScanPilotes.Ui;
+using Control = System.Windows.FrameworkElement;
+using Padding = System.Windows.Thickness;
+using Answer = System.Windows.Forms.DialogResult;
+using MessageBoxButtons = System.Windows.Forms.MessageBoxButtons;
+using MessageBoxIcon = System.Windows.Forms.MessageBoxIcon;
+using MessageBoxDefaultButton = System.Windows.Forms.MessageBoxDefaultButton;
+using OutlineIcon = ScanPilotes.Ui.OutlineIcon;
+using Theme = ScanPilotes.Wpf.Theme;
+using TextBlock = ScanPilotes.Wpf.TextBlock;
+using MessageBox = ScanPilotes.Wpf.MessageBox;
+namespace ScanPilotes.Wpf
 {
     /// <summary>Écran « résultat » : résumé, choix des mises à jour, choses à faire, rappel.</summary>
-    public partial class MainForm
+    partial class MainWindow
     {
         // ───────────────────────────── Écran 3 : résultat ─────────────────────────────
 
@@ -99,7 +110,7 @@ namespace ScanPilotes.Ui
             AddTodos(body, todos, ShowResult);
             if (clean) body.Add(Gap(ReminderToggle(), 20));
 
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), false,
+            SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false,
                 Bar(install == null ? Primary(L.T("Fermer"), Close) : null, new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
             if (install != null) ActiveControl = install;
         }
@@ -134,18 +145,17 @@ namespace ScanPilotes.Ui
         /// <summary>Redessine l'écran sans revenir en haut (après avoir coché une case…).</summary>
         void RedrawKeepingScroll(Action screen)
         {
-            int y = _body.ScrollY;
+            double y = ScrollY;
             _instant = true;
             try { screen(); }
             finally { _instant = false; }
-            _body.ScrollY = y;
+            ScrollY = y;
         }
 
         /// <summary>Liste des mises à jour avec une case chacune, et « Ne plus proposer » pour les applis.</summary>
         Control ChoiceCard(List<UpdateItem> items)
         {
             var card = new CardBox();
-            bool first = true;
             foreach (UpdateItem item in items)
             {
                 UpdateItem it = item;
@@ -166,21 +176,19 @@ namespace ScanPilotes.Ui
                 row.Height = Theme.Px(32);
 
                 var block = new VBox();
-                block.TopLine = !first;
                 block.Padding = new Padding(Theme.Px(14), Theme.Px(6), Theme.Px(14), Theme.Px(6));
                 block.Controls.Add(row);
                 card.Controls.Add(block);
-                first = false;
             }
             return card;
         }
 
         void IgnoreApp(UpdateItem item)
         {
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.F("Ne plus proposer de mettre à jour « {0} » ?\n\nVous pourrez changer d’avis dans « Voir le détail ».", item.Title),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes) return;
+            if (answer != Answer.Yes) return;
             if (!Demo.Enabled) IgnoredApps.Add(item.WingetId);
             _scan.Items.Remove(item);
             RedrawKeepingScroll(ShowResult);
@@ -208,13 +216,10 @@ namespace ScanPilotes.Ui
         Control TodoCard(List<UpdateItem> items)
         {
             var card = new CardBox();
-            bool first = true;
             foreach (UpdateItem item in items)
             {
                 UpdateItem it = item;
                 var block = new VBox();
-                block.TopLine = !first;
-                first = false;
                 block.Padding = new Padding(Theme.Px(48), Theme.Px(14), Theme.Px(16), Theme.Px(16));
                 block.Controls.Add(Txt(item.Title, Theme.ItemTitle, Theme.Text, false));
                 if (!string.IsNullOrEmpty(item.Subtitle))
@@ -249,12 +254,12 @@ namespace ScanPilotes.Ui
 
         void SetReminder(bool on)
         {
-            Cursor = Cursors.WaitCursor;
+            Busy(true);
             bool ok = true;
             if (on) ok = Reminder.Enable();
             else Reminder.Disable();
             _reminderOn = Reminder.IsEnabled();
-            Cursor = Cursors.Default;
+            Busy(false);
             if (on && !ok)
                 MessageBox.Show(this, L.T("Le rappel n’a pas pu être activé. Le détail est dans le journal."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);

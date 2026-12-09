@@ -8,6 +8,7 @@ using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Ui;
 using ScanPilotes.Services;
+using W = ScanPilotes.Wpf;
 
 // Aperçu de l'interface : affiche un écran de l'app avec de fausses données (rien n'est analysé ni installé).
 // Écrans : home, b (choses à faire), c (tout à jour), d (non vérifié), install, done, detail. Ajouter « dark » pour le mode sombre.
@@ -34,20 +35,21 @@ static class Preview
             Application.Run(installer);
             return;
         }
-        var form = new MainForm(false);
+        W.MainWindow.Init();
+        var form = new W.MainWindow(false);
         ScanResult r = Fake(screen);
-        typeof(MainForm).GetField("_scan", F).SetValue(form, r);
+        typeof(W.MainWindow).GetField("_scan", F).SetValue(form, r);
 
-        form.Shown += delegate
+        form.ContentRendered += delegate
         {
             switch (screen)
             {
                 case "home": break;
                 case "analyse":   // vraie analyse (lecture seule : rien n'est installé)
-                    typeof(MainForm).GetMethod("StartScan", F).Invoke(form, null);
+                    typeof(W.MainWindow).GetMethod("StartScan", F).Invoke(form, null);
                     break;
                 case "tuto1": case "tuto2": case "tuto3": case "tuto4": case "tuto5": case "tuto6":
-                    typeof(MainForm).GetMethod("ShowTutorial", F).Invoke(form, new object[] { screen[4] - '1' });
+                    typeof(W.MainWindow).GetMethod("ShowTutorial", F).Invoke(form, new object[] { screen[4] - '1' });
                     break;
                 case "install":
                 {
@@ -56,10 +58,10 @@ static class Preview
                     Set(items[0], ItemState.Done, "Installé");
                     Set(items[1], ItemState.Failed, "Pas assez d’espace sur le disque.");
                     Set(items[2], ItemState.Running, "Téléchargement…");
-                    var p = new object[] { items, new RoundButton(L.T("Mettre en pause"), ButtonKind.Secondary), null, null, null };
-                    typeof(MainForm).GetMethod("BuildInstallScreen", F).Invoke(form, p);
-                    ((SlimProgress)p[2]).Value = 0.11f;
-                    ((TextBlock)p[3]).Text = L.F("{0} sur {1} : {2}", 3, 27, "Google Chrome");
+                    var p = new object[] { items, new W.RoundButton(L.T("Mettre en pause"), W.ButtonKind.Secondary), null, null, null };
+                    typeof(W.MainWindow).GetMethod("BuildInstallScreen", F).Invoke(form, p);
+                    ((W.ProgressRing)p[2]).Value = 0.11;
+                    ((W.TextBlock)p[3]).Text = L.F("{0} sur {1} : {2}", 3, 27, "Google Chrome");
                     break;
                 }
                 case "done":
@@ -69,27 +71,27 @@ static class Preview
                     UpdateItem spotify = r.Items.First(i => i.Title == "Spotify");
                     Set(spotify, ItemState.Failed, "Spotify était ouvert. Ferme-le, puis réessaie.");
                     var s = new InstallSummary { Succeeded = 25, Failed = 2, RebootRequired = true };
-                    typeof(MainForm).GetField("_install", F).SetValue(form, s);
-                    typeof(MainForm).GetMethod("ShowDone", F).Invoke(form, null);
+                    typeof(W.MainWindow).GetField("_install", F).SetValue(form, s);
+                    typeof(W.MainWindow).GetMethod("ShowDone", F).Invoke(form, null);
                     break;
                 }
                 case "choix":
-                    typeof(MainForm).GetField("_choosing", F).SetValue(form, true);
+                    typeof(W.MainWindow).GetField("_choosing", F).SetValue(form, true);
                     r.Items.First(i => i.Title == "Spotify").Selected = false;
                     r.Items.Add(new UpdateItem { Category = Category.Manual, Security = true, Title = "Le pare-feu de Windows est désactivé",
                         Subtitle = "Le pare-feu bloque les connexions dangereuses venant d’Internet. Réactive-le.", Priority = 85,
                         Action = ActionKind.OpenLink, ActionText = "Ouvrir le pare-feu" });
-                    typeof(MainForm).GetMethod("ShowResult", F).Invoke(form, null);
+                    typeof(W.MainWindow).GetMethod("ShowResult", F).Invoke(form, null);
                     break;
                 case "detail":
-                    typeof(MainForm).GetMethod("ShowDetail", F, null, new[] { typeof(Action) }, null).Invoke(form, new object[] { (Action)delegate { } });
+                    typeof(W.MainWindow).GetMethod("ShowDetail", F, null, new[] { typeof(Action) }, null).Invoke(form, new object[] { (Action)delegate { } });
                     break;
                 default:
-                    typeof(MainForm).GetMethod("ShowResult", F).Invoke(form, null);
+                    typeof(W.MainWindow).GetMethod("ShowResult", F).Invoke(form, null);
                     break;
             }
         };
-        Application.Run(form);
+        W.MainWindow.Run(form);
     }
 
     static void Set(UpdateItem i, ItemState s, string text) { i.State = s; i.StateText = text; }

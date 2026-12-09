@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -9,15 +8,27 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Services;
 
-namespace ScanPilotes.Ui
+using System.Windows;
+using System.Windows.Media;
+using ScanPilotes.Ui;
+using Control = System.Windows.FrameworkElement;
+using Padding = System.Windows.Thickness;
+using Answer = System.Windows.Forms.DialogResult;
+using MessageBoxButtons = System.Windows.Forms.MessageBoxButtons;
+using MessageBoxIcon = System.Windows.Forms.MessageBoxIcon;
+using MessageBoxDefaultButton = System.Windows.Forms.MessageBoxDefaultButton;
+using OutlineIcon = ScanPilotes.Ui.OutlineIcon;
+using Theme = ScanPilotes.Wpf.Theme;
+using TextBlock = ScanPilotes.Wpf.TextBlock;
+using MessageBox = ScanPilotes.Wpf.MessageBox;
+namespace ScanPilotes.Wpf
 {
     /// <summary>Écrans « installation en cours » et « terminé ».</summary>
-    public partial class MainForm
+    partial class MainWindow
     {
         // ───────────────────────────── Écran 4 : installation ─────────────────────────────
 
@@ -34,9 +45,9 @@ namespace ScanPilotes.Ui
         {
             string text = (refused ? L.T("Le mot de passe n’a pas été donné, rien n’a été installé.") + "\n\n" : "") +
                 L.T("Votre compte ne peut pas installer de mises à jour. Windows va demander le mot de passe d’un compte administrateur : demandez à la personne qui gère ce PC de le taper.");
-            DialogResult answer = MessageBox.Show(this, text, L.T("Un mot de passe administrateur est nécessaire"),
+            Answer answer = MessageBox.Show(this, text, L.T("Un mot de passe administrateur est nécessaire"),
                 refused ? MessageBoxButtons.RetryCancel : MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
-            return answer == DialogResult.Retry || answer == DialogResult.OK;
+            return answer == Answer.Retry || answer == Answer.OK;
         }
 
         /// <param name="retry">Null : installer ce qui est coché. Sinon : les échecs à réessayer (écran de fin).</param>
@@ -103,18 +114,18 @@ namespace ScanPilotes.Ui
             var pause = new InstallPause();
             _pause = pause;
             var pauseButton = new RoundButton(L.T("Mettre en pause"), ButtonKind.Secondary);
-            pauseButton.Margin = Padding.Empty;
+            pauseButton.Margin = new Padding(0);
 
-            SlimProgress progress;
+            ProgressRing progress;
             TextBlock current, heading;
             Dictionary<UpdateItem, InstallRow> rows = BuildInstallScreen(shown, pauseButton, out progress, out current, out heading);
             string currentText = null;
             Action<string> setButton = text =>
             {
                 pauseButton.Text = text;
-                pauseButton.AccessibleName = text;
-                if (pauseButton.Parent != null) pauseButton.Parent.PerformLayout();
-                pauseButton.Invalidate();
+
+
+
             };
             pauseButton.Click += delegate
             {
@@ -158,7 +169,7 @@ namespace ScanPilotes.Ui
                     int index = items.IndexOf(changed);
                     currentText = index >= 0 ? L.F("{0} sur {1} : {2}", index + 1, total, changed.Title) : changed.Title;
                     if (!pause.Requested) current.Text = currentText;
-                    _body.ScrollIntoView(row);
+                    row.BringIntoView();
                 }
             });
             var thread = new Thread(() =>
@@ -202,10 +213,10 @@ namespace ScanPilotes.Ui
         {
             int? battery = Power.OnBattery();
             if (!battery.HasValue || battery.Value >= Power.WarnPercent) return true;
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.F("Votre PC est sur batterie ({0} %).\n\nSi le PC s’éteint pendant une mise à jour de Windows, il peut ne plus démarrer correctement : branchez le chargeur avant d’installer.\n\nInstaller quand même ?", battery.Value),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            return answer == DialogResult.Yes;
+            return answer == Answer.Yes;
         }
 
         /// <summary>Écran de fin : réessaie les échecs (en fermant d'abord les applis qui étaient ouvertes).</summary>
@@ -216,22 +227,23 @@ namespace ScanPilotes.Ui
             List<string> open = items.Where(i => i.InUse).Select(i => i.Title).ToList();
             if (open.Count > 0)
             {
-                DialogResult answer = MessageBox.Show(this,
+                Answer answer = MessageBox.Show(this,
                     L.F("Pour réessayer, Scan Pilotes va fermer : {0}.\n\nPensez à enregistrer ce qui est ouvert dedans. Continuer ?", string.Join(", ", open)),
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                if (answer != DialogResult.Yes) return;
+                if (answer != Answer.Yes) return;
             }
             StartInstall(items, false);
         }
 
-        Dictionary<UpdateItem, InstallRow> BuildInstallScreen(List<UpdateItem> items, RoundButton pauseButton, out SlimProgress progress, out TextBlock current, out TextBlock heading)
+        Dictionary<UpdateItem, InstallRow> BuildInstallScreen(List<UpdateItem> items, RoundButton pauseButton, out ProgressRing progress, out TextBlock current, out TextBlock heading)
         {
-            progress = new SlimProgress();
-            current = Txt(L.T("Préparation…"), Theme.Intro, Theme.Text, false);
-            heading = Txt(L.T("Installation en cours…"), Theme.Title, Theme.Text, false);
+            // Bandeau bleu : grande jauge ronde (l'avancement réel), titre, et ce qui s'installe en ce moment.
+            MoodColors blue = MoodColors.For(Mood.Busy);
+            progress = new ProgressRing(96, blue.Accent) { TrackColor = blue.Track };
+            current = Txt(L.T("Préparation…"), Theme.Body, blue.Text, false);
+            heading = Txt(L.T("Installation en cours…"), Theme.Title, blue.Title, false);
             var rows = new Dictionary<UpdateItem, InstallRow>();
             var card = new CardBox();
-            bool first = true;
             foreach (UpdateItem item in items)
             {
                 if (item.State != ItemState.Done && item.State != ItemState.Failed && item.State != ItemState.Running)
@@ -240,23 +252,19 @@ namespace ScanPilotes.Ui
                     item.StateText = null;
                 }
                 var row = new InstallRow(item.Title, item);
-                row.TopLine = !first;
                 row.SetState(item.State, StatusText(item));
                 rows[item] = row;
                 card.Controls.Add(row);
-                first = false;
             }
 
             Nav(2);
             SetScreen(
                 new Control[]
                 {
-                    heading,
-                    Gap(current, 6),
-                    Gap(progress, 14),
+                    new HeroBanner(Mood.Busy, progress, heading, current, null, null),
                     Gap(new InfoBanner(L.T("Vous pouvez continuer à utiliser votre PC, mais ne l’éteignez pas.")), 14),
                 },
-                new Padding(Theme.Px(32), Theme.Px(32), Theme.Px(32), Theme.Px(16)),
+                new Padding(Theme.Px(32), Theme.Px(24), Theme.Px(32), Theme.Px(16)),
                 new Control[] { card }, 0, false, Bar(pauseButton));
             progress.Value = 0.03f;
             // Pas de focus sur « Mettre en pause » : un appui sur Entrée ou Espace ne doit pas l'activer par mégarde.
@@ -352,7 +360,7 @@ namespace ScanPilotes.Ui
             AddTodos(body, todos, ShowDone);
             body.Add(Gap(ReminderToggle(), 20));
 
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), false,
+            SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false,
                 Bar(reboot ? Primary(L.T("Redémarrer maintenant"), AskRestart) : Primary(L.T("Fermer"), Close),
                     reboot ? new LinkButton(L.T("Plus tard"), Close, false) : new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
         }

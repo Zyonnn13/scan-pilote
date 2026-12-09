@@ -229,12 +229,17 @@ src/
 │   ├── ManagedPc.cs              PC géré par une entreprise ou une école
 │   ├── Lang.cs / Lang.En.cs      langue (L.T("texte français")) et traductions anglaises
 │   └── Demo.cs                   mode démo (--demo)
+├── Wpf/                          la fenêtre principale (WPF, écrite en C# seulement, compilée par le csc de Windows)
+│   ├── Theme.cs                  couleurs (reprises de Ui/Theme.cs), tailles du texte, styles des boutons et de la barre de défilement
+│   ├── Parts.cs                  boutons, liens, cartes, lignes, tuiles, case à cocher, tutoriel
+│   ├── Visuals.cs                animations, bandeau coloré, anneaux (note, avancement), coche avec confettis, barre des étapes
+│   ├── Dialogs.cs                questions « Oui / Non » de Windows
+│   ├── MainWindow.cs             la fenêtre (barre des étapes, écrans qui glissent, défilement)
+│   └── MainWindow.*.cs           un fichier par écran : Accueil, Resultat, Detail, Installation, Parametres, Actions
 └── Ui/
-    ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette
-    ├── Controls.cs               boutons, liens, cartes, tuiles, case à cocher, barre de défilement fine…
-    ├── MainForm.cs               la fenêtre (barre des étapes, défilement, agrandissement)
-    ├── MainForm.*.cs             un fichier par écran : Accueil, Resultat, Detail, Installation, Parametres, Actions
-    ├── Visuals.cs                anneau de la note, coche animée, cartes de l'accueil, icônes des applis, fondus
+    ├── Theme.cs                  palette clair/sombre/contraste élevé, polices, icônes dessinées (aussi utilisées par la fenêtre WPF)
+    ├── Controls.cs, Hero.cs      contrôles WinForms de l'installateur et de l'écran de lancement
+    ├── Visuals.cs                icônes des applis (et contrôles WinForms)
     ├── TrayApp.cs                icône près de l'horloge (--icone) et vérification du jour (--verifier)
     ├── InstallerForm.cs          l'installateur (Bienvenue → Installation → Terminé)
     └── SplashForm.cs             l'écran de lancement bleu

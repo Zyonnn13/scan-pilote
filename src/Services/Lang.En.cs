@@ -15,7 +15,7 @@ namespace ScanPilotes.Services
             // ── Lang / communs ──
             { "le {0} vers {1} h", "on {0} around {1}:00" },
             { "Me prévenir chaque semaine s’il y a des mises à jour", "Let me know every week if there are updates" },
-            // ── MainForm.Accueil.cs ──
+            // ── MainWindow.Accueil.cs ──
             { "Vérifier mon PC", "Check my PC" },
             { "Votre PC va bien", "Your PC is doing well" },
             { "Rien d’urgent à faire.", "Nothing urgent to do." },
@@ -51,7 +51,7 @@ namespace ScanPilotes.Services
             { "Analyse en cours…", "Scanning…" },
             { "Cela prend en général 1 à 3 minutes.", "It usually takes 1 to 3 minutes." },
             { "Annuler", "Cancel" },
-            // ── MainForm.Resultat.cs ──
+            // ── MainWindow.Resultat.cs ──
             { "mise à jour à faire", "update to do" },
             { "mises à jour à faire", "updates to do" },
             { "Presque à jour", "Almost up to date" },
@@ -72,6 +72,10 @@ namespace ScanPilotes.Services
             { "mises à jour seront installées.", "updates will be installed." },
             { "Mises à jour choisies : {0} sur {1}.", "Selected updates: {0} of {1}." },
             { "Masquer", "Hide" },
+            { "Voir la liste", "See the list" },
+            { "Avancement", "Progress" },
+            { "Avancement : {0} %", "Progress: {0}%" },
+            { "Étapes", "Steps" },
             { "Choisir", "Choose" },
             { "Fermer", "Close" },
             { "Tout mettre à jour", "Update all" },
@@ -87,7 +91,7 @@ namespace ScanPilotes.Services
             { "choses à faire vous-même", "things for you to do" },
             { "Scan Pilotes ne peut pas s’en occuper à votre place.", "Scan Pilotes can't take care of these for you." },
             { "Le rappel n’a pas pu être activé. Le détail est dans le journal.", "The reminder could not be turned on. Details are in the log." },
-            // ── MainForm.Installation.cs ──
+            // ── MainWindow.Installation.cs ──
             { "Le mot de passe n’a pas été donné, rien n’a été installé.", "The password wasn't entered, nothing was installed." },
             { "Votre compte ne peut pas installer de mises à jour. Windows va demander le mot de passe d’un compte administrateur : demandez à la personne qui gère ce PC de le taper.", "Your account can't install updates. Windows will ask for the password of an administrator account: ask the person who manages this PC to type it." },
             { "Un mot de passe administrateur est nécessaire", "An administrator password is needed" },
@@ -139,7 +143,7 @@ namespace ScanPilotes.Services
             { "Signaler un problème", "Report a problem" },
             { "Redémarrer maintenant", "Restart now" },
             { "Plus tard", "Later" },
-            // ── MainForm.Detail.cs ──
+            // ── MainWindow.Detail.cs ──
             { "Retour", "Back" },
             { "Détail de l’analyse", "Scan details" },
             { "Modèle", "Model" },
@@ -158,7 +162,7 @@ namespace ScanPilotes.Services
             { "Ouvrir", "Open" },
             { "Pour aller plus loin", "Going further" },
             { "Enregistrer un rapport sur le Bureau", "Save a report to the Desktop" },
-            // ── MainForm.Actions.cs ──
+            // ── MainWindow.Actions.cs ──
             { "Ne plus vous rappeler de mettre à jour « {0} » ?\n\nVous pourrez changer d’avis dans « Voir le détail ».", "Stop reminding you to update \"{0}\"?\n\nYou can change your mind in \"See details\"." },
             { "Ce PC est géré par une organisation : Scan Pilotes n’installe rien tout seul dessus. Si c’est votre PC personnel, indiquez-le dans Paramètres.", "This PC is managed by an organization: Scan Pilotes doesn't install anything on it by itself. If it's your personal PC, say so in Settings." },
             { "Chaque semaine ({0}), Scan Pilotes installera les mises à jour tout seul, sans rien demander, puis affichera un petit bilan. Un point de restauration est créé avant.\n\nWindows va demander votre accord une seule fois. Activer ?", "Every week ({0}), Scan Pilotes will install updates on its own, without asking anything, then show a short summary. A restore point is created first.\n\nWindows will ask for your consent just once. Turn on?" },
@@ -188,7 +192,7 @@ namespace ScanPilotes.Services
             { "Rapport enregistré sur le Bureau : {0}\n\nVous pouvez l’envoyer à quelqu’un si vous avez besoin d’aide.", "Report saved to the Desktop: {0}\n\nYou can send it to someone if you need help." },
             { "Impossible d’enregistrer le rapport : {0}", "Couldn't save the report: {0}" },
             { "Une installation est en cours. Si vous fermez maintenant, la mise à jour en cours risque d’être interrompue.\n\nFermer quand même ?", "An installation is in progress. If you close now, the current update may be interrupted.\n\nClose anyway?" },
-            // ── MainForm.Parametres.cs ──
+            // ── MainWindow.Parametres.cs ──
             { "Rappel chaque semaine", "Weekly reminder" },
             { "Remplacé par l’installation automatique", "Replaced by automatic install" },
             { "Activé : une notification s’il y a des mises à jour", "On: a notification if there are updates" },
@@ -263,7 +267,6 @@ namespace ScanPilotes.Services
             { "problèmes de sécurité", "security problems" },
             { "avant : {0}", "before: {0}" },
             { "Santé du PC : {0} sur 100", "PC health: {0} out of 100" },
-            { "{0} : {1}. Appuyez sur Entrée pour masquer.", "{0}: {1}. Press Enter to hide." },
             // ── Controls.cs ──
             { "Décocher", "Uncheck" },
             { "Cocher", "Check" },
@@ -281,7 +284,6 @@ namespace ScanPilotes.Services
             { "problèmes", "problems" },
             { "{0} : {1}", "{0}: {1}" },
             { "aucun problème", "no problems" },
-            { "{0} : {1}. Entrée pour voir la liste, flèches pour changer de tuile.", "{0}: {1}. Enter to see the list, arrows to change tile." },
             { "Non vérifié", "Not checked" },
             { "en cours", "in progress" },
             { "terminé", "done" },

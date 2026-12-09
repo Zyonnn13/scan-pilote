@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -9,15 +8,27 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Services;
 
-namespace ScanPilotes.Ui
+using System.Windows;
+using System.Windows.Media;
+using ScanPilotes.Ui;
+using Control = System.Windows.FrameworkElement;
+using Padding = System.Windows.Thickness;
+using Answer = System.Windows.Forms.DialogResult;
+using MessageBoxButtons = System.Windows.Forms.MessageBoxButtons;
+using MessageBoxIcon = System.Windows.Forms.MessageBoxIcon;
+using MessageBoxDefaultButton = System.Windows.Forms.MessageBoxDefaultButton;
+using OutlineIcon = ScanPilotes.Ui.OutlineIcon;
+using Theme = ScanPilotes.Wpf.Theme;
+using TextBlock = ScanPilotes.Wpf.TextBlock;
+using MessageBox = ScanPilotes.Wpf.MessageBox;
+namespace ScanPilotes.Wpf
 {
     /// <summary>Écran « détail » : tout ce qui a été vérifié, et les réglages.</summary>
-    public partial class MainForm
+    partial class MainWindow
     {
         // ───────────────────────────── Écran « détail » ─────────────────────────────
 
@@ -94,22 +105,10 @@ namespace ScanPilotes.Ui
             _sidebar.SetLinks();   // l'étape en cours ne change pas : on revient où on était
             Control target = section == null ? null
                 : body.OfType<SectionTitle>().FirstOrDefault(t => t.Title == section);
-            // Le fondu se fait une fois l'écran placé sur la section.
-            bool wasInstant = _instant;
-            Bitmap before = target != null && !wasInstant ? CaptureMain() : null;
-            if (target != null) _instant = true;
-            try
-            {
-                SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
-                    body.ToArray(), 0, false,
-                    Bar(Wide(L.T("Enregistrer un rapport sur le Bureau"), SaveReport), new LinkButton(L.T("Signaler un problème"), () => ShowReportProblem(() => ShowDetail(back)), false)));
-            }
-            finally
-            {
-                _instant = wasInstant;
-            }
-            if (target != null) _body.ScrollY = target.Top - Theme.Px(16);
-            if (before != null) StartFade(before);
+            SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
+                body.ToArray(), 0, false,
+                Bar(Wide(L.T("Enregistrer un rapport sur le Bureau"), SaveReport), new LinkButton(L.T("Signaler un problème"), () => ShowReportProblem(() => ShowDetail(back)), false)));
+            if (target != null) ScrollTo(target, Theme.Px(16));
         }
 
         void AddSection(List<Control> body, string title, string count, IEnumerable<Control> rows)
@@ -124,7 +123,7 @@ namespace ScanPilotes.Ui
                 first = false;
             }
             if (!first) body.Add(Gap(card, 8));
-            else card.Dispose();
+
         }
 
         Control AutoRow(UpdateItem item)

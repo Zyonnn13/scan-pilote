@@ -235,7 +235,7 @@ static class Tests
               "rapport : un nom court n'abîme pas les autres mots");
         Check(Report.Anonymize("Max", "Max", null, "") == "[utilisateur]" && Report.Anonymize(null, "x", null) == "",
               "rapport : cas limites");
-        string issue = MainForm.IssueUrl("1.7.0");
+        string issue = ScanPilotes.Wpf.MainWindow.IssueUrl("1.7.0");
         Check(issue.StartsWith("https://github.com/" + AppUpdate.GitHubRepo + "/issues/new?title=") && issue.Length < 2000 && !issue.Contains(" "),
               "signalement : adresse GitHub courte et propre");
 

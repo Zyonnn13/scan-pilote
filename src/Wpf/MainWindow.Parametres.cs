@@ -3,13 +3,25 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
-using System.Windows.Forms;
 using ScanPilotes.Services;
 
-namespace ScanPilotes.Ui
+using System.Windows;
+using System.Windows.Media;
+using ScanPilotes.Ui;
+using Control = System.Windows.FrameworkElement;
+using Padding = System.Windows.Thickness;
+using Answer = System.Windows.Forms.DialogResult;
+using MessageBoxButtons = System.Windows.Forms.MessageBoxButtons;
+using MessageBoxIcon = System.Windows.Forms.MessageBoxIcon;
+using MessageBoxDefaultButton = System.Windows.Forms.MessageBoxDefaultButton;
+using OutlineIcon = ScanPilotes.Ui.OutlineIcon;
+using Theme = ScanPilotes.Wpf.Theme;
+using TextBlock = ScanPilotes.Wpf.TextBlock;
+using MessageBox = ScanPilotes.Wpf.MessageBox;
+namespace ScanPilotes.Wpf
 {
     /// <summary>Écran « Paramètres » : tout ce qui se règle, au même endroit.</summary>
-    public partial class MainForm
+    partial class MainWindow
     {
         void ShowSettings(Action back)
         {
@@ -185,11 +197,11 @@ namespace ScanPilotes.Ui
             // Les tâches planifiées sont recréées à la nouvelle heure (le mode automatique demande l'accord de Windows).
             if (changed && !Demo.Enabled)
             {
-                Cursor = Cursors.WaitCursor;
+                Busy(true);
                 bool ok = true;
                 if (Reminder.IsEnabled()) ok &= Reminder.Enable();
                 if (AutoMode.IsEnabled) ok &= AutoMode.SetElevated(true);
-                Cursor = Cursors.Default;
+                Busy(false);
                 _reminderOn = null;
                 if (!ok)
                     MessageBox.Show(this, L.T("Le nouveau jour n’a pas pu être enregistré partout (accord refusé ou erreur, le détail est dans le journal)."),
@@ -239,7 +251,7 @@ namespace ScanPilotes.Ui
             if (ManagedPc.DemoManaged) args.Add(ManagedPc.DemoArg);
             try
             {
-                Process.Start(Application.ExecutablePath, string.Join(" ", args));
+                Process.Start(System.Reflection.Assembly.GetEntryAssembly().Location, string.Join(" ", args));
                 Close();
             }
             catch (Exception ex)
@@ -252,13 +264,13 @@ namespace ScanPilotes.Ui
 
         void CheckAppUpdateNow()
         {
-            Cursor = Cursors.WaitCursor;
+            Busy(true);
             var thread = new Thread(() =>
             {
                 AppUpdateInfo info = AppUpdate.Check();
                 Ui(() =>
                 {
-                    Cursor = Cursors.Default;
+                    Busy(false);
                     if (info == null)
                     {
                         MessageBox.Show(this, L.F("Vous avez déjà la dernière version de Scan Pilotes ({0}).", AppUpdate.Current.ToString(3)),
@@ -275,10 +287,10 @@ namespace ScanPilotes.Ui
 
         void UninstallFromSettings()
         {
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.T("Désinstaller Scan Pilotes de ce PC ?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés."),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
+            if (answer != Answer.Yes) return;
             try { Installation.Uninstall(); }
             catch (Exception ex) { Log.Error("désinstallation", ex); }
             MessageBox.Show(this, L.T("Scan Pilotes a été désinstallé."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -9,15 +8,27 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Services;
 
-namespace ScanPilotes.Ui
+using System.Windows;
+using System.Windows.Media;
+using ScanPilotes.Ui;
+using Control = System.Windows.FrameworkElement;
+using Padding = System.Windows.Thickness;
+using Answer = System.Windows.Forms.DialogResult;
+using MessageBoxButtons = System.Windows.Forms.MessageBoxButtons;
+using MessageBoxIcon = System.Windows.Forms.MessageBoxIcon;
+using MessageBoxDefaultButton = System.Windows.Forms.MessageBoxDefaultButton;
+using OutlineIcon = ScanPilotes.Ui.OutlineIcon;
+using Theme = ScanPilotes.Wpf.Theme;
+using TextBlock = ScanPilotes.Wpf.TextBlock;
+using MessageBox = ScanPilotes.Wpf.MessageBox;
+namespace ScanPilotes.Wpf
 {
     /// <summary>Écrans « accueil », tutoriel et « analyse en cours ».</summary>
-    public partial class MainForm
+    partial class MainWindow
     {
         // ───────────────────────────── Écran 1 : accueil ─────────────────────────────
 
@@ -50,7 +61,7 @@ namespace ScanPilotes.Ui
                 body.Add(Gap(new NoteRow(L.F("Une nouvelle version de Scan Pilotes est disponible ({0}).", _update.Version),
                                          L.T("Installer"), ApplyUpdate), 20));
 
-            SetScreen(null, Padding.Empty, body.ToArray(), Theme.Px(24), false, null);
+            SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false, null);
             ActiveControl = start;
         }
 
@@ -99,7 +110,7 @@ namespace ScanPilotes.Ui
             intro.MaxTextWidth = Theme.Px(480);
             var sign = new NoteRow(L.F("Signe détecté : {0}.", ManagedPc.Describe(ManagedPc.Detected)), null, null);
 
-            SetScreen(null, Padding.Empty,
+            SetScreen(null, new Padding(0),
                 new Control[]
                 {
                     Txt(L.T("Ce PC est géré par une organisation"), Theme.Title, Theme.Text, false),
@@ -113,34 +124,13 @@ namespace ScanPilotes.Ui
         /// <summary>« C'est mon PC personnel » : après confirmation, Scan Pilotes installe comme d'habitude.</summary>
         void ClaimPersonalPc()
         {
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.T("Ce PC vous appartient vraiment ?\n\nSur un PC d’entreprise ou d’école, installer des mises à jour soi-même peut gêner le service informatique (et c’est souvent interdit). Continuez seulement si ce PC est le vôtre.\n\nVous pourrez changer d’avis dans Paramètres."),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-            if (answer != DialogResult.Yes) return;
+            if (answer != Answer.Yes) return;
             Settings.PersonalPc = true;
             Log.Write("PC géré : l’utilisateur indique que c’est son PC personnel");
             if (_redraw != null) _redraw();
-        }
-
-        /// <summary>Barre de gauche : étape en cours (-1 = aucune) et liens en bas.</summary>
-        void Nav(int step, params Control[] links)
-        {
-            _sidebar.SetStep(step);
-            _sidebar.SetLinks(links);
-        }
-
-        /// <summary>Pied de l'écran : liens puis bouton principal, alignés à droite.</summary>
-        static Control[] Bar(RoundButton primary, params LinkButton[] links)
-        {
-            var row = new HBox(Theme.Px(24));
-            row.RightAligned = true;
-            foreach (LinkButton l in links)
-                if (l != null) row.Controls.Add(l);
-            if (primary != null) row.Controls.Add(primary);
-            int h = 0;
-            foreach (Control c in row.Controls) h = Math.Max(h, c.Height);
-            row.Height = h;
-            return new Control[] { row };
         }
 
         // ───────────────────────────── Tutoriel (« Comment ça marche ? ») ─────────────────────────────
@@ -157,7 +147,7 @@ namespace ScanPilotes.Ui
             TextBlock title = Txt(step.Title, Theme.Title, Theme.Text, true);
             title.MaxTextWidth = Theme.Px(540);
 
-            SetScreen(null, Padding.Empty,
+            SetScreen(null, new Padding(0),
                 new Control[]
                 {
                     new TutorialImage(LoadImage(Tutorial.ImageResource(index)), step.Title),
@@ -176,12 +166,13 @@ namespace ScanPilotes.Ui
             ShowHome();
         }
 
-        static Image LoadImage(string resource)
+        static System.Windows.Media.Imaging.BitmapSource LoadImage(string resource)
         {
             try
             {
                 using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
-                    return s != null ? new Bitmap(Image.FromStream(s)) : null;
+                    return s != null ? System.Windows.Media.Imaging.BitmapFrame.Create(s, System.Windows.Media.Imaging.BitmapCreateOptions.None,
+                                                                                      System.Windows.Media.Imaging.BitmapCacheOption.OnLoad) : null;
             }
             catch
             {
@@ -209,19 +200,19 @@ namespace ScanPilotes.Ui
         void ApplyUpdate()
         {
             if (_update == null) return;
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.F("Télécharger et installer la version {0} de Scan Pilotes ?\n\nL’app va redémarrer toute seule.", _update.Version),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes) return;
+            if (answer != Answer.Yes) return;
             try
             {
-                Cursor = Cursors.WaitCursor;
+                Busy(true);
                 AppUpdate.Apply(_update);
                 Close();
             }
             catch (Exception ex)
             {
-                Cursor = Cursors.Default;
+                Busy(false);
                 Log.Error("mise à jour de l'app", ex);
                 MessageBox.Show(this, L.F("La mise à jour n’a pas pu être installée : {0}", ex.Message),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -247,12 +238,11 @@ namespace ScanPilotes.Ui
             for (int i = 0; i < rows.Length; i++)
             {
                 rows[i] = new StepRow(ScanEngine.StepNames[i]);
-                rows[i].TopLine = i > 0;
                 card.Controls.Add(rows[i]);
             }
 
             Nav(0);
-            SetScreen(null, Padding.Empty,
+            SetScreen(null, new Padding(0),
                 new Control[]
                 {
                     new HeroBanner(Mood.Busy, new HeroArt(HeroArtKind.PcScan, blue.Accent, 104), L.T("Analyse en cours…"),
