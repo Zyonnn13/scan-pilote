@@ -505,27 +505,71 @@ namespace ScanPilotes.Ui
             }
         }
 
-        /// <summary>L'icône de l'app : carré bleu arrondi, loupe et coche (repère 256 × 256).</summary>
+        /// <summary>Couleurs du logo : dégradé en diagonale, du haut à gauche vers le bas à droite.</summary>
+        public static readonly Color LogoLight = Color.FromArgb(0x2B, 0x8B, 0xE0), LogoDark = Color.FromArgb(0x0F, 0x5C, 0xA8);
+
+        /// <summary>
+        /// Le logo de l'app (« l'écran validé ») : carré bleu arrondi, écran de PC et coche, en blanc (repère 256 × 256).
+        /// Aux petites tailles, un dessin calé sur les pixels pour rester net (SmallGlyph).
+        /// </summary>
         public static void AppIcon(Graphics g, RectangleF box)
         {
             GraphicsState state = Begin(g, box, 256);
-            using (GraphicsPath path = Theme.RoundRect(new RectangleF(0, 0, 256, 256), 56))
-            using (var brush = new LinearGradientBrush(new PointF(0, 0), new PointF(0, 256),
-                                                       Color.FromArgb(0x2B, 0x88, 0xD8), Color.FromArgb(0x0F, 0x5B, 0xA6)))
+            using (GraphicsPath path = Theme.RoundRect(new RectangleF(0, 0, 256, 256), 60))
+            using (var brush = new LinearGradientBrush(new PointF(0, 0), new PointF(256, 256), LogoLight, LogoDark))
                 g.FillPath(brush, path);
-            using (Pen ring = MakePen(Color.White, 20)) g.DrawEllipse(ring, 52, 52, 116, 116);
-            using (Pen handle = MakePen(Color.White, 28)) g.DrawLine(handle, 153, 153, 198, 198);
-            using (Pen check = MakePen(Color.White, 17)) Lines(g, check, 83, 112, 102, 131, 138, 93);
+            g.Restore(state);
+            AppGlyph(g, box, Color.White);
+        }
+
+        /// <summary>L'écran et la coche du logo, sans le carré bleu (écran de lancement).</summary>
+        public static void AppGlyph(Graphics g, RectangleF box, Color color)
+        {
+            if (box.Width <= 26) { SmallGlyph(g, box, color); return; }
+            GraphicsState state = Begin(g, box, 256);
+            using (Pen pen = MakePen(color, 16))
+            {
+                RoundRect(g, pen, 56, 64, 144, 104, 16);
+                g.DrawLine(pen, 128, 168, 128, 192);
+                g.DrawLine(pen, 96, 196, 160, 196);
+                Lines(g, pen, 98, 118, 118, 138, 158, 98);
+            }
             g.Restore(state);
         }
 
-        /// <summary>Loupe et coche de l'icône, sans le carré bleu (pour l'écran de lancement).</summary>
-        public static void AppGlyph(Graphics g, RectangleF box, Color color)
+        /// <summary>
+        /// Petites tailles (barre des tâches, près de l'horloge) : dessin calé sur les pixels
+        /// d'une grille 16 ou 24, pour un trait net au lieu d'un trait flou.
+        /// </summary>
+        static void SmallGlyph(Graphics g, RectangleF box, Color color)
         {
-            GraphicsState state = Begin(g, box, 256);
-            using (Pen ring = MakePen(color, 20)) g.DrawEllipse(ring, 52, 52, 116, 116);
-            using (Pen handle = MakePen(color, 28)) g.DrawLine(handle, 153, 153, 198, 198);
-            using (Pen check = MakePen(color, 17)) Lines(g, check, 83, 112, 102, 131, 138, 93);
+            bool tiny = box.Width < 20;
+            float grid = tiny ? 16 : 24;
+            GraphicsState state = Begin(g, box, grid);
+            PixelOffsetMode offset = g.PixelOffsetMode;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            using (var brush = new SolidBrush(color))
+            {
+                if (tiny)
+                {
+                    // écran 10 × 8, cadre de 1 px ; pied 2 px ; socle 6 px
+                    g.FillRectangles(brush, new[] {
+                        new RectangleF(3, 3, 10, 1), new RectangleF(3, 10, 10, 1),
+                        new RectangleF(3, 4, 1, 6), new RectangleF(12, 4, 1, 6),
+                        new RectangleF(7, 11, 2, 1), new RectangleF(5, 12, 6, 1) });
+                    using (Pen check = MakePen(color, 1.7f)) Lines(g, check, 5.8f, 6.8f, 7.2f, 8.2f, 10.2f, 5.2f);
+                }
+                else
+                {
+                    // écran 16 × 12, cadre de 2 px ; pied 2 px ; socle 8 px
+                    g.FillRectangles(brush, new[] {
+                        new RectangleF(4, 4, 16, 2), new RectangleF(4, 14, 16, 2),
+                        new RectangleF(4, 6, 2, 8), new RectangleF(18, 6, 2, 8),
+                        new RectangleF(11, 16, 2, 2), new RectangleF(8, 18, 8, 2) });
+                    using (Pen check = MakePen(color, 2f)) Lines(g, check, 8.5f, 10f, 10.8f, 12.3f, 15.5f, 7.6f);
+                }
+            }
+            g.PixelOffsetMode = offset;
             g.Restore(state);
         }
     }

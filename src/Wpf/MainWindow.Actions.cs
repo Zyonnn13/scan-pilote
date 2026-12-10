@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -9,15 +8,27 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 using ScanPilotes.Installers;
 using ScanPilotes.Scanners;
 using ScanPilotes.Services;
 
-namespace ScanPilotes.Ui
+using System.Windows;
+using System.Windows.Media;
+using ScanPilotes.Ui;
+using Control = System.Windows.FrameworkElement;
+using Padding = System.Windows.Thickness;
+using Answer = System.Windows.Forms.DialogResult;
+using MessageBoxButtons = System.Windows.Forms.MessageBoxButtons;
+using MessageBoxIcon = System.Windows.Forms.MessageBoxIcon;
+using MessageBoxDefaultButton = System.Windows.Forms.MessageBoxDefaultButton;
+using OutlineIcon = ScanPilotes.Ui.OutlineIcon;
+using Theme = ScanPilotes.Wpf.Theme;
+using TextBlock = ScanPilotes.Wpf.TextBlock;
+using MessageBox = ScanPilotes.Wpf.MessageBox;
+namespace ScanPilotes.Wpf
 {
     /// <summary>Actions des boutons : liens, redémarrage, winget, nettoyage, mode automatique, rapport.</summary>
-    public partial class MainForm
+    partial class MainWindow
     {
         // ───────────────────────────── Actions ─────────────────────────────
 
@@ -34,10 +45,10 @@ namespace ScanPilotes.Ui
         void StopReminding(UpdateItem item)
         {
             string name = item.ShortTitle ?? item.Title;
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.F("Ne plus vous rappeler de mettre à jour « {0} » ?\n\nVous pourrez changer d’avis dans « Voir le détail ».", name),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes) return;
+            if (answer != Answer.Yes) return;
             if (!Demo.Enabled)
             {
                 IgnoredApps.Add(item.WingetId);
@@ -58,7 +69,7 @@ namespace ScanPilotes.Ui
 
         /// <summary>Active ou désactive le mode « tout seul » (Windows demande l'accord administrateur).</summary>
         /// <param name="screen">L'écran à redessiner après (détail ou paramètres).</param>
-        void SetAutoMode(bool on, Action screen)
+        void SetAutoMode(bool on)
         {
             if (on && ManagedPc.IsManaged)
             {
@@ -73,32 +84,31 @@ namespace ScanPilotes.Ui
             }
             if (on)
             {
-                DialogResult answer = MessageBox.Show(this,
+                Answer answer = MessageBox.Show(this,
                     L.F("Chaque semaine ({0}), Scan Pilotes installera les mises à jour tout seul, sans rien demander, puis affichera un petit bilan. Un point de restauration est créé avant.\n\nWindows va demander votre accord une seule fois. Activer ?", Settings.ScheduleText),
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                if (answer != DialogResult.Yes) return;
+                if (answer != Answer.Yes) return;
             }
-            Cursor = Cursors.WaitCursor;
+            Busy(true);
             bool ok = AutoMode.SetElevated(on);
-            Cursor = Cursors.Default;
+            Busy(false);
             _reminderOn = null;
             if (!ok)
                 MessageBox.Show(this, on ? L.T("Le mode automatique n’a pas pu être activé (accord refusé ou erreur, le détail est dans le journal).")
                                          : L.T("Le mode automatique n’a pas pu être désactivé (accord refusé ou erreur)."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            RedrawKeepingScroll(screen);
         }
 
         /// <summary>Vide les fichiers temporaires, puis ouvre le Nettoyage de disque de Windows.</summary>
         void CleanDisk()
         {
-            Cursor = Cursors.WaitCursor;
+            Busy(true);
             var thread = new Thread(() =>
             {
                 long freed = DiskCleanup.CleanTemp();
                 Ui(() =>
                 {
-                    Cursor = Cursors.Default;
+                    Busy(false);
                     MessageBox.Show(this,
                         L.F("{0} de fichiers temporaires supprimés.\n\nLe Nettoyage de disque de Windows va s’ouvrir : cliquez sur « OK » pour libérer encore plus de place (vérifiez juste que « Téléchargements » n’est pas coché si vous voulez garder vos fichiers téléchargés).", DiskCleanup.FormatSize(freed)),
                         AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -116,7 +126,7 @@ namespace ScanPilotes.Ui
             _installing = true;
             TextBlock status = Txt(L.T("Préparation…"), Theme.Intro, Theme.TextSecondary, false);
             Nav(0);
-            SetScreen(null, Padding.Empty,
+            SetScreen(null, new Padding(0),
                 new Control[]
                 {
                     Txt(L.T("Installation de l’outil des applications…"), Theme.Title, Theme.Text, false),
@@ -170,10 +180,10 @@ namespace ScanPilotes.Ui
 
         void AskRestart()
         {
-            DialogResult answer = MessageBox.Show(this,
+            Answer answer = MessageBox.Show(this,
                 L.T("Pensez à enregistrer ce qui est ouvert (documents, jeux…).\n\nRedémarrer le PC maintenant ?"),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes) return;
+            if (answer != Answer.Yes) return;
             try
             {
                 Log.Write("Redémarrage demandé");
@@ -313,40 +323,5 @@ namespace ScanPilotes.Ui
             }
         }
 
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            // Windows (ou un installateur) veut redémarrer pendant l'installation : on refuse.
-            if (_installing && e.CloseReason == CloseReason.WindowsShutDown)
-            {
-                e.Cancel = true;
-                _restartBlocked = true;
-                Log.Write("Redémarrage de Windows refusé : installation en cours");
-                return;
-            }
-            if (e.CloseReason != CloseReason.UserClosing)
-                Log.Write("Fenêtre fermée (" + e.CloseReason + ")");
-            // En pause, rien ne s'installe : on peut fermer sans risque.
-            if (_installing && e.CloseReason == CloseReason.UserClosing && _pause != null && _pause.IsWaiting)
-                Log.Write("Fenêtre fermée pendant une pause de l’installation");
-            else if (_installing && e.CloseReason == CloseReason.UserClosing)
-            {
-                DialogResult answer = MessageBox.Show(this,
-                    L.T("Une installation est en cours. Si vous fermez maintenant, la mise à jour en cours risque d’être interrompue.\n\nFermer quand même ?"),
-                    AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-                if (answer != DialogResult.Yes)
-                {
-                    e.Cancel = true;
-                    return;
-                }
-                Log.Write("Fenêtre fermée pendant une installation");
-            }
-            base.OnFormClosing(e);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) Application.RemoveMessageFilter(this);
-            base.Dispose(disposing);
-        }
     }
-}
+    }

@@ -52,6 +52,8 @@ namespace ScanPilotes
         public bool Security;
         /// <summary>Coché pour l'installation (écran « Choisir »).</summary>
         public bool Selected = true;
+        /// <summary>Mise à jour du BIOS ou d'un autre micrologiciel : une coupure au milieu peut bloquer le PC. Décochée par défaut.</summary>
+        public bool Firmware;
         /// <summary>Phrase complète de la note, ex. « Les applications n’ont pas pu être vérifiées : … ».</summary>
         public string Reason;
         /// <summary>Code d'erreur technique, écrit seulement dans le rapport.</summary>
@@ -70,7 +72,13 @@ namespace ScanPilotes
         /// <summary>Échec qui se reproduira à chaque fois : l'appli passe dans « À faire toi-même ».</summary>
         public bool Permanent;
 
+        /// <summary>Taille du téléchargement en octets (0 : inconnue ; seul Windows Update la donne).</summary>
+        public long Bytes;
+
         public ItemState State = ItemState.Waiting;
+        /// <summary>Avancement de l'installation en cours, de 0 à 1 (reste à 0 si l'installateur ne le dit pas).</summary>
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public double Progress;
         public string StateText;
 
         public bool IsAuto { get { return Source != ScanPilotes.Source.None; } }

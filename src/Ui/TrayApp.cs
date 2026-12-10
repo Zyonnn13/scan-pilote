@@ -202,7 +202,7 @@ namespace ScanPilotes.Ui
 
         internal static bool NeedsCheck(PcState state, DateTime now)
         {
-            return state == null || (now - state.Date) > TimeSpan.FromHours(24);
+            return state == null || !state.Complete || (now - state.Date) > TimeSpan.FromHours(24);
         }
 
         static void StartCheck()
@@ -275,6 +275,11 @@ namespace ScanPilotes.Ui
             if (state.Security > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Security, "problème de sécurité", "problèmes de sécurité"));
             if (state.Updates > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Updates, "mise à jour à faire", "mises à jour à faire"));
             if (state.Todos > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Todos, "chose à faire vous-même", "choses à faire vous-même"));
+            if (!state.Complete)
+            {
+                level = Level.Unknown;
+                return L.T("Scan Pilotes : la vérification n’a pas pu se terminer");
+            }
             level = Level.Ok;
             return L.T("Scan Pilotes : votre PC est à jour");
         }

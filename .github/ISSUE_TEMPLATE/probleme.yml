@@ -1,0 +1,31 @@
+name: Un problème
+description: Quelque chose ne marche pas dans Scan Pilotes
+labels: [bug]
+body:
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que vous avez fait, ce qui est arrivé, et ce que vous attendiez. Une capture d'écran aide beaucoup.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Scan Pilotes
+      description: Dans Paramètres, tout en bas.
+      placeholder: 1.8.0
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+        - Je ne sais pas
+  - type: textarea
+    id: rapport
+    attributes:
+      label: Rapport
+      description: Dans l'app, Paramètres → Signaler un problème (le rapport ne contient ni votre nom, ni celui du PC). Relisez-le avant de le coller, cette page est publique.
+      render: text

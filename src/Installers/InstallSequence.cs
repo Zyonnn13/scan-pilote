@@ -39,11 +39,20 @@ namespace ScanPilotes.Installers
             }
         }
 
+        /// <summary>Avancement de toute l'installation, de 0 à 1 : les lignes finies, plus le pourcentage de celle en cours.</summary>
+        public static double Progress(ICollection<UpdateItem> shown)
+        {
+            if (shown.Count == 0) return 0;
+            return shown.Sum(i => i.State == ItemState.Done || i.State == ItemState.Failed ? 1
+                                : i.State == ItemState.Running ? Math.Max(0, Math.Min(1, i.Progress)) : 0) / shown.Count;
+        }
+
         /// <param name="changed">Appelé (depuis ce thread) à chaque changement d'état d'une ligne.</param>
         /// <param name="pause">Peut être null (mode automatique).</param>
         /// <param name="skipOpenApps">Mode « tout seul » : ne pas toucher aux applis ouvertes.</param>
         public InstallSummary Run(Action<UpdateItem> changed, InstallPause pause = null, bool skipOpenApps = false)
         {
+            Mutex only = Demo.Enabled ? null : SingleInstance.TakeInstall();
             if (!Demo.Enabled) RestartGuard.Start();
             try
             {
@@ -80,6 +89,7 @@ namespace ScanPilotes.Installers
             finally
             {
                 if (!Demo.Enabled) RestartGuard.Stop();
+                SingleInstance.Release(only);
             }
         }
 

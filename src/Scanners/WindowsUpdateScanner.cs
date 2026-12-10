@@ -105,6 +105,8 @@ namespace ScanPilotes.Scanners
             item.Title = title;
             try { item.UpdateId = (string)u.Identity.UpdateID; }
             catch { }
+            try { item.Bytes = (bool)u.IsDownloaded ? 0 : DownloadSize(Convert.ToInt64(u.MinDownloadSize), Convert.ToInt64(u.MaxDownloadSize)); }
+            catch { }
 
             if (type == 2)
             {
@@ -117,6 +119,17 @@ namespace ScanPilotes.Scanners
                 FillSoftware(item, u, title);
             }
             return item;
+        }
+
+        /// <summary>
+        /// Taille à télécharger. Windows annonce parfois un maximum absurde (toutes les variantes possibles d'une
+        /// mise à jour cumulative, des dizaines de Go) : au-delà de 6 Go, on préfère dire « inconnue ».
+        /// </summary>
+        internal static long DownloadSize(long min, long max)
+        {
+            const long absurd = 6L * 1024 * 1024 * 1024;
+            if (max > 0 && max <= absurd) return max;
+            return min > 0 && min <= absurd ? min : 0;
         }
 
         static void FillSoftware(UpdateItem item, dynamic u, string title)
@@ -165,6 +178,15 @@ namespace ScanPilotes.Scanners
                 item.NewVersion = parts[parts.Length - 1].Trim();
             }
 
+            string driverClass = null;
+            try { driverClass = (string)u.DriverClass; }
+            catch { }
+            if (IsFirmware(title, driverClass))
+            {
+                item.Firmware = true;
+                item.Selected = false;
+            }
+
             DateTime? date = null;
             try { date = (DateTime)u.DriverVerDate; }
             catch { }
@@ -172,6 +194,13 @@ namespace ScanPilotes.Scanners
             string sub = item.NewVersion != null ? L.F("Version {0}", item.NewVersion) : L.T("Pilote");
             if (date.HasValue && date.Value.Year > 2000) sub += " · " + L.F("pilote du {0}", date.Value.ToString("d", L.Culture));
             item.Subtitle = sub;
+        }
+
+        /// <summary>BIOS ou autre micrologiciel (« Dell Inc. - Firmware - 1.2.3 »).</summary>
+        internal static bool IsFirmware(string title, string driverClass)
+        {
+            return string.Equals(driverClass, "Firmware", StringComparison.OrdinalIgnoreCase)
+                || Regex.IsMatch(title ?? "", @"\b(firmware|bios|uefi|micrologiciel)\b", RegexOptions.IgnoreCase);
         }
 
         static string DriverClass(string cls)

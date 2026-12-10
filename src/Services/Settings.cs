@@ -23,6 +23,21 @@ namespace ScanPilotes.Services
             set { SetBool("PointDeRestauration", value); }
         }
 
+        /// <summary>
+        /// Date du dernier point de restauration vu par Scan Pilotes (null : aucun). Notée pendant l'installation,
+        /// car Windows ne laisse lire la liste qu'à un administrateur.
+        /// </summary>
+        public static DateTime? LastRestorePoint
+        {
+            get
+            {
+                DateTime d;
+                return DateTime.TryParseExact(GetString("DernierPointDeRestauration"), "s", System.Globalization.CultureInfo.InvariantCulture,
+                                              System.Globalization.DateTimeStyles.None, out d) ? d : (DateTime?)null;
+            }
+            set { SetString("DernierPointDeRestauration", value.HasValue ? value.Value.ToString("s") : ""); }
+        }
+
         /// <summary>Demander au Microsoft Store de mettre ses applis à jour après l'installation (oui par défaut).</summary>
         public static bool StoreApps
         {

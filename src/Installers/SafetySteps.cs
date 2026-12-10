@@ -37,6 +37,7 @@ namespace ScanPilotes.Installers
                         : L.F("Impossible de le créer (code {0}).", code);
                 }
                 DateTime? after = LatestRestorePoint();
+                Settings.LastRestorePoint = after ?? DateTime.Now;
                 if (after.HasValue && (!before.HasValue || after.Value > before.Value)) return L.T("Créé");
                 if (after.HasValue) return L.F("Un point de restauration récent existe déjà ({0})", After(after.Value));
                 return L.T("Créé");

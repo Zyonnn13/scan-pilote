@@ -137,9 +137,7 @@ namespace ScanPilotes.Services
                 throw new InvalidDataException(L.T("Le fichier téléchargé n’est pas une version plus récente, il n’a pas été installé."));
             }
 
-            if (File.Exists(old)) File.Delete(old);
-            File.Move(exe, old);
-            File.Move(downloaded, exe);
+            Replace(exe, downloaded, old);
 
             // Si le rappel est installé, sa copie est mise à jour aussi.
             try
@@ -154,7 +152,24 @@ namespace ScanPilotes.Services
             }
 
             Log.Write("Mise à jour de l'app installée : " + info.Version);
-            if (restart) Process.Start(exe);
+            if (restart) Process.Start(exe, SingleInstance.ArgReplace);
+        }
+
+        /// <summary>Met le nouvel exe à la place de l'ancien ; si ça échoue, l'ancien est remis : l'app reste utilisable.</summary>
+        internal static void Replace(string exe, string downloaded, string old)
+        {
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(exe, old);
+            try
+            {
+                File.Move(downloaded, exe);
+            }
+            catch
+            {
+                Log.Write("Mise à jour de l'app : remplacement impossible, l'ancienne version est remise");
+                if (!File.Exists(exe)) File.Move(old, exe);
+                throw;
+            }
         }
 
         static Version FileVersion(string path)
