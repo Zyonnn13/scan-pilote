@@ -89,6 +89,7 @@ namespace ScanPilotes.Services
             }
             for (int p = 0; p <= 100; p += 20)
             {
+                item.Progress = p / 100.0;
                 status(item.Reinstall ? L.F("Réinstallation… {0} %", p) : L.F("Installation… {0} %", p));
                 Thread.Sleep(450);
             }

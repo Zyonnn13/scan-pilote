@@ -40,13 +40,13 @@ namespace ScanPilotes.Wpf
             if (auto)
                 automatic.Add(Row(L.T("Rappel chaque semaine"), L.T("Remplacé par l’installation automatique"), null, null));
             else
-                automatic.Add(Row(L.T("Rappel chaque semaine"), L.T(ReminderOn ? "Activé : une notification s’il y a des mises à jour" : "Désactivé"),
-                    L.T(ReminderOn ? "Désactiver" : "Activer"), () => { SetReminder(!ReminderOn); again(); }));
+                automatic.Add(new SwitchRow(L.T("Rappel chaque semaine"), L.T("Une notification s’il y a des mises à jour"), ReminderOn,
+                    on => { SetReminder(on); again(); }));
             if (!auto && Program.IsStandardUser)
                 automatic.Add(Row(L.T("Installer tout seul chaque semaine"), StandardUserAutoText, null, null));
             else
-                automatic.Add(Row(L.T("Installer tout seul chaque semaine"), L.T(auto ? "Activé : rien à faire, un bilan s’affiche" : "Désactivé"),
-                    L.T(auto ? "Désactiver" : "Activer"), () => SetAutoMode(!auto, () => ShowSettings(back))));
+                automatic.Add(new SwitchRow(L.T("Installer tout seul chaque semaine"), L.T("Rien à faire, un bilan s’affiche"), auto,
+                    on => { SetAutoMode(on); again(); }));
             string when = Settings.ScheduleText;
             automatic.Add(Row(L.T("Jour et heure"), char.ToUpper(when[0]) + when.Substring(1), L.T("Changer"),
                 () => ShowSchedule(() => ShowSettings(back), Settings.ScheduleDay, Settings.ScheduleHour)));
@@ -55,40 +55,41 @@ namespace ScanPilotes.Wpf
             // Installation
             AddSection(body, L.T("Pendant l’installation"), null, new[]
             {
-                Switch(L.T("Point de restauration avant d’installer"), Settings.RestorePoint, on => Settings.RestorePoint = on, again),
-                Switch(L.T("Mettre à jour les applis du Microsoft Store"), Settings.StoreApps, on => Settings.StoreApps = on, again),
-                Switch(L.T("Attendre la fin des jeux en plein écran"), Settings.GameMode, on => Settings.GameMode = on, again),
+                Switch(L.T("Point de restauration avant d’installer"), Settings.RestorePoint, on => Settings.RestorePoint = on),
+                Switch(L.T("Mettre à jour les applis du Microsoft Store"), Settings.StoreApps, on => Settings.StoreApps = on),
+                Switch(L.T("Attendre la fin des jeux en plein écran"), Settings.GameMode, on => Settings.GameMode = on),
+                Row(L.T("Quelque chose ne va plus ?"), L.T("Remettre Windows comme avant"), L.T("Ouvrir"), () => ShowProblem(() => ShowSettings(back))),
             });
 
             // Conseils de l'analyse
             AddSection(body, L.T("Conseils de l’analyse"), null, new[]
             {
-                Switch(L.T("Prévenir si mes fichiers ne sont pas sauvegardés"), Settings.BackupReminder, on => Settings.BackupReminder = on, again),
-                Switch(L.T("Prévenir si trop de programmes au démarrage"), Settings.StartupAdvice, on => Settings.StartupAdvice = on, again),
+                Switch(L.T("Prévenir si mes fichiers ne sont pas sauvegardés"), Settings.BackupReminder, on => Settings.BackupReminder = on),
+                Switch(L.T("Prévenir si trop de programmes au démarrage"), Settings.StartupAdvice, on => Settings.StartupAdvice = on),
             });
 
-            // Apparence (changer redémarre la fenêtre)
+            // Apparence (la fenêtre se redessine tout de suite)
             Settings.ThemeChoice theme = Settings.Theme;
             AddSection(body, L.T("Apparence"), null, new[]
             {
-                ThemeRow(L.T("Comme Windows"), Settings.ThemeChoice.Auto, theme),
-                ThemeRow(L.T("Clair"), Settings.ThemeChoice.Light, theme),
-                ThemeRow(L.T("Sombre"), Settings.ThemeChoice.Dark, theme),
+                ThemeRow(L.T("Comme Windows"), Settings.ThemeChoice.Auto, theme, back),
+                ThemeRow(L.T("Clair"), Settings.ThemeChoice.Light, theme, back),
+                ThemeRow(L.T("Sombre"), Settings.ThemeChoice.Dark, theme, back),
                 Switch(L.T("Couleur de Windows pour les boutons"), Settings.WindowsAccent, on =>
                 {
                     Settings.WindowsAccent = on;
-                    ChangeTheme(Settings.Theme);   // la fenêtre se rouvre avec la nouvelle couleur
-                }, () => { }),
+                    Redress(() => ShowSettings(back));
+                }),
             });
 
-            // Langue (changer rouvre la fenêtre). Les noms des langues restent dans leur propre langue.
+            // Langue (même fenêtre, redessinée). Les noms des langues restent dans leur propre langue.
             string language = Settings.Language;
             if (language != "fr" && language != "en") language = null;
             AddSection(body, L.T("Langue"), null, new[]
             {
-                LanguageRow(L.T("Comme Windows"), null, language),
-                LanguageRow("Français", "fr", language),
-                LanguageRow("English", "en", language),
+                LanguageRow(L.T("Comme Windows"), null, language, back),
+                LanguageRow("Français", "fr", language, back),
+                LanguageRow("English", "en", language, back),
             });
 
             // Applis
@@ -121,7 +122,7 @@ namespace ScanPilotes.Wpf
                 {
                     Settings.TrayIcon = on;
                     TrayApp.Sync();
-                }, again),
+                }),
                 Row(L.T("Signaler un problème"), L.T("Envoyer un rapport à l’auteur de Scan Pilotes"), L.T("Signaler"), () => ShowReportProblem(() => ShowSettings(back))),
                 Row(L.T("Historique"), L.T("Les mises à jour installées par Scan Pilotes"), L.T("Ouvrir"), () => OpenLink(History.FilePath)),
                 Row(L.T("Journal"), L.T("Pour dépanner en cas de problème"), L.T("Ouvrir"), () => OpenLink(Log.FilePath)),
@@ -215,51 +216,31 @@ namespace ScanPilotes.Wpf
             return new DetailRow(name, text, Theme.TextSecondary, link, link == null ? null : action);
         }
 
-        /// <summary>Réglage oui / non : le texte dit l'état, le lien le change.</summary>
-        static Control Switch(string name, bool on, Action<bool> set, Action redraw)
+        /// <summary>Réglage oui / non.</summary>
+        static Control Switch(string name, bool on, Action<bool> set)
         {
-            return new DetailRow(name, L.T(on ? "Activé" : "Désactivé"), Theme.TextSecondary,
-                                 L.T(on ? "Désactiver" : "Activer"), () => { set(!on); redraw(); });
+            return new SwitchRow(name, null, on, set);
         }
 
-        Control ThemeRow(string name, Settings.ThemeChoice choice, Settings.ThemeChoice current)
+        Control ThemeRow(string name, Settings.ThemeChoice choice, Settings.ThemeChoice current, Action back)
         {
             if (choice == current) return new DetailRow(name, L.T("Choisi"), Theme.GreenText, null, null);
-            return new DetailRow(name, "", Theme.TextSecondary, L.T("Choisir"), () => ChangeTheme(choice));
+            return new DetailRow(name, "", Theme.TextSecondary, L.T("Choisir"), () =>
+            {
+                Settings.Theme = choice;
+                Redress(() => ShowSettings(back));
+            });
         }
 
-        Control LanguageRow(string name, string code, string current)
+        Control LanguageRow(string name, string code, string current, Action back)
         {
             if (code == current) return new DetailRow(name, L.T("Choisi"), Theme.GreenText, null, null);
             return new DetailRow(name, "", Theme.TextSecondary, L.T("Choisir"), () =>
             {
                 Settings.Language = code ?? "auto";
                 L.Init();
-                ChangeTheme(Settings.Theme);   // la fenêtre se rouvre dans la nouvelle langue
+                Redress(() => ShowSettings(back));
             });
-        }
-
-        /// <summary>L'apparence (et la langue) se choisit au lancement : la fenêtre se rouvre avec la nouvelle.</summary>
-        void ChangeTheme(Settings.ThemeChoice choice)
-        {
-            Settings.Theme = choice;
-            var args = new List<string> { "--sans-lancement" };
-            if (choice == Settings.ThemeChoice.Light) args.Add("--clair");
-            if (choice == Settings.ThemeChoice.Dark) args.Add("--sombre");
-            args.Add(L.English ? "--anglais" : "--francais");
-            if (Demo.Enabled) args.Add(Demo.Arg);
-            if (ManagedPc.DemoManaged) args.Add(ManagedPc.DemoArg);
-            try
-            {
-                Process.Start(System.Reflection.Assembly.GetEntryAssembly().Location, string.Join(" ", args));
-                Close();
-            }
-            catch (Exception ex)
-            {
-                Log.Error("relance pour changer l'apparence", ex);
-                MessageBox.Show(this, L.T("La nouvelle apparence s’affichera au prochain lancement de Scan Pilotes."), AppTitle,
-                                MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
         }
 
         void CheckAppUpdateNow()

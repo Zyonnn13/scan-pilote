@@ -916,6 +916,9 @@ namespace ScanPilotes.Wpf
             Child = dock;
         }
 
+        /// <summary>L'étape affichée (-1 : aucune).</summary>
+        public int Step { get { return Math.Max(-1, _current); } }
+
         /// <summary>Étape en cours (0 = Analyse … 3 = Terminé), -1 pour n'en montrer aucune.</summary>
         public void SetStep(int current)
         {

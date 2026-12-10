@@ -30,7 +30,7 @@ Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → R�
    cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Cliquer sur **Installer**, puis **Ouvrir Scan Pilotes**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
 4. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
-5. Cliquer sur **Tout mettre à jour**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
+5. Cliquer sur **Tout mettre à jour**, puis **Installer**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
    La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
 6. Redémarrer si l'app le demande.
 
@@ -105,7 +105,11 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 
 **Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 
-**Avant d'installer**, l'app crée un **point de restauration** Windows (Windows n'en garde qu'un par 24 h : le plus récent sert alors). Si une mise à jour pose problème : Démarrer → « Créer un point de restauration » → **Restauration du système**.
+**Écran « Avant d'installer »** (après « Tout mettre à jour ») : taille et durée estimées, place sur le disque, et deux cases. **Créer un point de restauration** (cochée selon Paramètres ; Windows n'en crée qu'un par 24 h, le plus récent sert alors ; si la protection du système est désactivée, l'app explique comment l'activer) et **Éteindre le PC à la fin** (compte à rebours de 60 s, annulable). Le mode « tout seul » suit le réglage de Paramètres.
+
+**Pendant l'installation**, la jauge suit le vrai pourcentage et s'affiche aussi sur l'icône de la barre des tâches. Sans aucun avancement pendant 30 min, l'app propose de passer à la mise à jour suivante, sans couper celle en cours.
+
+**« Quelque chose ne va plus ? »** (Paramètres et écran de fin) : donne la date du dernier point de restauration et ouvre la **Restauration du système** de Windows.
 
 **Choisir ce qu'on installe** : sur l'écran de résultat, « Choisir » affiche une case par mise à jour (toutes cochées par défaut). « Ne plus proposer » cache une appli pour les prochaines fois ; on la fait revenir dans **Voir le détail → Applis ignorées → Réafficher**.
 
@@ -119,7 +123,7 @@ Tout est noté dans `%LOCALAPPDATA%\ScanPilotes\journal.txt` (analyses, installa
 
 ## Mises à jour de l'app (GitHub)
 
-L'app vérifie toute seule s'il existe une nouvelle version sur le dépôt **[Zyonnn13/scan-pilote](https://github.com/Zyonnn13/scan-pilote)** et propose de l'installer. À chaque envoi de code, GitHub compile l'app et lance les tests (`.github/workflows/build.yml`).
+L'app vérifie toute seule s'il existe une nouvelle version sur le dépôt **[Zyonnn13/scan-pilote](https://github.com/Zyonnn13/scan-pilote)** et propose de l'installer. À chaque pull request, GitHub compile l'app et lance les tests (`.github/workflows/build.yml`).
 
 Si tu changes un jour de dépôt :
 
@@ -228,6 +232,8 @@ src/
 │   ├── WhatsNew.cs               « Quoi de neuf »
 │   ├── ManagedPc.cs              PC géré par une entreprise ou une école
 │   ├── Lang.cs / Lang.En.cs      langue (L.T("texte français")) et traductions anglaises
+│   ├── InstallPlan.cs            estimation avant d'installer (taille, durée, place sur le disque)
+│   ├── RestoreHelp.cs            protection du système et restauration de Windows
 │   └── Demo.cs                   mode démo (--demo)
 ├── Wpf/                          la fenêtre principale (WPF, écrite en C# seulement, compilée par le csc de Windows)
 │   ├── Theme.cs                  couleurs (reprises de Ui/Theme.cs), tailles du texte, styles des boutons et de la barre de défilement
@@ -235,7 +241,7 @@ src/
 │   ├── Visuals.cs                animations, bandeau coloré, anneaux (note, avancement), coche avec confettis, barre des étapes
 │   ├── Dialogs.cs                questions « Oui / Non » de Windows
 │   ├── MainWindow.cs             la fenêtre (barre des étapes, écrans qui glissent, défilement)
-│   └── MainWindow.*.cs           un fichier par écran : Accueil, Resultat, Detail, Installation, Parametres, Actions
+│   └── MainWindow.*.cs           un fichier par écran : Accueil, Resultat, Avant, Detail, Installation, Parametres, Actions
 └── Ui/
     ├── Theme.cs                  palette clair/sombre/contraste élevé, polices, icônes dessinées (aussi utilisées par la fenêtre WPF)
     ├── Controls.cs, Hero.cs      contrôles WinForms de l'installateur et de l'écran de lancement

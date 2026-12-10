@@ -62,8 +62,26 @@ static class Preview
                     typeof(W.MainWindow).GetMethod("BuildInstallScreen", F).Invoke(form, p);
                     ((W.ProgressRing)p[2]).Value = 0.11;
                     ((W.TextBlock)p[3]).Text = L.F("{0} sur {1} : {2}", 3, 27, "Google Chrome");
+                    if (args.Contains("bloque"))
+                        typeof(W.MainWindow).GetMethod("ShowStall", F).Invoke(form, new object[] { items[2], new InstallPause(), (Action)delegate { } });
                     break;
                 }
+                case "avant": case "avant-off":
+                    ScanPilotes.Services.Demo.Enabled = true;
+                    RestoreHelp.DemoProtectionOff = screen == "avant-off";
+                    typeof(W.MainWindow).GetMethod("ShowBefore", F).Invoke(form, null);
+                    break;
+                case "reglages":
+                    typeof(W.MainWindow).GetMethod("ShowSettings", F).Invoke(form, new object[] { (Action)delegate { } });
+                    break;
+                case "probleme":
+                    typeof(W.MainWindow).GetMethod("ShowProblem", F).Invoke(form, new object[] { (Action)delegate { } });
+                    break;
+                case "eteindre":
+                    ScanPilotes.Services.Demo.Enabled = true;
+                    typeof(W.MainWindow).GetField("_install", F).SetValue(form, new InstallSummary { Succeeded = 25 });
+                    typeof(W.MainWindow).GetMethod("PowerOffSoon", F).Invoke(form, null);
+                    break;
                 case "done":
                 {
                     foreach (UpdateItem i in r.AutoItems) Set(i, ItemState.Done, "Installé");

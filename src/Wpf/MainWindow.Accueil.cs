@@ -84,12 +84,14 @@ namespace ScanPilotes.Wpf
             if (last.Security > 0) title = L.Plural(last.Security, "problème de sécurité", "problèmes de sécurité");
             else if (last.Updates > 0) title = L.Plural(last.Updates, "mise à jour à faire", "mises à jour à faire");
             else if (last.Todos > 0) title = L.Plural(last.Todos, "chose à faire vous-même", "choses à faire vous-même");
+            else if (!last.Complete) title = L.T("Vérification incomplète");
             else title = L.T("Votre PC va bien");
-            Mood mood = last.Security > 0 || last.Updates > 0 ? Mood.Todo : Mood.Good;
+            Mood mood = last.Security > 0 || last.Updates > 0 || !last.Complete ? Mood.Todo : Mood.Good;
 
             DateTime now = DateTime.Now;
             string sub = L.F(last.IsOld(now) ? "Dernière vérification : {0}, relancez une analyse" : "Dernière vérification : {0}",
                              PcState.Ago(last.Date, now));
+            if (!last.Complete) sub += "\n" + L.T("Certaines vérifications n’ont pas pu se faire.");
             if (mood == Mood.Good && last.Todos == 0) sub += "\n" + L.T("Rien d’urgent à faire.");
             // Bilan du mois : pour voir que l'app travaille.
             int month = History.All().Count(h => h.Date.Year == DateTime.Today.Year && h.Date.Month == DateTime.Today.Month);
@@ -199,24 +201,47 @@ namespace ScanPilotes.Wpf
 
         void ApplyUpdate()
         {
-            if (_update == null) return;
+            // Pas pendant une analyse ou une installation (elle a pu commencer pendant la recherche de version).
+            if (_update == null || _redraw == null) return;
             Answer answer = MessageBox.Show(this,
                 L.F("Télécharger et installer la version {0} de Scan Pilotes ?\n\nL’app va redémarrer toute seule.", _update.Version),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != Answer.Yes) return;
-            try
+            // Le téléchargement se fait à côté : la fenêtre ne se fige pas.
+            Action back = _redraw;
+            AppUpdateInfo info = _update;
+            _redraw = null;
+            _installing = true;
+            _sidebar.SetLinks();
+            SetScreen(null, new Padding(0),
+                new Control[]
+                {
+                    Txt(L.T("Installation de la nouvelle version…"), Theme.Title, Theme.Text, false),
+                    Gap(Txt(L.T("Scan Pilotes va redémarrer tout seul."), Theme.Intro, Theme.TextSecondary, false), 8),
+                    Gap(new AnalyseIcon(), 32),
+                },
+                Theme.Px(40), false, null);
+            var thread = new Thread(() =>
             {
-                Busy(true);
-                AppUpdate.Apply(_update);
-                Close();
-            }
-            catch (Exception ex)
-            {
-                Busy(false);
-                Log.Error("mise à jour de l'app", ex);
-                MessageBox.Show(this, L.F("La mise à jour n’a pas pu être installée : {0}", ex.Message),
-                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+                Exception error = null;
+                try { AppUpdate.Apply(info, true); }
+                catch (Exception ex) { error = ex; }
+                Ui(() =>
+                {
+                    _installing = false;
+                    if (error == null)
+                    {
+                        Close();
+                        return;
+                    }
+                    Log.Error("mise à jour de l'app", error);
+                    back();
+                    MessageBox.Show(this, L.F("La mise à jour n’a pas pu être installée : {0}", error.Message),
+                                    AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                });
+            });
+            thread.IsBackground = true;
+            thread.Start();
         }
 
         // ───────────────────────────── Écran 2 : analyse ─────────────────────────────
@@ -272,7 +297,7 @@ namespace ScanPilotes.Wpf
                     if (token != _scanToken) return;
                     _scan = result;
                     PcState state = PcState.From(result);
-                    PcState.Save(state);
+                    PcState.Save(result);
                     _scoreAtScan = state.Score;
                     _sidebar.SetPcName(state.PcName);
                     ShowResult();

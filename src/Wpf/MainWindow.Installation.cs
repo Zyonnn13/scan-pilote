@@ -32,9 +32,36 @@ namespace ScanPilotes.Wpf
     {
         // ───────────────────────────── Écran 4 : installation ─────────────────────────────
 
+        /// <summary>« Tout mettre à jour » : l'écran « Avant d'installer » d'abord.</summary>
         void StartInstall()
         {
-            StartInstall(null, false);
+            if (!CanInstall(null)) return;
+            _choices = new InstallChoices { RestorePoint = Settings.RestorePoint };
+            ShowBefore();
+        }
+
+        /// <summary>Vrai s'il y a quelque chose à installer, et qu'on a le droit de le faire maintenant (sinon, on l'explique).</summary>
+        bool CanInstall(List<UpdateItem> retry)
+        {
+            if (retry == null && !_scan.AutoItems.Any(i => i.Selected))
+            {
+                MessageBox.Show(this, L.T("Cochez au moins une mise à jour à installer."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
+            if (ManagedPc.IsManaged)
+            {
+                Log.Write("Installation refusée : PC géré par une organisation");
+                return false;
+            }
+            // L'installation automatique de la semaine tourne peut-être déjà.
+            if (!Demo.Enabled && SingleInstance.IsInstalling())
+            {
+                Log.Write("Installation refusée : une autre est déjà en cours");
+                MessageBox.Show(this, L.T("Scan Pilotes est déjà en train d’installer des mises à jour. Attendez qu’il ait fini, puis réessayez."),
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -54,17 +81,9 @@ namespace ScanPilotes.Wpf
         /// <param name="fromRelaunch">App relancée en administrateur : la question de la batterie a déjà été posée.</param>
         void StartInstall(List<UpdateItem> retry, bool fromRelaunch)
         {
-            if (retry == null && !_scan.AutoItems.Any(i => i.Selected))
-            {
-                MessageBox.Show(this, L.T("Cochez au moins une mise à jour à installer."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            if (ManagedPc.IsManaged)
-            {
-                Log.Write("Installation refusée : PC géré par une organisation");
-                return;
-            }
-            if (!fromRelaunch && !BatteryOk()) return;
+            if (!CanInstall(retry)) return;
+            bool firmware = (retry ?? _scan.AutoItems.Where(i => i.Selected)).Any(i => i.Firmware);
+            if (!fromRelaunch && !BatteryOk(firmware)) return;
 
             // Windows ne permet d'installer qu'avec l'autorisation administrateur : l'app se relance avec,
             // en gardant le résultat de l'analyse (la fenêtre « Oui / Non » de Windows apparaît ici).
@@ -75,7 +94,7 @@ namespace ScanPilotes.Wpf
                 if (standard && !AdminPasswordNeeded(false)) return;
                 while (true)
                 {
-                    if (Program.RelaunchElevatedToInstall(_scan, Location))
+                    if (Program.RelaunchElevatedToInstall(_scan, Location, _choices))
                     {
                         Close();
                         return;
@@ -84,7 +103,7 @@ namespace ScanPilotes.Wpf
                 }
                 if (standard) return;
                 MessageBox.Show(this,
-                    L.T("Pour installer les mises à jour, Windows demande votre accord.\n\nCliquez sur « Tout mettre à jour », puis sur « Oui » dans la fenêtre de Windows."),
+                    L.T("Pour installer les mises à jour, Windows demande votre accord.\n\nCliquez sur « Installer », puis sur « Oui » dans la fenêtre de Windows."),
                     AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -93,7 +112,7 @@ namespace ScanPilotes.Wpf
             // Pour un nouvel essai, c'est déjà fait. Les deux sont réglables dans « Paramètres ».
             bool first = retry == null;
             var sequence = new InstallSequence(retry ?? _scan.AutoItems.Where(i => i.Selected),
-                                               first && Settings.RestorePoint, first && Settings.StoreApps);
+                                               first && _choices.RestorePoint, first && Settings.StoreApps);
             List<UpdateItem> items = sequence.Items;
             foreach (UpdateItem i in items)
             {
@@ -123,15 +142,27 @@ namespace ScanPilotes.Wpf
             Action<string> setButton = text =>
             {
                 pauseButton.Text = text;
-
-
-
             };
+            // Rien ne bouge depuis longtemps : on propose de passer à la suivante.
+            UpdateItem running = null;
+            DateTime moved = DateTime.UtcNow;
+            string lastSign = null;
+            var stall = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            stall.Tick += delegate
+            {
+                if (_stallHolder.Content != null || pause.IsWaiting || running == null || DateTime.UtcNow - moved < StallAfter) return;
+                Log.Write("Installation « " + running.Title + " » : plus aucun avancement depuis " + (int)StallAfter.TotalMinutes + " min");
+                ShowStall(running, pause, () => moved = DateTime.UtcNow);
+            };
+            stall.Start();
+
             pauseButton.Click += delegate
             {
                 if (pause.IsWaiting)
                 {
                     pause.Resume();
+                    moved = DateTime.UtcNow;
+                    Taskbar(System.Windows.Shell.TaskbarItemProgressState.Normal);
                     setButton(L.T("Mettre en pause"));
                     heading.Text = L.T("Installation en cours…");
                     current.Text = currentText ?? L.T("Reprise…");
@@ -152,6 +183,7 @@ namespace ScanPilotes.Wpf
             pause.Paused += () => Ui(() =>
             {
                 setButton(L.T("Reprendre"));
+                Taskbar(System.Windows.Shell.TaskbarItemProgressState.Paused);
                 heading.Text = L.T("Installation en pause");
                 current.Text = L.T("En pause. Rien ne s’installe : cliquez sur « Reprendre » pour continuer.");
             });
@@ -162,8 +194,18 @@ namespace ScanPilotes.Wpf
                 InstallRow row;
                 if (!rows.TryGetValue(changed, out row)) return;
                 row.SetState(changed.State, StatusText(changed));
-                int done = shown.Count(x => x.State == ItemState.Done || x.State == ItemState.Failed);
-                progress.Value = Math.Max(0.03f, done / (float)shown.Count);
+                double done = Math.Max(0.03, InstallSequence.Progress(shown));
+                progress.Value = done;
+                TaskbarItemInfo.ProgressValue = done;
+                string sign = changed.Title + "|" + changed.State + "|" + changed.StateText;
+                if (sign != lastSign)
+                {
+                    lastSign = sign;
+                    moved = DateTime.UtcNow;
+                    _stallHolder.Content = null;
+                }
+                // (Les étapes en plus, point de restauration et Store, ne se sautent pas.)
+                running = changed.State == ItemState.Running && items.Contains(changed) ? changed : null;
                 if (changed.State == ItemState.Running)
                 {
                     int index = items.IndexOf(changed);
@@ -188,6 +230,7 @@ namespace ScanPilotes.Wpf
                     summary.Succeeded += previous.Succeeded;
                     summary.Failed = _scan.AutoItems.Count(i => i.State == ItemState.Failed);
                     summary.RebootRequired |= previous.RebootRequired;
+                    summary.LeftRunning |= previous.LeftRunning;
                 }
 
                 Log.Write(string.Format("Installation : fin — {0} réussie(s), {1} échec(s), redémarrage {2}",
@@ -196,12 +239,15 @@ namespace ScanPilotes.Wpf
                 Ui(() =>
                 {
                     if (!Demo.Enabled) RestartGuard.BlockWindow(Handle, false);
+                    stall.Stop();
+                    Taskbar(System.Windows.Shell.TaskbarItemProgressState.None);
                     _installing = false;
                     _pause = null;
                     _install = summary;
                     _reminderOn = null;
                     PcState.Save(_scan);   // l'accueil et l'icône près de l'horloge montrent le nouvel état
-                    ShowDone();
+                    if (_choices.PowerOff) PowerOffSoon();
+                    else ShowDone();
                 });
             });
             thread.IsBackground = true;
@@ -209,9 +255,15 @@ namespace ScanPilotes.Wpf
         }
 
         /// <summary>Portable sur batterie faible : on conseille de brancher le chargeur avant d'installer.</summary>
-        bool BatteryOk()
+        bool BatteryOk(bool firmware)
         {
             int? battery = Power.OnBattery();
+            if (battery.HasValue && firmware)
+            {
+                MessageBox.Show(this, L.T("La mise à jour du BIOS a besoin du chargeur : une coupure au milieu peut empêcher le PC de démarrer.\n\nBranchez-le, ou décochez cette mise à jour."),
+                                AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
             if (!battery.HasValue || battery.Value >= Power.WarnPercent) return true;
             Answer answer = MessageBox.Show(this,
                 L.F("Votre PC est sur batterie ({0} %).\n\nSi le PC s’éteint pendant une mise à jour de Windows, il peut ne plus démarrer correctement : branchez le chargeur avant d’installer.\n\nInstaller quand même ?", battery.Value),
@@ -239,6 +291,7 @@ namespace ScanPilotes.Wpf
         {
             // Bandeau bleu : grande jauge ronde (l'avancement réel), titre, et ce qui s'installe en ce moment.
             MoodColors blue = MoodColors.For(Mood.Busy);
+            _stallHolder = new System.Windows.Controls.ContentControl { Focusable = false };
             progress = new ProgressRing(96, blue.Accent) { TrackColor = blue.Track };
             current = Txt(L.T("Préparation…"), Theme.Body, blue.Text, false);
             heading = Txt(L.T("Installation en cours…"), Theme.Title, blue.Title, false);
@@ -263,13 +316,40 @@ namespace ScanPilotes.Wpf
                 {
                     new HeroBanner(Mood.Busy, progress, heading, current, null, null),
                     Gap(new InfoBanner(L.T("Vous pouvez continuer à utiliser votre PC, mais ne l’éteignez pas.")), 14),
+                    _stallHolder,
                 },
                 new Padding(Theme.Px(32), Theme.Px(24), Theme.Px(32), Theme.Px(16)),
                 new Control[] { card }, 0, false, Bar(pauseButton));
             progress.Value = 0.03f;
+            TaskbarItemInfo.ProgressValue = 0.03;
+            Taskbar(System.Windows.Shell.TaskbarItemProgressState.Normal);
             // Pas de focus sur « Mettre en pause » : un appui sur Entrée ou Espace ne doit pas l'activer par mégarde.
             ActiveControl = null;
             return rows;
+        }
+
+        /// <summary>Sans le moindre avancement pendant ce temps, on propose de passer à la mise à jour suivante.</summary>
+        static readonly TimeSpan StallAfter = TimeSpan.FromMinutes(30);
+        System.Windows.Controls.ContentControl _stallHolder;
+
+        /// <summary>« … n'avance plus » : passer à la suivante (sans couper celle en cours), ou laisser faire.</summary>
+        void ShowStall(UpdateItem item, InstallPause pause, Action wait)
+        {
+            _stallHolder.Content = Gap(new SoftCard(OutlineIcon.Info,
+                L.F("« {0} » n’avance plus depuis un moment", item.Title),
+                L.T("C’est parfois normal pour une grosse mise à jour. Vous pouvez passer à la suivante : celle-ci ne sera pas coupée."),
+                L.T("Passer à la suivante"), () =>
+                {
+                    _stallHolder.Content = null;
+                    wait();
+                    pause.SkipCurrent();
+                }), 10);
+        }
+
+        /// <summary>L'avancement sur l'icône de la barre des tâches.</summary>
+        void Taskbar(System.Windows.Shell.TaskbarItemProgressState state)
+        {
+            TaskbarItemInfo.ProgressState = state;
         }
 
         static string StatusText(UpdateItem item)
@@ -291,7 +371,7 @@ namespace ScanPilotes.Wpf
             string title, sub;
             if (s.Failed == 0)
             {
-                title = L.T(todos.Count == 0 ? "Votre PC est à jour" : "Mises à jour installées");
+                title = L.T(todos.Count == 0 && _scan.CheckErrors.Count == 0 && _scan.AutoItems.All(i => i.State == ItemState.Done) ? "Votre PC est à jour" : "Mises à jour installées");
                 sub = L.Plural(s.Succeeded, "mise à jour installée.", "mises à jour installées.");
                 if (reboot) sub += " " + L.T("Redémarrez le PC pour terminer.");
             }
@@ -332,6 +412,8 @@ namespace ScanPilotes.Wpf
                 body.Add(Gap(new SoftCard(OutlineIcon.Power, L.T("Un redémarrage termine l’installation"),
                     L.T("Sinon, Windows peut redémarrer tout seul (souvent la nuit ou en dehors de vos heures d’activité) : enregistrez votre travail."),
                     null, null), 16));
+            if (s.LeftRunning)
+                body.Add(Gap(new InfoBanner(L.T("Une mise à jour se termine peut-être encore en arrière-plan : attendez un peu avant de redémarrer ou d’éteindre le PC.")), 10));
             if (_restartBlocked)
                 body.Add(Gap(new InfoBanner(L.T("Un programme a voulu redémarrer le PC pendant l’installation : Scan Pilotes l’en a empêché.")), 10));
 
@@ -358,6 +440,7 @@ namespace ScanPilotes.Wpf
                                          L.T("Signaler un problème"), () => ShowReportProblem(ShowDone)), 14));
             }
             AddTodos(body, todos, ShowDone);
+            body.Add(Gap(new NoteRow(L.T("Le PC marche moins bien depuis ces mises à jour ?"), L.T("Revenir en arrière"), () => ShowProblem(ShowDone)), 14));
             body.Add(Gap(ReminderToggle(), 20));
 
             SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false,

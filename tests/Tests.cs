@@ -43,6 +43,8 @@ static class Tests
         ReminderTask();
         Signature();
         Job();
+        Plan();
+        Skip();
         Amd();
         UninstallEntry();
         NewChecks();
@@ -175,6 +177,49 @@ static class Tests
         Equal(1, st.Apps, "état : les applis installées ne comptent plus");
         Equal(89, st.Score, "état : note après installation");
 
+        // Une vérification ratée ne doit jamais passer pour « à jour »
+        Equal(89, PcState.From(new ScanResult()).Score, "rien vérifié : jamais une note verte");
+        Equal(100, PcState.From(new ScanResult { WindowsChecked = true, AppsChecked = true }).Score, "tout vérifié, rien à faire : 100");
+        PcState offline = PcState.From(new ScanResult { AppsChecked = true });
+        Check(!offline.Complete, "Windows Update non vérifié : état incomplet");
+        offline.KeepUnchecked(new PcState { Windows = 2, Drivers = 1, Apps = 4 });
+        Equal(3, offline.Updates, "hors connexion : les mises à jour déjà trouvées restent, sauf ce qui a été vérifié");
+        Check(TrayApp.NeedsCheck(offline, offline.Date), "vérification incomplète : à refaire");
+
+        // BIOS
+        Check(WindowsUpdateScanner.IsFirmware("Dell Inc. - Firmware - 1.2.3", null), "BIOS reconnu par le titre");
+        Check(WindowsUpdateScanner.IsFirmware("Lenovo Ltd. - 1.0", "Firmware"), "BIOS reconnu par la classe");
+        Check(!WindowsUpdateScanner.IsFirmware("Intel Corporation - Display - 31.0.101.5186", "Display"), "pilote ordinaire : pas un BIOS");
+
+        // Une seule fenêtre / installation
+        string name = @"Local\ScanPilotes-test-" + Guid.NewGuid().ToString("N");
+        System.Threading.Mutex first;
+        Check(SingleInstance.Take(name, TimeSpan.Zero, out first), "première fenêtre : place libre");
+        bool second = true;
+        var t = new System.Threading.Thread(() => { System.Threading.Mutex m; second = SingleInstance.Take(name, TimeSpan.Zero, out m); });
+        t.Start();
+        t.Join();
+        Check(!second, "deuxième fenêtre : place prise");
+        SingleInstance.Release(first);
+        t = new System.Threading.Thread(() => { System.Threading.Mutex m; second = SingleInstance.Take(name, TimeSpan.Zero, out m); SingleInstance.Release(m); });
+        t.Start();
+        t.Join();
+        Check(second, "première fenêtre fermée : place libre");
+
+        // Mise à jour de l'app : l'ancien exe revient si le remplacement échoue
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "scanpilotes-test-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        string exeFile = System.IO.Path.Combine(dir, "a.exe"), newFile = exeFile + ".nouveau", oldFile = exeFile + ".ancien";
+        System.IO.File.WriteAllText(exeFile, "v1");
+        bool failed = false;
+        try { AppUpdate.Replace(exeFile, newFile, oldFile); }   // le fichier téléchargé n'existe pas
+        catch (System.IO.IOException) { failed = true; }
+        Check(failed && System.IO.File.Exists(exeFile) && System.IO.File.ReadAllText(exeFile) == "v1", "remplacement raté : l'ancienne version est remise");
+        System.IO.File.WriteAllText(newFile, "v2");
+        AppUpdate.Replace(exeFile, newFile, oldFile);
+        Equal("v2", System.IO.File.ReadAllText(exeFile), "remplacement réussi : nouvelle version en place");
+        System.IO.Directory.Delete(dir, true);
+
         // Palette d'accentuation bleue par défaut de Windows 11
         byte[] blue = Palette(0x99EBFF, 0x4CC2FF, 0x0091F8, 0x0078D4, 0x0067C0, 0x003E92, 0x001A68, 0xF7630C);
         Color[] light = Theme.AccentColors(blue, false, Color.FromArgb(0xF3, 0xF3, 0xF3), Color.White);
@@ -261,7 +306,7 @@ static class Tests
         Check(wfTodo.Category == Category.Manual && wfTodo.Link == "ms-settings:windowsupdate", "échecs Windows Update : renvoi vers Windows Update");
 
         Check(TrayApp.NeedsCheck(null, now) && TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-30) }, now)
-              && !TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-3) }, now), "icône : vérification une fois par jour");
+              && !TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-3), WindowsChecked = true, AppsChecked = true }, now), "icône : vérification une fois par jour");
     }
 
     static byte[] Palette(params int[] colors)
@@ -608,6 +653,55 @@ static class Tests
         Equal(scan.System.BiosDate, back.System.BiosDate, "relance admin : date du BIOS");
         Equal("TUF Gaming", back.System.Model, "relance admin : modèle");
         Check(back.WindowsChecked && !back.AppsChecked, "relance admin : étapes vérifiées");
+    }
+
+    static void Plan()
+    {
+        const long Go = 1024L * 1024 * 1024;
+        var win = new UpdateItem { Category = Category.Windows, Title = "KB1", Bytes = Go };
+        var app = new UpdateItem { Category = Category.App, Title = "VLC" };
+        InstallPlan plan = InstallPlan.For(new[] { win, app }, 100 * Go);
+        Equal(2, plan.Count, "estimation : nombre");
+        Check(plan.Bytes > Go && plan.Bytes < 2 * Go, "estimation : taille");
+        Check(plan.MinMinutes >= 1 && plan.MaxMinutes > plan.MinMinutes, "estimation : durée");
+        Check(plan.EnoughSpace && !InstallPlan.For(new[] { win }, 2 * Go).EnoughSpace, "estimation : place sur le disque");
+        Check(InstallPlan.For(new[] { win }, -1).EnoughSpace, "estimation : place inconnue, pas d'alerte");
+        var defender = new UpdateItem { Category = Category.Windows, Title = "Antivirus Microsoft Defender" };
+        Check(InstallPlan.For(new[] { defender }, -1).MaxMinutes <= 5, "estimation : Defender est rapide");
+        Equal(0L, WindowsUpdateScanner.DownloadSize(0, 80 * Go), "taille absurde de Windows Update ignorée");
+        Equal(Go, WindowsUpdateScanner.DownloadSize(0, Go), "taille de Windows Update");
+        Check(RestoreHelp.IsOff(1, 1) && RestoreHelp.IsOff(null, 0) && !RestoreHelp.IsOff(null, 1) && !RestoreHelp.IsOff(null, null), "protection du système");
+
+        var items = new[] { new UpdateItem { State = ItemState.Done }, new UpdateItem { State = ItemState.Running, Progress = 0.5 },
+                            new UpdateItem { Progress = 1 }, new UpdateItem { State = ItemState.Failed } };
+        Equal(0.625, InstallSequence.Progress(items), "jauge : pourcentage réel");
+
+        var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+        var data = json.Deserialize<InstallJob.Data>(InstallJob.Serialize(new ScanResult(), Point.Empty, false, new InstallChoices { RestorePoint = false, PowerOff = true }));
+        Check(!data.Choices.RestorePoint && data.Choices.PowerOff, "relance admin : choix d'avant l'installation");
+    }
+
+    /// <summary>« Passer à la suivante » : l'installation bloquée est laissée, la suivante se fait, et l'ancienne ne change plus rien.</summary>
+    static void Skip()
+    {
+        bool was = Demo.Enabled;
+        Demo.Enabled = true;
+        try
+        {
+            var stuck = new UpdateItem { Source = Source.Winget, Category = Category.App, Title = "Bloquée", WingetId = "A.A" };
+            var next = new UpdateItem { Source = Source.Winget, Category = Category.App, Title = "Suivante", WingetId = "B.B" };
+            var pause = new InstallPause();
+            bool asked = false;
+            InstallSummary s = InstallEngine.Run(new List<UpdateItem> { stuck, next }, i =>
+            {
+                if (i == stuck && i.Progress > 0 && !asked) { asked = true; pause.SkipCurrent(); }
+            }, pause);
+            Equal(ItemState.Failed, stuck.State, "passer à la suivante : celle bloquée est comptée en échec");
+            Equal(ItemState.Done, next.State, "passer à la suivante : la suivante s'installe");
+            Equal(L.T("N’avançait plus : elle se termine peut-être toute seule, on est passé à la suite."), stuck.StateText, "passer à la suivante : l'ancienne ne change plus rien");
+            Check(s.LeftRunning && s.Failed == 1 && s.Succeeded == 1, "passer à la suivante : bilan");
+        }
+        finally { Demo.Enabled = was; }
     }
 
     static void Amd()

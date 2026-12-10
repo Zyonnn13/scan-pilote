@@ -117,6 +117,9 @@ namespace ScanPilotes.Wpf
 
         static ResourceDictionary _styles;
 
+        /// <summary>L'apparence a changé : les styles seront relus avec les nouvelles couleurs.</summary>
+        public static void ResetStyles() { _styles = null; }
+
         /// <summary>Les styles de l'app, écrits en XAML et lus au démarrage (pas besoin du SDK pour compiler).</summary>
         public static ResourceDictionary Styles
         {
@@ -144,6 +147,14 @@ namespace ScanPilotes.Wpf
 <Style x:Key='Focus'>
   <Setter Property='Control.Template'><Setter.Value><ControlTemplate>
     <Rectangle Margin='-3' RadiusX='7' RadiusY='7' Stroke='#FOCUS#' StrokeThickness='2' SnapsToDevicePixels='True'/>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>");
+
+            // Le même, à l'intérieur (lignes d'une carte : dehors, il serait coupé par le bord).
+            sb.Append(@"
+<Style x:Key='FocusInside'>
+  <Setter Property='Control.Template'><Setter.Value><ControlTemplate>
+    <Rectangle Margin='2' RadiusX='6' RadiusY='6' Stroke='#FOCUS#' StrokeThickness='2' SnapsToDevicePixels='True'/>
   </ControlTemplate></Setter.Value></Setter>
 </Style>");
 
@@ -236,6 +247,35 @@ namespace ScanPilotes.Wpf
   </Setter.Value></Setter>
 </Style>");
 
+            // Interrupteur : le texte à gauche, la pastille à droite (bleue, rond à droite = activé).
+            sb.Append(@"
+<Style x:Key='Switch' TargetType='CheckBox'>
+  <Setter Property='FocusVisualStyle' Value='{StaticResource FocusInside}'/>
+  <Setter Property='Cursor' Value='Hand'/>
+  <Setter Property='Template'><Setter.Value>
+    <ControlTemplate TargetType='CheckBox'>
+      <Border x:Name='row' Background='Transparent'>
+        <DockPanel>
+          <Border x:Name='pill' DockPanel.Dock='Right' Width='#P40#' Height='#P20#' CornerRadius='#P10#' Background='Transparent' BorderBrush='#NEUTRAL#'
+                  BorderThickness='1.5' VerticalAlignment='Center' Margin='#P12#,0,#P14#,0'>
+            <Ellipse x:Name='dot' Width='#P12#' Height='#P12#' Fill='#NEUTRAL#' HorizontalAlignment='Left' Margin='#P3#,0' VerticalAlignment='Center'/>
+          </Border>
+          <ContentPresenter VerticalAlignment='Center' RecognizesAccessKey='False'/>
+        </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='row' Property='Background' Value='#ROWHOVER#'/></Trigger>
+        <Trigger Property='IsChecked' Value='True'>
+          <Setter TargetName='pill' Property='Background' Value='#ACCENT#'/>
+          <Setter TargetName='pill' Property='BorderBrush' Value='#ACCENT#'/>
+          <Setter TargetName='dot' Property='Fill' Value='#ONACCENT#'/>
+          <Setter TargetName='dot' Property='HorizontalAlignment' Value='Right'/>
+        </Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
+  </Setter.Value></Setter>
+</Style>");
+
             // Case à cocher : carré arrondi de 18 px, bleu et coché, ou blanc avec un contour assez foncé (3:1).
             sb.Append(@"
 <Style x:Key='Toggle' TargetType='CheckBox'>
@@ -244,14 +284,14 @@ namespace ScanPilotes.Wpf
   <Setter Property='Template'><Setter.Value>
     <ControlTemplate TargetType='CheckBox'>
       <DockPanel Background='Transparent' Margin='0,4'>
-        <Border x:Name='box' Width='18' Height='18' CornerRadius='4' Background='#SURFACE#' BorderBrush='#NEUTRAL#'
-                BorderThickness='1.5' VerticalAlignment='Top' SnapsToDevicePixels='True'>
-          <Viewbox Width='18' Height='18'>
+        <Border x:Name='box' Width='#P18#' Height='#P18#' CornerRadius='4' Background='#SURFACE#' BorderBrush='#NEUTRAL#'
+                BorderThickness='1.5' VerticalAlignment='Center' SnapsToDevicePixels='True'>
+          <Viewbox>
             <Path x:Name='ck' Width='24' Height='24' Data='M6,12.5 L10.2,16.7 L18.5,8' Stroke='#ONACCENT#' StrokeThickness='2.6'
                   StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Visibility='Hidden'/>
           </Viewbox>
         </Border>
-        <ContentPresenter Margin='10,0,0,0' VerticalAlignment='Center' RecognizesAccessKey='False'/>
+        <ContentPresenter Margin='#P10#,0,0,0' VerticalAlignment='Center' RecognizesAccessKey='False'/>
       </DockPanel>
       <ControlTemplate.Triggers>
         <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='box' Property='BorderBrush' Value='#TEXT#'/></Trigger>
@@ -319,6 +359,8 @@ namespace ScanPilotes.Wpf
 </ResourceDictionary>");
 
             string xaml = sb.ToString();
+            // #P18# : 18 unités, agrandies avec la taille du texte de Windows.
+            xaml = System.Text.RegularExpressions.Regex.Replace(xaml, @"#P(\d+)#", m => Px(int.Parse(m.Groups[1].Value)).ToString(System.Globalization.CultureInfo.InvariantCulture));
             xaml = xaml.Replace("#FOCUS#", Hex(Focus)).Replace("#ONACCENT#", Hex(OnAccent)).Replace("#TEXT#", Hex(Text))
                        .Replace("#ACCENTHOVER#", Hex(AccentHover)).Replace("#ACCENTPRESSED#", Hex(AccentPressed)).Replace("#ACCENT#", Hex(Accent))
                        .Replace("#SURFACE#", Hex(Surface)).Replace("#CONTROLBORDER#", Hex(ControlBorder))

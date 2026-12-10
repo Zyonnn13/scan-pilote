@@ -71,7 +71,9 @@ namespace ScanPilotes.Wpf
             // Le bouton principal est dans le bandeau, à côté de la note, quand il y a quelque chose à installer.
             RoundButton install = null;
             if (auto.Count > 0 && !managed)
-                install = Primary(selected == auto.Count ? L.T("Tout mettre à jour") : L.F("Mettre à jour ({0})", selected), StartInstall);
+                install = selected == 0 && !_choosing
+                    ? Primary(L.T("Choisir"), () => { _choosing = true; RedrawKeepingScroll(ShowResult); })
+                    : Primary(selected == auto.Count ? L.T("Tout mettre à jour") : L.F("Mettre à jour ({0})", selected), StartInstall);
             Mood mood = clean ? Mood.Good : Mood.Todo;
             MoodColors colors = MoodColors.For(mood);
             var ring = new ScoreRing(PcState.From(_scan).Score, 104, !_instant);
@@ -105,6 +107,8 @@ namespace ScanPilotes.Wpf
                     selected == auto.Count ? L.Plural(auto.Count, "mise à jour sera installée.", "mises à jour seront installées.")
                                            : L.F("Mises à jour choisies : {0} sur {1}.", selected, auto.Count),
                     L.T(_choosing ? "Masquer" : "Choisir"), () => { _choosing = !_choosing; RedrawKeepingScroll(ShowResult); }), 16));
+                if (auto.Any(i => i.Firmware && !i.Selected))
+                    body.Add(Gap(new NoteRow(L.T("La mise à jour du BIOS est décochée par prudence. Ne la cochez que si le PC est branché, et ne l’éteignez surtout pas pendant l’installation."), null, null), 8));
                 if (_choosing) body.Add(Gap(ChoiceCard(auto), 8));
             }
             AddTodos(body, todos, ShowResult);
@@ -146,9 +150,15 @@ namespace ScanPilotes.Wpf
         void RedrawKeepingScroll(Action screen)
         {
             double y = ScrollY;
+            List<Control> before = Focusables(_screen);
+            int focused = before.IndexOf(System.Windows.Input.FocusManager.GetFocusedElement(this) as Control);
             _instant = true;
             try { screen(); }
             finally { _instant = false; }
+            Control target = focused < 0 ? null : SameFocus(before, focused, Focusables(_screen));
+            // Avant de remettre le défilement : prendre le focus peut faire défiler.
+            if (target != null)
+                Dispatcher.BeginInvoke(new Action(() => target.Focus()), System.Windows.Threading.DispatcherPriority.Loaded);
             ScrollY = y;
         }
 
@@ -159,8 +169,7 @@ namespace ScanPilotes.Wpf
             foreach (UpdateItem item in items)
             {
                 UpdateItem it = item;
-                var row = new HBox(Theme.Px(16));
-                row.LeftAligned = true;
+                var row = new System.Windows.Controls.DockPanel { MinHeight = Theme.Px(32) };
                 string version = item.VersionText.Length > 0 ? "  ·  " + item.VersionText : "";
                 var toggle = new ToggleRow(item.Title + version, item.Selected, on =>
                 {
@@ -169,11 +178,15 @@ namespace ScanPilotes.Wpf
                 });
                 toggle.Font = Theme.Body;
                 toggle.IconItem = item;
-                toggle.Height = Theme.Px(26);
-                row.Controls.Add(toggle);
+                toggle.VerticalAlignment = VerticalAlignment.Center;
                 if (item.Source == Source.Winget && item.WingetId != null)
-                    row.Controls.Add(new LinkButton(L.T("Ne plus proposer"), () => IgnoreApp(it), false));
-                row.Height = Theme.Px(32);
+                {
+                    var ignore = new LinkButton(L.T("Ne plus proposer"), () => IgnoreApp(it), false);
+                    ignore.Margin = new Padding(Theme.Px(16), 0, 0, 0);
+                    System.Windows.Controls.DockPanel.SetDock(ignore, System.Windows.Controls.Dock.Right);
+                    row.Children.Add(ignore);
+                }
+                row.Children.Add(toggle);
 
                 var block = new VBox();
                 block.Padding = new Padding(Theme.Px(14), Theme.Px(6), Theme.Px(14), Theme.Px(6));

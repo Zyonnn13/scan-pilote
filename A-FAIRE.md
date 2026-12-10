@@ -1,6 +1,6 @@
 # À faire
 
-État au 9 décembre 2026 : v1.8.0 publiée, nouveau logo commité (pas encore publié). La fenêtre principale est réécrite en WPF (branche `wpf`, pas encore commitée).
+État au 9 décembre 2026 : v1.8.0 publiée, nouveau logo commité (pas encore publié). La fenêtre principale est réécrite en WPF (branche `wpf`, pas encore envoyée sur GitHub).
 
 ## 1. Passage à WPF avec animations (en cours)
 
@@ -20,15 +20,18 @@ Reste :
 4. **Vérifier la mise à jour automatique** depuis la 1.8 : l'ancienne version doit télécharger et lancer la nouvelle sans souci (même signature).
 5. **Publier en 2.0**, avec un « Quoi de neuf » qui présente le nouveau look.
 
-## 2. Diffusion (gratuit)
+## 2. Façon de travailler
 
-- **SignPath Foundation** : faire signer l'exe gratuitement (projet open source) pour enlever l'écran bleu « Windows a protégé votre ordinateur ». Demande à faire au nom du propriétaire du dépôt. Il faut d'abord une licence open source dans le dépôt.
+Décidé le 10 décembre : une issue, une branche (`corrige/12-…`, `ajout/15-…`) et une pull request par changement. Voir CONTRIBUTING.md.
+
+## 3. Diffusion (gratuit)
+
+- **SignPath Foundation** : faire signer l'exe gratuitement (projet open source) pour enlever l'écran bleu « Windows a protégé votre ordinateur ». Demande à faire au nom du propriétaire du dépôt. La licence (GPL v3) est prête.
 - En attendant : montrer dans le tutoriel quoi cliquer sur l'écran SmartScreen (« Informations complémentaires » → « Exécuter quand même »).
 - Page de présentation sur GitHub Pages.
 - Catalogue winget (`winget install ScanPilotes`), facultatif.
 
-## 3. Idées en attente (pas encore choisies)
+## 4. Idées en attente (pas encore choisies)
 
 - Pilotes Intel via l'outil officiel d'Intel (DSA).
-- Vérifier l'espace disque avant d'installer.
 - Barre latérale repliable, écran de détail plus aéré.

@@ -36,10 +36,12 @@ namespace ScanPilotes.Wpf
         const string AppTitle = "Scan Pilotes";
         static string ReminderText { get { return L.T("Me prévenir chaque semaine s’il y a des mises à jour"); } }
 
-        readonly StepSidebar _sidebar = new StepSidebar();
+        StepSidebar _sidebar = new StepSidebar();
         readonly Grid _stage = new Grid();
         readonly bool _autoScan;
         bool _installOnShow;
+        /// <summary>Ce qui a été coché sur l'écran « Avant d'installer ».</summary>
+        InstallChoices _choices = new InstallChoices();
         ScanResult _scan;
         InstallSummary _install;
         bool _installing;
@@ -64,8 +66,9 @@ namespace ScanPilotes.Wpf
         Control _focusTarget;
 
         /// <summary>App relancée en administrateur : reprend l'analyse faite sans droits et installe tout de suite.</summary>
-        public MainWindow(ScanResult scan, System.Drawing.Point location) : this(false)
+        public MainWindow(ScanResult scan, System.Drawing.Point location, InstallChoices choices) : this(false)
         {
+            _choices = choices ?? new InstallChoices { RestorePoint = Settings.RestorePoint };
             _scan = scan;
             _scoreAtScan = PcState.From(scan).Score;
             _installOnShow = true;
@@ -79,14 +82,11 @@ namespace ScanPilotes.Wpf
         {
             _autoScan = autoScan;
             Title = AppTitle;
-            Background = Theme.B(Theme.WindowBg);
-            Foreground = Theme.B(Theme.Text);
             FontFamily = Font.Family;
-            FontSize = Theme.Body.Size;
             UseLayoutRounding = true;
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            Resources.MergedDictionaries.Add(Theme.Styles);
+            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Rect area = SystemParameters.WorkArea;
             Width = Math.Min(Theme.Px(800), area.Width - 40);
@@ -100,11 +100,7 @@ namespace ScanPilotes.Wpf
             }
             catch { }
 
-            var root = new DockPanel();
-            DockPanel.SetDock(_sidebar, Dock.Left);
-            root.Children.Add(_sidebar);
-            root.Children.Add(_stage);
-            Content = root;
+            Dress();
 
             SourceInitialized += delegate
             {
@@ -112,10 +108,49 @@ namespace ScanPilotes.Wpf
                 if (_startPixels.HasValue) MoveToPixels(_startPixels.Value);
             };
             ContentRendered += OnShown;
+            Activated += delegate { if (_onActivated != null) _onActivated(); };
+            ShowHome();
+        }
 
+        /// <summary>Appelé quand la fenêtre revient devant (écran « Avant d'installer » : un réglage de Windows a pu changer).</summary>
+        Action _onActivated;
+
+        /// <summary>Habille la fenêtre : couleurs, styles et barre de gauche (au lancement, puis si l'apparence ou la langue change).</summary>
+        void Dress()
+        {
+            Background = Theme.B(Theme.WindowBg);
+            Foreground = Theme.B(Theme.Text);
+            FontSize = Theme.Body.Size;
+            Resources.MergedDictionaries.Clear();
+            Resources.MergedDictionaries.Add(Theme.Styles);
+
+            int step = _sidebar.Step;
+            var old = Content as DockPanel;
+            if (old != null) old.Children.Clear();
+            _stage.Children.Clear();
+            _screen = null;
+            _sidebar = new StepSidebar();
+            _sidebar.SetStep(step);
             PcState last = PcState.Load();
             _sidebar.SetPcName(last != null ? last.PcName : Environment.MachineName);
-            ShowHome();
+            var root = new DockPanel();
+            DockPanel.SetDock(_sidebar, Dock.Left);
+            root.Children.Add(_sidebar);
+            root.Children.Add(_stage);
+            Content = root;
+        }
+
+        /// <summary>Nouvelle apparence ou nouvelle langue : on redessine la même fenêtre, sans rien perdre (analyse, écran affiché).</summary>
+        void Redress(Action screen)
+        {
+            U.Theme.Init(Settings.ForceDark, null, null, Settings.WindowsAccent);
+            Init();
+            U.Theme.ApplyTitleBar(Handle);
+            RedrawKeepingScroll(() =>
+            {
+                Dress();
+                screen();
+            });
         }
 
         bool _shown;
@@ -172,6 +207,7 @@ namespace ScanPilotes.Wpf
         /// </summary>
         void SetScreen(Control[] header, Padding headerPadding, Control[] body, double bodyTop, bool center, Control[] footer)
         {
+            _onActivated = null;
             double pad = Theme.Px(32), max = Theme.Px(560);
             var screen = new DockPanel();
 
@@ -230,7 +266,8 @@ namespace ScanPilotes.Wpf
             }
 
             // Au clavier, le focus va sur le bouton principal (Entrée le déclenche).
-            _focusTarget = FindPrimary(bottomStack) ?? FindPrimary(content) ?? FindPrimary(top);
+            // (Même écran redessiné : RedrawKeepingScroll remet le focus où il était.)
+            _focusTarget = _instant ? null : FindPrimary(bottomStack) ?? FindPrimary(content) ?? FindPrimary(top);
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (_focusTarget != null && _focusTarget.IsVisible) _focusTarget.Focus();
@@ -240,7 +277,7 @@ namespace ScanPilotes.Wpf
         /// <summary>L'élément qui reçoit le focus en arrivant sur l'écran (null : aucun).</summary>
         Control ActiveControl
         {
-            set { _focusTarget = value; }
+            set { if (!_instant) _focusTarget = value; }
         }
 
         static void AddAll(Panel panel, Control[] items)
@@ -269,6 +306,35 @@ namespace ScanPilotes.Wpf
                 }
             }
             return null;
+        }
+
+        /// <summary>Les boutons, liens et cases de l'écran, dans l'ordre.</summary>
+        static List<Control> Focusables(DependencyObject parent)
+        {
+            var list = new List<Control>();
+            if (parent == null) return list;
+            foreach (object o in LogicalTreeHelper.GetChildren(parent))
+            {
+                var button = o as System.Windows.Controls.Primitives.ButtonBase;
+                if (button != null) list.Add(button);
+                else if (o is DependencyObject) list.AddRange(Focusables((DependencyObject)o));
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Écran redessiné : le focus revient sur l'élément de même nom, sinon sur celui à la même place.
+        /// Jamais sur le bouton principal s'il n'y était pas : un appui de plus sur Espace lancerait l'installation.
+        /// </summary>
+        static Control SameFocus(List<Control> before, int index, List<Control> after)
+        {
+            Func<Control, string> key = c => c.GetType().Name + "|" + System.Windows.Automation.AutomationProperties.GetName(c);
+            string wanted = key(before[index]);
+            int rank = before.Take(index).Count(c => key(c) == wanted);
+            Control same = after.Where(c => key(c) == wanted).Skip(rank).FirstOrDefault();
+            if (same != null) return same;
+            Control there = index < after.Count ? after[index] : null;
+            return there != null && there.GetType() == before[index].GetType() && there.Style == before[index].Style ? there : null;
         }
 
         /// <summary>Position de défilement du corps de l'écran.</summary>
@@ -409,6 +475,7 @@ namespace ScanPilotes.Wpf
                 }
                 Log.Write("Fenêtre fermée pendant une installation");
             }
+            StopPowerOff();
             base.OnClosing(e);
         }
 
@@ -433,6 +500,7 @@ namespace ScanPilotes.Wpf
         public static void Init()
         {
             Theme.Init();
+            Theme.ResetStyles();
         }
     }
 }

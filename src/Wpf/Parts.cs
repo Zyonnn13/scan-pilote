@@ -356,7 +356,7 @@ namespace ScanPilotes.Wpf
         readonly string _text;
         Font _font = Theme.Caption;
         UpdateItem _iconItem;
-        bool _ready;
+        bool _ready, _strong;
 
         public ToggleRow(string text, bool isChecked, Action<bool> changed)
         {
@@ -370,12 +370,17 @@ namespace ScanPilotes.Wpf
             _ready = true;
         }
 
+        /// <summary>Où commence le texte, à droite de la case (pour aligner une explication dessous).</summary>
+        public static double TextLeft { get { return Theme.Px(18) + Theme.Px(10); } }
+
         public Font Font { set { _font = value; Build(); } }
+        /// <summary>Texte en gras et foncé (titre d'un choix).</summary>
+        public bool Strong { set { _strong = value; _font = Theme.ItemTitle; Build(); } }
         public UpdateItem IconItem { set { _iconItem = value; Build(); } }
 
         void Build()
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new DockPanel();   // (le texte passe à la ligne s'il est long)
             if (_iconItem != null)
             {
                 GdiIcon icon = GdiIcon.App(Theme.Px(20), _iconItem);
@@ -383,7 +388,7 @@ namespace ScanPilotes.Wpf
                 icon.VerticalAlignment = VerticalAlignment.Center;
                 row.Children.Add(icon);
             }
-            WpfText t = TextBlock.Wrapped(_text, _font, Theme.TextSecondary);
+            WpfText t = TextBlock.Wrapped(_text, _font, _strong ? Theme.Text : Theme.TextSecondary);
             row.Children.Add(t);
             Content = row;
         }
@@ -398,6 +403,39 @@ namespace ScanPilotes.Wpf
         {
             base.OnUnchecked(e);
             if (_ready && _changed != null) _changed(false);
+        }
+    }
+
+    /// <summary>Ligne de réglage avec un interrupteur à droite (toute la ligne est cliquable).</summary>
+    class SwitchRow : CheckBox
+    {
+        readonly Action<bool> _changed;
+        readonly bool _ready;
+
+        public SwitchRow(string name, string text, bool on, Action<bool> changed)
+        {
+            Style = Theme.Style("Switch");
+            MinHeight = Theme.Px(44);
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Theme.Px(14), Theme.Px(8), 0, Theme.Px(8)) };
+            texts.Children.Add(TextBlock.Wrapped(name, Theme.Body, Theme.Text));
+            if (!string.IsNullOrEmpty(text)) texts.Children.Add(TextBlock.Wrapped(text, Theme.Caption, Theme.TextSecondary));
+            Content = texts;
+            AutomationProperties.SetName(this, name + (string.IsNullOrEmpty(text) ? "" : ", " + text));
+            IsChecked = on;
+            _changed = changed;
+            _ready = true;
+        }
+
+        protected override void OnChecked(RoutedEventArgs e)
+        {
+            base.OnChecked(e);
+            if (_ready) _changed(true);
+        }
+
+        protected override void OnUnchecked(RoutedEventArgs e)
+        {
+            base.OnUnchecked(e);
+            if (_ready) _changed(false);
         }
     }
 
@@ -480,7 +518,7 @@ namespace ScanPilotes.Wpf
 
     // ───────────────────────────── Lignes de cartes ─────────────────────────────
 
-    /// <summary>Ligne compacte du détail (36 px) : nom, précision grise, lien bleu à droite (toute la ligne est cliquable).</summary>
+    /// <summary>Ligne compacte du détail (36 px, ou plus si le texte est long) : nom, précision grise, lien bleu à droite (toute la ligne est cliquable).</summary>
     class DetailRow : ContentControl
     {
         public DetailRow(string name, string text, Color textColor, string link, Action action)
@@ -489,7 +527,7 @@ namespace ScanPilotes.Wpf
             text = text ?? "";
             Focusable = false;
             double pad = Theme.Px(14), gap = Theme.Px(10);
-            var dock = new DockPanel { Height = Theme.Px(36), Background = Brushes.Transparent };
+            var dock = new DockPanel { MinHeight = Theme.Px(36), Background = Brushes.Transparent };
             WpfText linkText = null;
             if (!string.IsNullOrEmpty(link))
             {
@@ -498,13 +536,14 @@ namespace ScanPilotes.Wpf
                 DockPanel.SetDock(linkText, Dock.Right);
                 dock.Children.Add(linkText);
             }
-            WpfText n = TextBlock.Plain(name, Theme.Body, Theme.Text);
-            n.Margin = new Thickness(pad, 0, gap, 0);
+            WpfText n = TextBlock.Wrapped(name, Theme.Body, Theme.Text);
+            n.Margin = new Thickness(pad, Theme.Px(6), gap, Theme.Px(6));
             dock.Children.Add(n);
-            WpfText t = TextBlock.Plain(text, Theme.Caption, textColor);
-            t.Margin = new Thickness(0, 0, linkText == null ? pad : 0, 0);
+            WpfText t = TextBlock.Wrapped(text, Theme.Caption, textColor);
+            t.Margin = new Thickness(0, Theme.Px(6), linkText == null ? pad : 0, Theme.Px(6));
             dock.Children.Add(t);
-            dock.SizeChanged += delegate { n.MaxWidth = Math.Max(0, (dock.ActualWidth - 2 * pad) * 0.52); };
+            // Sans précision à côté, le nom prend toute la place.
+            if (text.Length > 0) dock.SizeChanged += delegate { n.MaxWidth = Math.Max(0, (dock.ActualWidth - 2 * pad) * 0.52); };
 
             string spoken = name + (text.Length > 0 ? ", " + text : "") + (link != null ? ", " + link : "");
             if (action == null)
@@ -643,7 +682,7 @@ namespace ScanPilotes.Wpf
         public InstallRow(string title, UpdateItem item)
         {
             _title = title ?? "";
-            Height = Theme.Px(52);
+            MinHeight = Theme.Px(52);
             _glyph.Margin = new Thickness(Theme.Px(16), 0, Theme.Px(12), 0);
             Children.Add(_glyph);
             if (item != null)
@@ -652,9 +691,9 @@ namespace ScanPilotes.Wpf
                 app.Margin = new Thickness(0, 0, Theme.Px(12), 0);
                 Children.Add(app);
             }
-            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, Theme.Px(16), 0) };
-            texts.Children.Add(TextBlock.Plain(_title, Theme.Body, Theme.Text));
-            _status = TextBlock.Plain("", Theme.Caption, Theme.TextSecondary);
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, Theme.Px(8), Theme.Px(16), Theme.Px(8)) };
+            texts.Children.Add(TextBlock.Wrapped(_title, Theme.Body, Theme.Text));
+            _status = TextBlock.Wrapped("", Theme.Caption, Theme.TextSecondary);
             _status.Margin = new Thickness(0, Theme.Px(2), 0, 0);
             texts.Children.Add(_status);
             Children.Add(texts);

@@ -1,0 +1,21 @@
+name: Une idée
+description: Proposer une amélioration ou une nouveauté
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: À quoi ça servirait ?
+      description: Le problème à résoudre, pour qui.
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Votre idée
+  - type: checkboxes
+    id: aide
+    attributes:
+      label: Coup de main
+      options:
+        - label: Je veux bien le coder

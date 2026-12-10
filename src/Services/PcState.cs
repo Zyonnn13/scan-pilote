@@ -19,10 +19,15 @@ namespace ScanPilotes.Services
         public DateTime Date;
         public int Windows, Drivers, Apps, Security, Todos;
         public bool WindowsChecked, AppsChecked;
+        /// <summary>Nombre de vérifications qui n'ont pas pu se faire (pas d'Internet…).</summary>
+        public int Errors;
         public int Score;
         public string PcName = "";
 
         public int Updates { get { return Windows + Drivers + Apps; } }
+
+        /// <summary>Faux si une vérification a échoué : on ne peut alors pas dire « à jour ».</summary>
+        public bool Complete { get { return WindowsChecked && AppsChecked && Errors == 0; } }
 
         /// <summary>Plus de 8 jours sans vérification : à refaire.</summary>
         public bool IsOld(DateTime now)
@@ -43,11 +48,35 @@ namespace ScanPilotes.Services
             s.Todos = scan.Todos.Count(i => !i.Security);
             s.WindowsChecked = scan.WindowsChecked;
             s.AppsChecked = scan.AppsChecked;
-            s.Score = ComputeScore(s.Windows, s.Drivers, s.Apps, s.Security, s.Todos);
+            s.Errors = scan.CheckErrors.Count;
+            s.Rate();
             string name = scan.System != null ? scan.System.PcName : null;
             s.PcName = Demo.Enabled ? L.T("PC de démonstration")
                      : string.IsNullOrEmpty(name) || name == "PC" ? Environment.MachineName : name;
             return s;
+        }
+
+        /// <summary>Calcule la note. Jamais verte (90 et plus) si une vérification n'a pas pu se faire.</summary>
+        void Rate()
+        {
+            Score = ComputeScore(Windows, Drivers, Apps, Security, Todos);
+            if (!Complete) Score = Math.Min(Score, 89);
+        }
+
+        /// <summary>
+        /// Ce qui n'a pas pu être vérifié cette fois garde le nombre de la fois d'avant :
+        /// une analyse sans Internet n'efface pas les mises à jour déjà trouvées.
+        /// </summary>
+        internal void KeepUnchecked(PcState previous)
+        {
+            if (previous == null) return;
+            if (!WindowsChecked)
+            {
+                Windows = Math.Max(Windows, previous.Windows);
+                Drivers = Math.Max(Drivers, previous.Drivers);
+            }
+            if (!AppsChecked) Apps = Math.Max(Apps, previous.Apps);
+            Rate();
         }
 
         /// <summary>
@@ -73,7 +102,12 @@ namespace ScanPilotes.Services
 
         public static void Save(ScanResult scan)
         {
-            try { Save(From(scan)); }
+            try
+            {
+                PcState s = From(scan);
+                s.KeepUnchecked(Load());
+                Save(s);
+            }
             catch (Exception ex) { Log.Error("état du PC", ex); }
         }
 
@@ -96,6 +130,7 @@ namespace ScanPilotes.Services
                     k.SetValue("AFaire", s.Todos, RegistryValueKind.DWord);
                     k.SetValue("WindowsVerifie", s.WindowsChecked ? 1 : 0, RegistryValueKind.DWord);
                     k.SetValue("ApplisVerifiees", s.AppsChecked ? 1 : 0, RegistryValueKind.DWord);
+                    k.SetValue("VerificationsRatees", s.Errors, RegistryValueKind.DWord);
                     k.SetValue("Note", s.Score, RegistryValueKind.DWord);
                     k.SetValue("NomDuPc", s.PcName ?? "");
                 }
@@ -117,7 +152,7 @@ namespace ScanPilotes.Services
                         Date = DateTime.Now.AddDays(-9), Windows = 1, Drivers = 0, Apps = 3, Security = 0, Todos = 1,
                         WindowsChecked = true, AppsChecked = true, PcName = L.T("PC de démonstration"),
                     };
-                _demo.Score = ComputeScore(_demo.Windows, _demo.Drivers, _demo.Apps, _demo.Security, _demo.Todos);
+                _demo.Rate();
                 return _demo;
             }
             try
@@ -138,6 +173,7 @@ namespace ScanPilotes.Services
                     s.Todos = Int(k, "AFaire");
                     s.WindowsChecked = Int(k, "WindowsVerifie") != 0;
                     s.AppsChecked = Int(k, "ApplisVerifiees") != 0;
+                    s.Errors = Int(k, "VerificationsRatees");
                     s.Score = Int(k, "Note");
                     s.PcName = k.GetValue("NomDuPc") as string ?? Environment.MachineName;
                     return s;
