@@ -282,7 +282,7 @@ namespace ScanPilotes
             ScanResult result = ScanEngine.Run(null);
             PcState.Save(result);
             int updates = result.AutoItems.Count;
-            int todos = result.Todos.Count;
+            int todos = result.Points.Count;
             if (updates + todos == 0)
             {
                 Log.Write(result.CheckErrors.Count > 0 ? "Rappel : vérification incomplète" : "Rappel : rien à signaler");
@@ -340,7 +340,7 @@ namespace ScanPilotes
             ScanResult result = ScanEngine.Run(null);
             var sequence = new InstallSequence(result.AutoItems.Where(i => i.Selected), Settings.RestorePoint, Settings.StoreApps);
             List<UpdateItem> items = sequence.Items;
-            int todos = result.Todos.Count;
+            int todos = result.Points.Count;
             InstallSummary summary = new InstallSummary();
             if (items.Count > 0 && SingleInstance.IsInstalling())
             {

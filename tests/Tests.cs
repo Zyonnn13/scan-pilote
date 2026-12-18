@@ -45,6 +45,7 @@ static class Tests
         Job();
         Plan();
         Checkup();
+        RealRun();
         Skip();
         Amd();
         UninstallEntry();
@@ -654,6 +655,47 @@ static class Tests
         Equal(scan.System.BiosDate, back.System.BiosDate, "relance admin : date du BIOS");
         Equal("TUF Gaming", back.System.Model, "relance admin : modèle");
         Check(back.WindowsChecked && !back.AppsChecked, "relance admin : étapes vérifiées");
+    }
+
+    /// <summary>Défauts vus pendant un vrai essai : fausses mises à jour, échecs répétés, disque, tailles, applis manuelles.</summary>
+    static void RealRun()
+    {
+        const long Go = 1024L * 1024 * 1024;
+        Func<string, string, UpdateItem> app = (id, v) => new UpdateItem { Source = Source.Winget, Category = Category.App, Title = id, WingetId = id, NewVersion = v };
+        var memory = new List<AppMemory.Entry>
+        {
+            new AppMemory.Entry { Id = "RARLab.WinRAR", Version = "7.23", UpToDate = true },
+            new AppMemory.Entry { Id = "Unity.Unity", Version = "6", Failures = 2, Bytes = 4 * Go },
+            new AppMemory.Entry { Id = "Docker.DockerDesktop", Version = "1", UpToDate = true, Failures = 0 },
+        };
+        List<UpdateItem> found = AppMemory.Apply(new List<UpdateItem> { app("RARLab.WinRAR", "7.23"), app("unity.unity", "6"), app("Docker.DockerDesktop", "2"), app("Microsoft.Edge", "9"), app("Neuf.Neuf", "1") }, memory);
+        Equal("unity.unity,Docker.DockerDesktop,Neuf.Neuf", string.Join(",", found.Select(i => i.WingetId)), "mémoire : fausse mise à jour et Edge retirés, nouvelle version reproposée");
+        Check(!found[0].Selected && found[0].Warning != null && found[0].Bytes == 4 * Go, "mémoire : 2 échecs, plus cochée d'office");
+        Check(found[1].Selected && found[2].Selected, "mémoire : les autres restent cochées");
+        AppMemory.Entry back = AppMemory.Parse(AppMemory.Format(memory[1]));
+        Check(back.Id == "Unity.Unity" && back.Failures == 2 && back.Bytes == 4 * Go && !back.UpToDate, "mémoire : enregistrer et relire");
+        Check(AppMemory.Parse("a\"b\t1\t0\t0\t0") == null && AppMemory.Parse("x") == null && AppMemory.Parse(null) == null, "mémoire : valeur abîmée refusée");
+        Check(WingetInstaller.IsPassing(0x8A150101) && WingetInstaller.IsPassing(0x8A150107) && !WingetInstaller.IsPassing(0x8A150006), "échec passager ou vrai échec");
+
+        Check(WingetInstaller.IsDownloadOf("Unity.Unity.6000.6000.7.1f1", "Unity.Unity.6000") && !WingetInstaller.IsDownloadOf("VideoLAN.VLC.Nightly.4", "VideoLAN.VLC")
+              && !WingetInstaller.IsDownloadOf("VideoLAN.VLC", "VideoLAN.VLC") && !WingetInstaller.IsDownloadOf("cache", "a"), "ménage : seulement le dossier de cette appli");
+        UpdateItem unity = app("Unity.Unity", "6");
+        Check(InstallPlan.Fits(unity, 2 * Go), "place : taille inconnue, une moyenne");
+        unity.Bytes = 4 * Go;
+        Check(!InstallPlan.Fits(unity, 8 * Go) && InstallPlan.Fits(unity, 13 * Go) && InstallPlan.Fits(unity, -1), "place : vérifiée avant chaque installation");
+        InstallPlan plan = InstallPlan.For(new[] { unity, app("A.A", "1") }, 100 * Go);
+        Check(plan.Huge.Count == 1 && plan.Bytes > 4 * Go, "estimation : gros téléchargement signalé");
+
+        string hash = new string('a', 64);
+        Equal("https://x.org/vlc.msi", AppSizes.InstallerUrl("Page : https://videolan.org\nProgramme d'installation :\n  URL du programme : https://x.org/vlc.msi\r\n  SHA256 : " + hash + "\n  Aide : https://z"), "taille : adresse du fichier, en français");
+        Equal("https://x.org/a.exe", AppSizes.InstallerUrl("Homepage: https://h\n  Installer Url: https://x.org/a.exe\n  Installer SHA256: " + hash), "taille : adresse du fichier, en anglais");
+        Equal(null, AppSizes.InstallerUrl("rien"), "taille : pas d'adresse");
+
+        var scan = new ScanResult { WindowsChecked = true, AppsChecked = true };
+        for (int i = 0; i < 5; i++) scan.Items.Add(ManualApps.Todo(new ManualApps.Entry { Id = "A.B" + i, Title = "App" + i, Code = ManualApps.UpgradeNotSupported }));
+        Equal(1, scan.Points.Count, "5 applis à mettre à jour soi-même : un seul point");
+        Equal(95, PcState.From(scan).Score, "note : elles ne comptent qu'une fois");
+        Equal(5, scan.Todos.Count, "le détail les montre toutes");
     }
 
     /// <summary>Bilan 2.0 : démarrage, batterie, Windows 11.</summary>

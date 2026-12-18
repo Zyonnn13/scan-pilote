@@ -40,7 +40,7 @@ namespace ScanPilotes.Wpf
         {
             _redraw = ShowResult;
             List<UpdateItem> auto = _scan.AutoItems;
-            List<UpdateItem> todos = _scan.Todos;
+            List<UpdateItem> todos = _scan.Points;
             List<UpdateItem> errors = _scan.CheckErrors;
             int points = (auto.Count > 0 ? 1 : 0) + todos.Count;
             bool clean = points == 0 && errors.Count == 0;
@@ -166,7 +166,7 @@ namespace ScanPilotes.Wpf
                 case ActionKind.Restart: case ActionKind.StartupApps: return OutlineIcon.Power;
                 case ActionKind.Battery: return OutlineIcon.Battery;
                 case ActionKind.Windows11: return OutlineIcon.Windows;
-                case ActionKind.IgnoreApp: case ActionKind.InstallWinget: return OutlineIcon.Apps;
+                case ActionKind.IgnoreApp: case ActionKind.ManualApps: case ActionKind.InstallWinget: return OutlineIcon.Apps;
             }
             return item.DriverRowText != null ? OutlineIcon.Chip : OutlineIcon.Info;
         }
@@ -210,7 +210,7 @@ namespace ScanPilotes.Wpf
             {
                 UpdateItem it = item;
                 var row = new System.Windows.Controls.DockPanel { MinHeight = Theme.Px(32) };
-                string version = item.VersionText.Length > 0 ? "  ·  " + item.VersionText : "";
+                string version = (item.VersionText.Length > 0 ? "  ·  " + item.VersionText : "") + (item.Warning != null ? "  ·  " + item.Warning : "");
                 var toggle = new ToggleRow(item.Title + version, item.Selected, on =>
                 {
                     it.Selected = on;

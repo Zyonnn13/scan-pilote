@@ -420,6 +420,12 @@ namespace ScanPilotes.Services
             { "Prévenir si la batterie est usée", "Warn me if the battery is worn" },
             { "Programmes au démarrage", "Startup programs" },
             { "Choisir ce qui se lance avec Windows", "Choose what starts with Windows" },
+            { "a échoué {0} fois", "failed {0} times" },
+            { "Pas installé : il n’y a plus assez de place sur le disque. Libérez de la place, puis réessayez.", "Not installed: there isn't enough space left on the disk. Free up some space, then try again." },
+            { "disque plein", "disk full" },
+            { "{0} applis à mettre à jour vous-même", "{0} apps to update yourself" },
+            { "Scan Pilotes ne sait pas mettre à jour ces applis. Rien d’urgent : faites-le quand vous vous en servez.", "Scan Pilotes can't update these apps. Nothing urgent: do it when you use them." },
+            { "Très gros téléchargement : {0}. Ce sera long ; vous pouvez le décocher avec « Choisir ».", "Very large download: {0}. It will take a while; you can uncheck it with \"Choose\"." },
             // ── AppUpdate.cs ──
             { "Le fichier téléchargé n’est pas authentique, il n’a pas été installé.", "The downloaded file isn't authentic, it wasn't installed." },
             { "Le fichier téléchargé n’est pas une version plus récente, il n’a pas été installé.", "The downloaded file isn't a newer version, it wasn't installed." },

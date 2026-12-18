@@ -41,6 +41,7 @@ namespace ScanPilotes.Wpf
             else if (item.Action == ActionKind.IgnoreApp) StopReminding(item);
             else if (item.Action == ActionKind.StartupApps) ShowStartup(_redraw);
             else if (item.Action == ActionKind.Battery) ShowBattery(_redraw, item.Percent);
+            else if (item.Action == ActionKind.ManualApps) ShowManualApps(_redraw);
             else if (item.Action == ActionKind.Windows11) ShowWindows11(_redraw);
         }
 

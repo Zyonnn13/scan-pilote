@@ -121,6 +121,18 @@ namespace ScanPilotes.Installers
                     continue;
                 }
 
+                // Les installations précédentes ont pu remplir le disque : on vérifie avant chacune.
+                if (!Demo.Enabled && !InstallPlan.Fits(item, InstallPlan.FreeSpace()))
+                {
+                    item.State = ItemState.Failed;
+                    item.StateText = L.T("Pas installé : il n’y a plus assez de place sur le disque. Libérez de la place, puis réessayez.");
+                    item.ErrorCode = L.T("disque plein");
+                    summary.Failed++;
+                    Log.Write("Installation « " + item.Title + " » : sautée, plus assez de place (" + DiskCleanup.FormatSize(InstallPlan.FreeSpace()) + " libres)");
+                    changed(item);
+                    continue;
+                }
+
                 if (skipOpenApps && item.Source == Source.Winget && !item.Reinstall && !Demo.Enabled && RunningApps.IsRunning(item.Title))
                 {
                     item.StateText = L.T("Pas mise à jour : l’appli était ouverte (ce sera pour la prochaine fois).");
@@ -155,6 +167,7 @@ namespace ScanPilotes.Installers
                 Log.Write("Installation « " + item.Title + " » : " + message
                     + (string.IsNullOrEmpty(item.ErrorCode) ? "" : " (" + item.ErrorCode + ")"));
                 if (ok && message != WingetInstaller.AlreadyUpToDate) History.Add(item.Title);
+                Remember(item, ok, message);
                 // Échec qui se reproduira à chaque fois : la prochaine analyse la mettra dans « À faire toi-même ».
                 if (!ok && item.Permanent && !item.Reinstall && item.Source == Source.Winget)
                     ManualApps.Add(item.WingetId, item.Title, WingetInstaller.Code(item));
@@ -170,6 +183,15 @@ namespace ScanPilotes.Installers
 
             if (SystemScanner.IsRebootPending()) summary.RebootRequired = true;
             return summary;
+        }
+
+        /// <summary>Note ce qui servira à la prochaine vérification : fausse mise à jour, ou échec.</summary>
+        static void Remember(UpdateItem item, bool ok, string message)
+        {
+            if (item.Source != Source.Winget) return;
+            if (ok && message == WingetInstaller.AlreadyUpToDate) AppMemory.RememberUpToDate(item);
+            else if (ok) AppMemory.Forget(item);
+            else if (!item.Permanent && !item.Reinstall && !WingetInstaller.IsPassing(WingetInstaller.Code(item))) AppMemory.RememberFailure(item);
         }
 
         /// <summary>Une installation, dans son propre thread : on peut arrêter de l'attendre sans la couper.</summary>

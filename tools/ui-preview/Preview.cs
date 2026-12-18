@@ -71,6 +71,16 @@ static class Preview
                     RestoreHelp.DemoProtectionOff = screen == "avant-off";
                     typeof(W.MainWindow).GetMethod("ShowBefore", F).Invoke(form, null);
                     break;
+                case "applis":
+                    foreach (string app in new[] { "Parsec", "PowerShell", "OP Auto Clicker" })
+                        r.Items.Add(ManualApps.Todo(new ManualApps.Entry { Id = "X.Y", Title = app, Code = app == "Parsec" ? ManualApps.UpgradeNotSupported : ManualApps.TechnologyMismatch }));
+                    typeof(W.MainWindow).GetMethod("ShowManualApps", F).Invoke(form, new object[] { (Action)delegate { } });
+                    break;
+                case "gros":
+                    ScanPilotes.Services.Demo.Enabled = true;
+                    r.Items.First(i => i.Title == "Steam").Bytes = 4L * 1024 * 1024 * 1024;
+                    typeof(W.MainWindow).GetMethod("ShowBefore", F).Invoke(form, null);
+                    break;
                 case "premier": typeof(W.MainWindow).GetMethod("ShowFirstHome", F).Invoke(form, null); break;
                 case "demarrage":
                     ScanPilotes.Services.Demo.Enabled = true;

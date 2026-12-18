@@ -10,7 +10,7 @@ namespace ScanPilotes
     public enum Source { None, WindowsUpdate, Winget }
 
     /// <summary>Ce que fait le bouton d'un élément « à faire toi-même ».</summary>
-    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk, IgnoreApp, StartupApps, Battery, Windows11 }
+    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk, IgnoreApp, StartupApps, Battery, Windows11, ManualApps }
 
     public enum ItemState { Waiting, Running, Done, Failed }
 
@@ -60,6 +60,8 @@ namespace ScanPilotes
         public bool Selected = true;
         /// <summary>Mise à jour du BIOS ou d'un autre micrologiciel : une coupure au milieu peut bloquer le PC. Décochée par défaut.</summary>
         public bool Firmware;
+        /// <summary>Pourquoi elle n'est pas cochée d'office (« a échoué 2 fois »), ou null.</summary>
+        public string Warning;
         /// <summary>Phrase complète de la note, ex. « Les applications n’ont pas pu être vérifiées : … ».</summary>
         public string Reason;
         /// <summary>Code d'erreur technique, écrit seulement dans le rapport.</summary>

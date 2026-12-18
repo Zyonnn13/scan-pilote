@@ -18,29 +18,53 @@ namespace ScanPilotes.Services
         /// <summary>Place libre sur le disque de Windows (-1 : inconnue) et place qu'il faut pour installer tranquillement.</summary>
         public long Free, Needed;
 
+        /// <summary>Les très gros téléchargements (1 Go et plus), à signaler.</summary>
+        public readonly List<UpdateItem> Huge = new List<UpdateItem>();
+
         public bool EnoughSpace { get { return Free < 0 || Free >= Needed; } }
 
         public static InstallPlan For(IEnumerable<UpdateItem> items, long free)
         {
             var plan = new InstallPlan { Free = free };
             double min = 0, max = 0;
+            long biggest = 0;
             foreach (UpdateItem i in items)
             {
                 plan.Count++;
                 bool windows = i.Category == Category.Windows;
                 // Les définitions de l'antivirus sont petites et rapides, contrairement aux autres mises à jour de Windows.
-                bool small = windows && (i.Title ?? "").IndexOf("Defender", StringComparison.OrdinalIgnoreCase) >= 0;
-                long bytes = i.Bytes > 0 ? i.Bytes : small ? 50 * Mo : windows ? 600 * Mo : i.Category == Category.Driver ? 80 * Mo : 150 * Mo;
+                bool small = IsDefender(i);
+                long bytes = SizeOf(i);
                 plan.Bytes += bytes;
+                if (i.Bytes >= AppSizes.Huge) plan.Huge.Add(i);
+                if (bytes > biggest) biggest = bytes;
                 // Installation, plus le téléchargement (entre 10 Mo/s et 2 Mo/s).
                 min += (windows && !small ? 4 : 0.5) + bytes / (10.0 * Mo) / 60;
                 max += (windows && !small ? 10 : 1.5) + bytes / (2.0 * Mo) / 60;
             }
             plan.MinMinutes = Round(min, false);
             plan.MaxMinutes = Math.Max(plan.MinMinutes + 1, Round(max, true));
-            // Le fichier téléchargé, puis ce qu'il contient, plus une marge pour que Windows respire.
-            plan.Needed = plan.Bytes * 3 + 2 * Go;
+            // Ce qui reste installé (à peu près la taille téléchargée, l'ancienne version partant souvent),
+            // plus la place de travail de la plus grosse, plus une marge pour que Windows respire.
+            plan.Needed = plan.Bytes + biggest * 2 + 2 * Go;
             return plan;
+        }
+
+        static bool IsDefender(UpdateItem i)
+        {
+            return i.Category == Category.Windows && (i.Title ?? "").IndexOf("Defender", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>Taille du téléchargement : la vraie si on la connaît, sinon une moyenne.</summary>
+        static long SizeOf(UpdateItem i)
+        {
+            return i.Bytes > 0 ? i.Bytes : IsDefender(i) ? 50 * Mo : i.Category == Category.Windows ? 600 * Mo : i.Category == Category.Driver ? 80 * Mo : 150 * Mo;
+        }
+
+        /// <summary>Juste avant d'installer celle-ci : le fichier, ce qu'il contient, ce qu'il installe, et 1 Go de marge.</summary>
+        internal static bool Fits(UpdateItem i, long free)
+        {
+            return free < 0 || free >= SizeOf(i) * 3 + Go;
         }
 
         /// <summary>Minutes rondes : 1, 2, 3… puis de 5 en 5 à partir de 10.</summary>

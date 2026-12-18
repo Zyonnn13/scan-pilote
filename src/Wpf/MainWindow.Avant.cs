@@ -28,8 +28,21 @@ namespace ScanPilotes.Wpf
         /// <summary>Ce qui va se passer (nombre, taille, durée, place), et les deux choix : point de restauration, éteindre à la fin.</summary>
         void ShowBefore()
         {
-            _redraw = ShowBefore;
-            InstallPlan plan = InstallPlan.For(_scan.AutoItems.Where(i => i.Selected), InstallPlan.FreeSpace());
+            List<UpdateItem> items = _scan.AutoItems.Where(i => i.Selected).ToList();
+            DrawBefore(items);
+            // Les vraies tailles arrivent en quelques secondes : l'écran se met à jour tout seul.
+            int token = ++_beforeToken;
+            Action shown = _redraw;
+            AppSizes.Fill(items, () => Ui(() => { if (token == _beforeToken && _redraw == shown) RedrawKeepingScroll(() => DrawBefore(items, shown)); }),
+                          () => token != _beforeToken);
+        }
+
+        int _beforeToken;
+
+        void DrawBefore(List<UpdateItem> items, Action redraw = null)
+        {
+            _redraw = redraw ?? ShowBefore;
+            InstallPlan plan = InstallPlan.For(items, InstallPlan.FreeSpace());
             bool off = RestoreHelp.ProtectionOff;
             var header = new Control[]
             {
@@ -42,6 +55,10 @@ namespace ScanPilotes.Wpf
                 body.Add(Gap(new SoftCard(OutlineIcon.Info, L.T("Le disque est presque plein"),
                     plan.DiskText + " " + L.T("Faites de la place avant d’installer, sinon certaines mises à jour risquent d’échouer."),
                     L.T("Nettoyer"), CleanDisk), 12));
+
+            if (plan.Huge.Count > 0)
+                body.Add(Gap(new InfoBanner(L.F("Très gros téléchargement : {0}. Ce sera long ; vous pouvez le décocher avec « Choisir ».",
+                    string.Join(", ", plan.Huge.Select(i => i.Title + " (" + DiskCleanup.FormatSize(i.Bytes) + ")")))), 12));
 
             var card = new CardBox();
             if (off)

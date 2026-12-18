@@ -124,6 +124,27 @@ namespace ScanPilotes.Wpf
             back();
         }
 
+        // ───────────────────────────── Applis à mettre à jour soi-même ─────────────────────────────
+
+        void ShowManualApps(Action back)
+        {
+            List<UpdateItem> apps = _scan.ManualApps;
+            if (apps.Count == 0)
+            {
+                back();   // la dernière vient d'être retirée
+                return;
+            }
+            _redraw = () => ShowManualApps(back);
+            var card = new CardBox();
+            foreach (UpdateItem item in apps)
+            {
+                UpdateItem it = item;
+                card.Add(new CheckupRow(OutlineIcon.Apps, false, item.ShortTitle ?? item.Title, item.Subtitle, item.ShortAction, () => StopReminding(it)));
+            }
+            ShowHealth(back, L.T("Applis à mettre à jour vous-même"), L.T("Scan Pilotes ne sait pas mettre à jour ces applis. Rien d’urgent : faites-le quand vous vous en servez."),
+                new List<Control> { card }, Bar(Primary(L.T("C’est bon"), back)));
+        }
+
         // ───────────────────────────── Batterie ─────────────────────────────
 
         void ShowBattery(Action back, int percent)

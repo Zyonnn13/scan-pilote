@@ -46,6 +46,7 @@ namespace ScanPilotes.Installers
 
             uint code = unchecked((uint)r.ExitCode);
             bool ok = Interpret(item, code, out message, out reboot);
+            if (!ok) CleanDownload(item.WingetId);
             if (before != true || NothingChanged(code)) return ok;
 
             status(L.T("Vérification…"));
@@ -166,6 +167,41 @@ namespace ScanPilotes.Installers
             return code == NoApplicableUpgrade || code == InUse || code == FileInUse || code == NoNetwork
                 || code == DiskFull || code == TechnologyMismatch || code == UpgradeNotSupported || code == NotFound
                 || code == AnotherInstall;
+        }
+
+        /// <summary>Échec dû au moment (appli ouverte, pas d'Internet, disque plein…) : il ne dit rien sur la mise à jour elle-même.</summary>
+        internal static bool IsPassing(uint code)
+        {
+            return code == InUse || code == FileInUse || code == NoNetwork || code == DiskFull || code == AnotherInstall
+                || code == 0x8A150106 || code == 0x8A150111 || code == 0x8A15010C || code == 0x8A150011;
+        }
+
+        /// <summary>
+        /// Après un échec, winget laisse parfois le fichier téléchargé (des Go) dans le dossier temporaire : on le supprime.
+        /// Seulement le dossier de cette appli, et jamais en suivant un lien.
+        /// </summary>
+        static void CleanDownload(string id)
+        {
+            try
+            {
+                var root = new System.IO.DirectoryInfo(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "WinGet"));
+                if (!root.Exists || (root.Attributes & System.IO.FileAttributes.ReparsePoint) != 0) return;
+                long freed = 0;
+                foreach (System.IO.DirectoryInfo dir in root.GetDirectories())
+                    if (IsDownloadOf(dir.Name, id) && (dir.Attributes & System.IO.FileAttributes.ReparsePoint) == 0)
+                        freed += DiskCleanup.Clean(dir, DateTime.Now.AddMinutes(1), false);
+                if (freed > 0) Log.Write("winget " + id + " : " + (freed / (1024 * 1024)) + " Mo de fichiers laissés, supprimés");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("fichiers laissés par winget", ex);
+            }
+        }
+
+        /// <summary>« VideoLAN.VLC.3.0.24 » est le dossier de « VideoLAN.VLC » (identifiant, puis version) ; pas « VideoLAN.VLC.Nightly.4 ».</summary>
+        internal static bool IsDownloadOf(string folder, string id)
+        {
+            return folder.Length > id.Length + 1 && folder.StartsWith(id + ".", StringComparison.OrdinalIgnoreCase) && char.IsDigit(folder[id.Length + 1]);
         }
 
         static bool IsSuccess(WingetResult r)

@@ -122,6 +122,8 @@ Chaque vérification a un temps maximum (8 min pour Windows Update) : passé ce 
 - **Batterie** (`BatteryScanner.cs`) : capacité restante lue dans le rapport de Windows (`powercfg /batteryreport`). Signalée sous 70 %, sans enlever de points.
 - **Windows 11** (`Windows11Scanner.cs`, seulement sur Windows 10) : la réponse est celle de Windows lui-même. S'il n'a pas encore répondu, l'app ne devine pas et renvoie vers l'outil de Microsoft.
 
+**Ce que l'app retient d'une fois sur l'autre** (`AppMemory.cs`, effacé à la désinstallation) : les applis que winget propose alors qu'elles sont à jour, celles qui ont échoué 2 fois sur la même version (plus cochées d'office) et la taille des téléchargements. Une nouvelle version remet tout à zéro. Avant chaque mise à jour, l'app vérifie la place sur le disque ; après un échec, elle supprime le fichier laissé par winget.
+
 ## Journal
 
 Tout est noté dans `%LOCALAPPDATA%\ScanPilotes\journal.txt` (analyses, installations avec leurs codes d'erreur, erreurs). Il s'ouvre depuis **Voir le détail → Journal**.
@@ -240,6 +242,8 @@ src/
 │   ├── ManagedPc.cs              PC géré par une entreprise ou une école
 │   ├── Lang.cs / Lang.En.cs      langue (L.T("texte français")) et traductions anglaises
 │   ├── InstallPlan.cs            estimation avant d'installer (taille, durée, place sur le disque)
+│   ├── AppMemory.cs              fausses mises à jour, échecs répétés, tailles connues
+│   ├── AppSizes.cs               vraie taille des applis à télécharger
 │   ├── StartupApps.cs            programmes au démarrage : liste, couper, remettre
 │   ├── RestoreHelp.cs            protection du système et restauration de Windows
 │   └── Demo.cs                   mode démo (--demo)

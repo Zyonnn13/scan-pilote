@@ -366,7 +366,7 @@ namespace ScanPilotes.Wpf
             InstallSummary s = _install;
             bool reboot = s.RebootRequired;
             List<UpdateItem> failed = _scan.AutoItems.Where(i => i.State == ItemState.Failed).ToList();
-            List<UpdateItem> todos = _scan.Todos.Where(i => i.Action != ActionKind.Restart).ToList();
+            List<UpdateItem> todos = _scan.Points.Where(i => i.Action != ActionKind.Restart).ToList();
 
             string title, sub;
             if (s.Failed == 0)

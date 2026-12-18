@@ -33,6 +33,20 @@ namespace ScanPilotes.Services
                 return reader.ReadToEnd();
         }
 
+        /// <summary>Taille d'un fichier, demandée au site sans le télécharger (0 si le site ne la dit pas).</summary>
+        public static long Size(string url, int timeoutMs)
+        {
+            HttpWebRequest request = Create(url, timeoutMs);
+            request.Method = "HEAD";
+            request.AutomaticDecompression = DecompressionMethods.None;
+            using (WebResponse response = request.GetResponse())
+            {
+                // Une petite page web à la place du fichier ne donne pas sa taille.
+                string type = response.ContentType ?? "";
+                return type.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ? 0 : Math.Max(0, response.ContentLength);
+            }
+        }
+
         public static void Download(string url, string path, int timeoutMs)
         {
             using (WebResponse response = Create(url, timeoutMs).GetResponse())
