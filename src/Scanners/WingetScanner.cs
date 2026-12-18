@@ -277,6 +277,9 @@ namespace ScanPilotes.Scanners
             items.RemoveAll(i => ignored.Any(id => string.Equals(id, i.WingetId, StringComparison.OrdinalIgnoreCase)));
             if (items.Count < before) ScanPilotes.Services.Log.Write("winget : " + (before - items.Count) + " appli(s) ignorée(s) à la demande");
 
+            // Fausses mises à jour et échecs répétés, appris pendant les installations passées.
+            items = ScanPilotes.Services.AppMemory.Apply(items);
+
             // Applis que winget ne saura jamais mettre à jour : « À faire toi-même » au lieu d'un échec à chaque fois.
             items = ScanPilotes.Services.ManualApps.Apply(items);
             items.AddRange(LostItems(items));

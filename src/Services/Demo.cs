@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using ScanPilotes.Scanners;
 
@@ -59,12 +60,19 @@ namespace ScanPilotes.Services
             backup.ShortTitle = L.T("Sauvegarde");
             backup.ShortText = L.F("Pas sauvegardé : {0}", demoList);
             if (Settings.BackupReminder) result.Items.Add(backup);
-            result.Items.Add(UpdateItem.Tip(L.T("Santé du disque"), L.T("Bon état"), null, null));
-            if (Settings.StartupAdvice) result.Items.Add(UpdateItem.Tip(L.T("Démarrage du PC"), L.Plural(7, "programme se lance avec Windows", "programmes se lancent avec Windows"), null, null));
+            UpdateItem disk = UpdateItem.Tip(L.T("Santé du disque"), L.T("Bon état"), null, null);
+            disk.Good = L.T("Disque en bon état");
+            result.Items.Add(disk);
+            UpdateItem security = UpdateItem.Tip(L.T("Sécurité"), L.T("Antivirus et pare-feu actifs"), null, null);
+            security.Good = L.T("Antivirus et pare-feu actifs");
+            result.Items.Add(security);
+            if (Settings.StartupAdvice) result.Items.Add(HealthScanner.Startup());
+            result.Items.Add(BatteryScanner.Check());
             result.Items.Add(ManualApps.Todo(new ManualApps.Entry
             {
                 Id = "OPAutoClicker.OPAutoClicker", Title = "OP Auto Clicker", Code = 0x8A15008E,
             }));
+            result.Items = result.Items.OrderBy(i => (int)i.Category).ThenByDescending(i => i.Priority).ToList();
             return result;
         }
 
@@ -89,6 +97,7 @@ namespace ScanPilotes.Services
             }
             for (int p = 0; p <= 100; p += 20)
             {
+                item.Progress = p / 100.0;
                 status(item.Reinstall ? L.F("Réinstallation… {0} %", p) : L.F("Installation… {0} %", p));
                 Thread.Sleep(450);
             }

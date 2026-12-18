@@ -23,6 +23,21 @@ namespace ScanPilotes.Services
             set { SetBool("PointDeRestauration", value); }
         }
 
+        /// <summary>
+        /// Date du dernier point de restauration vu par Scan Pilotes (null : aucun). Notée pendant l'installation,
+        /// car Windows ne laisse lire la liste qu'à un administrateur.
+        /// </summary>
+        public static DateTime? LastRestorePoint
+        {
+            get
+            {
+                DateTime d;
+                return DateTime.TryParseExact(GetString("DernierPointDeRestauration"), "s", System.Globalization.CultureInfo.InvariantCulture,
+                                              System.Globalization.DateTimeStyles.None, out d) ? d : (DateTime?)null;
+            }
+            set { SetString("DernierPointDeRestauration", value.HasValue ? value.Value.ToString("s") : ""); }
+        }
+
         /// <summary>Demander au Microsoft Store de mettre ses applis à jour après l'installation (oui par défaut).</summary>
         public static bool StoreApps
         {
@@ -42,6 +57,20 @@ namespace ScanPilotes.Services
         {
             get { return GetBool("ConseilDemarrage", true); }
             set { SetBool("ConseilDemarrage", value); }
+        }
+
+        /// <summary>Signaler une batterie usée (oui par défaut ; « Ne plus me le rappeler » le coupe).</summary>
+        public static bool BatteryAdvice
+        {
+            get { return GetBool("ConseilBatterie", true); }
+            set { SetBool("ConseilBatterie", value); }
+        }
+
+        /// <summary>Rappeler qu'un PC incompatible avec Windows 11 reste sur Windows 10 (oui par défaut).</summary>
+        public static bool Windows10Advice
+        {
+            get { return GetBool("ConseilWindows10", true); }
+            set { SetBool("ConseilWindows10", value); }
         }
 
         /// <summary>Utiliser la couleur d'accentuation de Windows pour les boutons et les liens (oui par défaut).</summary>

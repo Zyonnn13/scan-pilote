@@ -46,6 +46,12 @@ namespace ScanPilotes.Scanners
                 items.Add(Problem(L.T("Les mises à jour automatiques de Windows sont coupées"),
                     L.T("Windows n’installe plus les correctifs de sécurité tout seul. Scan Pilotes le fera, mais seulement quand vous le lancerez."),
                     L.T("Ouvrir Windows Update"), "ms-settings:windowsupdate-options", L.T("Mises à jour auto"), L.T("Coupées")));
+            if (items.Count == 0 && avs != null)
+            {
+                UpdateItem good = UpdateItem.Tip(L.T("Sécurité"), L.T("Antivirus et pare-feu actifs"), null, null);
+                good.Good = L.T("Antivirus et pare-feu actifs");
+                items.Add(good);
+            }
             return items;
         }
 
@@ -55,7 +61,7 @@ namespace ScanPilotes.Scanners
             item.Security = true;
             item.ShortTitle = shortTitle;
             item.ShortText = shortText;
-            item.ShortAction = "Ouvrir";
+            item.ShortAction = L.T("Ouvrir");
             return item;
         }
 

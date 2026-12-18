@@ -43,6 +43,10 @@ static class Tests
         ReminderTask();
         Signature();
         Job();
+        Plan();
+        Checkup();
+        RealRun();
+        Skip();
         Amd();
         UninstallEntry();
         NewChecks();
@@ -175,6 +179,49 @@ static class Tests
         Equal(1, st.Apps, "état : les applis installées ne comptent plus");
         Equal(89, st.Score, "état : note après installation");
 
+        // Une vérification ratée ne doit jamais passer pour « à jour »
+        Equal(89, PcState.From(new ScanResult()).Score, "rien vérifié : jamais une note verte");
+        Equal(100, PcState.From(new ScanResult { WindowsChecked = true, AppsChecked = true }).Score, "tout vérifié, rien à faire : 100");
+        PcState offline = PcState.From(new ScanResult { AppsChecked = true });
+        Check(!offline.Complete, "Windows Update non vérifié : état incomplet");
+        offline.KeepUnchecked(new PcState { Windows = 2, Drivers = 1, Apps = 4 });
+        Equal(3, offline.Updates, "hors connexion : les mises à jour déjà trouvées restent, sauf ce qui a été vérifié");
+        Check(TrayApp.NeedsCheck(offline, offline.Date), "vérification incomplète : à refaire");
+
+        // BIOS
+        Check(WindowsUpdateScanner.IsFirmware("Dell Inc. - Firmware - 1.2.3", null), "BIOS reconnu par le titre");
+        Check(WindowsUpdateScanner.IsFirmware("Lenovo Ltd. - 1.0", "Firmware"), "BIOS reconnu par la classe");
+        Check(!WindowsUpdateScanner.IsFirmware("Intel Corporation - Display - 31.0.101.5186", "Display"), "pilote ordinaire : pas un BIOS");
+
+        // Une seule fenêtre / installation
+        string name = @"Local\ScanPilotes-test-" + Guid.NewGuid().ToString("N");
+        System.Threading.Mutex first;
+        Check(SingleInstance.Take(name, TimeSpan.Zero, out first), "première fenêtre : place libre");
+        bool second = true;
+        var t = new System.Threading.Thread(() => { System.Threading.Mutex m; second = SingleInstance.Take(name, TimeSpan.Zero, out m); });
+        t.Start();
+        t.Join();
+        Check(!second, "deuxième fenêtre : place prise");
+        SingleInstance.Release(first);
+        t = new System.Threading.Thread(() => { System.Threading.Mutex m; second = SingleInstance.Take(name, TimeSpan.Zero, out m); SingleInstance.Release(m); });
+        t.Start();
+        t.Join();
+        Check(second, "première fenêtre fermée : place libre");
+
+        // Mise à jour de l'app : l'ancien exe revient si le remplacement échoue
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "scanpilotes-test-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(dir);
+        string exeFile = System.IO.Path.Combine(dir, "a.exe"), newFile = exeFile + ".nouveau", oldFile = exeFile + ".ancien";
+        System.IO.File.WriteAllText(exeFile, "v1");
+        bool failed = false;
+        try { AppUpdate.Replace(exeFile, newFile, oldFile); }   // le fichier téléchargé n'existe pas
+        catch (System.IO.IOException) { failed = true; }
+        Check(failed && System.IO.File.Exists(exeFile) && System.IO.File.ReadAllText(exeFile) == "v1", "remplacement raté : l'ancienne version est remise");
+        System.IO.File.WriteAllText(newFile, "v2");
+        AppUpdate.Replace(exeFile, newFile, oldFile);
+        Equal("v2", System.IO.File.ReadAllText(exeFile), "remplacement réussi : nouvelle version en place");
+        System.IO.Directory.Delete(dir, true);
+
         // Palette d'accentuation bleue par défaut de Windows 11
         byte[] blue = Palette(0x99EBFF, 0x4CC2FF, 0x0091F8, 0x0078D4, 0x0067C0, 0x003E92, 0x001A68, 0xF7630C);
         Color[] light = Theme.AccentColors(blue, false, Color.FromArgb(0xF3, 0xF3, 0xF3), Color.White);
@@ -235,7 +282,7 @@ static class Tests
               "rapport : un nom court n'abîme pas les autres mots");
         Check(Report.Anonymize("Max", "Max", null, "") == "[utilisateur]" && Report.Anonymize(null, "x", null) == "",
               "rapport : cas limites");
-        string issue = MainForm.IssueUrl("1.7.0");
+        string issue = ScanPilotes.Wpf.MainWindow.IssueUrl("1.7.0");
         Check(issue.StartsWith("https://github.com/" + AppUpdate.GitHubRepo + "/issues/new?title=") && issue.Length < 2000 && !issue.Contains(" "),
               "signalement : adresse GitHub courte et propre");
 
@@ -261,7 +308,7 @@ static class Tests
         Check(wfTodo.Category == Category.Manual && wfTodo.Link == "ms-settings:windowsupdate", "échecs Windows Update : renvoi vers Windows Update");
 
         Check(TrayApp.NeedsCheck(null, now) && TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-30) }, now)
-              && !TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-3) }, now), "icône : vérification une fois par jour");
+              && !TrayApp.NeedsCheck(new PcState { Date = now.AddHours(-3), WindowsChecked = true, AppsChecked = true }, now), "icône : vérification une fois par jour");
     }
 
     static byte[] Palette(params int[] colors)
@@ -293,9 +340,9 @@ static class Tests
         Equal("Bureau, Documents et Images", HealthScanner.JoinFrench(new List<string> { "Bureau", "Documents", "Images" }), "liste en français");
         Equal("Images", HealthScanner.JoinFrench(new List<string> { "Images" }), "liste d'un seul mot");
 
-        Check(!HealthScanner.IsDisabledFlag(new byte[] { 2, 0, 0 }), "démarrage : 02 = activé");
-        Check(HealthScanner.IsDisabledFlag(new byte[] { 3, 0, 0 }), "démarrage : 03 = désactivé");
-        Check(!HealthScanner.IsDisabledFlag(null), "démarrage : sans réglage = activé");
+        Check(!StartupApps.IsDisabledFlag(new byte[] { 2, 0, 0 }), "démarrage : 02 = activé");
+        Check(StartupApps.IsDisabledFlag(new byte[] { 3, 0, 0 }), "démarrage : 03 = désactivé");
+        Check(!StartupApps.IsDisabledFlag(null), "démarrage : sans réglage = activé");
 
         Equal("Correctif de sécurité de novembre 2026", History.Readable("2026-11 Correctif de sécurité (KB5132061) (26300.9974)"), "historique : correctif mensuel");
         Equal("Mise à jour cumulative de Windows 11 Version 24H2 d’octobre 2026",
@@ -608,6 +655,142 @@ static class Tests
         Equal(scan.System.BiosDate, back.System.BiosDate, "relance admin : date du BIOS");
         Equal("TUF Gaming", back.System.Model, "relance admin : modèle");
         Check(back.WindowsChecked && !back.AppsChecked, "relance admin : étapes vérifiées");
+    }
+
+    /// <summary>Défauts vus pendant un vrai essai : fausses mises à jour, échecs répétés, disque, tailles, applis manuelles.</summary>
+    static void RealRun()
+    {
+        const long Go = 1024L * 1024 * 1024;
+        Func<string, string, UpdateItem> app = (id, v) => new UpdateItem { Source = Source.Winget, Category = Category.App, Title = id, WingetId = id, NewVersion = v };
+        var memory = new List<AppMemory.Entry>
+        {
+            new AppMemory.Entry { Id = "RARLab.WinRAR", Version = "7.23", UpToDate = true },
+            new AppMemory.Entry { Id = "Unity.Unity", Version = "6", Failures = 2, Bytes = 4 * Go },
+            new AppMemory.Entry { Id = "Docker.DockerDesktop", Version = "1", UpToDate = true, Failures = 0 },
+        };
+        List<UpdateItem> found = AppMemory.Apply(new List<UpdateItem> { app("RARLab.WinRAR", "7.23"), app("unity.unity", "6"), app("Docker.DockerDesktop", "2"), app("Microsoft.Edge", "9"), app("Neuf.Neuf", "1") }, memory);
+        Equal("unity.unity,Docker.DockerDesktop,Neuf.Neuf", string.Join(",", found.Select(i => i.WingetId)), "mémoire : fausse mise à jour et Edge retirés, nouvelle version reproposée");
+        Check(!found[0].Selected && found[0].Warning != null && found[0].Bytes == 4 * Go, "mémoire : 2 échecs, plus cochée d'office");
+        Check(found[1].Selected && found[2].Selected, "mémoire : les autres restent cochées");
+        AppMemory.Entry back = AppMemory.Parse(AppMemory.Format(memory[1]));
+        Check(back.Id == "Unity.Unity" && back.Failures == 2 && back.Bytes == 4 * Go && !back.UpToDate, "mémoire : enregistrer et relire");
+        Check(AppMemory.Parse("a\"b\t1\t0\t0\t0") == null && AppMemory.Parse("x") == null && AppMemory.Parse(null) == null, "mémoire : valeur abîmée refusée");
+        Check(WingetInstaller.IsPassing(0x8A150101) && WingetInstaller.IsPassing(0x8A150107) && !WingetInstaller.IsPassing(0x8A150006), "échec passager ou vrai échec");
+
+        Check(WingetInstaller.IsDownloadOf("Unity.Unity.6000.6000.7.1f1", "Unity.Unity.6000") && !WingetInstaller.IsDownloadOf("VideoLAN.VLC.Nightly.4", "VideoLAN.VLC")
+              && !WingetInstaller.IsDownloadOf("VideoLAN.VLC", "VideoLAN.VLC") && !WingetInstaller.IsDownloadOf("cache", "a"), "ménage : seulement le dossier de cette appli");
+        UpdateItem unity = app("Unity.Unity", "6");
+        Check(InstallPlan.Fits(unity, 2 * Go), "place : taille inconnue, une moyenne");
+        unity.Bytes = 4 * Go;
+        Check(!InstallPlan.Fits(unity, 8 * Go) && InstallPlan.Fits(unity, 13 * Go) && InstallPlan.Fits(unity, -1), "place : vérifiée avant chaque installation");
+        InstallPlan plan = InstallPlan.For(new[] { unity, app("A.A", "1") }, 100 * Go);
+        Check(plan.Huge.Count == 1 && plan.Bytes > 4 * Go, "estimation : gros téléchargement signalé");
+
+        string hash = new string('a', 64);
+        Equal("https://x.org/vlc.msi", AppSizes.InstallerUrl("Page : https://videolan.org\nProgramme d'installation :\n  URL du programme : https://x.org/vlc.msi\r\n  SHA256 : " + hash + "\n  Aide : https://z"), "taille : adresse du fichier, en français");
+        Equal("https://x.org/a.exe", AppSizes.InstallerUrl("Homepage: https://h\n  Installer Url: https://x.org/a.exe\n  Installer SHA256: " + hash), "taille : adresse du fichier, en anglais");
+        Equal(null, AppSizes.InstallerUrl("rien"), "taille : pas d'adresse");
+
+        var scan = new ScanResult { WindowsChecked = true, AppsChecked = true };
+        for (int i = 0; i < 5; i++) scan.Items.Add(ManualApps.Todo(new ManualApps.Entry { Id = "A.B" + i, Title = "App" + i, Code = ManualApps.UpgradeNotSupported }));
+        Equal(1, scan.Points.Count, "5 applis à mettre à jour soi-même : un seul point");
+        Equal(95, PcState.From(scan).Score, "note : elles ne comptent qu'une fois");
+        Equal(5, scan.Todos.Count, "le détail les montre toutes");
+    }
+
+    /// <summary>Bilan 2.0 : démarrage, batterie, Windows 11.</summary>
+    static void Checkup()
+    {
+        // Démarrage
+        Equal(@"C:\Program Files\App\app.exe", StartupApps.ExePath("\"C:\\Program Files\\App\\app.exe\" -silent"), "démarrage : chemin entre guillemets");
+        Equal(@"C:\Riot Games\Riot Client\Riot.exe", StartupApps.ExePath(@"C:\Riot Games\Riot Client\Riot.exe --background"), "démarrage : chemin avec espaces sans guillemets");
+        Equal(null, StartupApps.ExePath("  "), "démarrage : commande vide");
+        Equal("Discord", StartupApps.FriendlyName("Discord", "\"C:\\x\\Update.exe\" --processStart Discord.exe", "Update"), "démarrage : nom (Squirrel)");
+        Equal("CurseForge", StartupApps.FriendlyName("electron.app.CurseForge", "x", "Launcher"), "démarrage : nom du registre nettoyé");
+        Equal("EA app", StartupApps.FriendlyName("EADM", "x", "EALauncher"), "démarrage : nom connu");
+        Equal("Microsoft Edge", StartupApps.FriendlyName("MicrosoftEdgeAutoLaunch_5F3", "x", null), "démarrage : Edge");
+        string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        Check(StartupApps.IsProtected("SecurityHealth", win + @"\system32\SecurityHealthSystray.exe", "Microsoft Corporation"), "démarrage : Windows protégé");
+        Check(StartupApps.IsProtected("AvastUI", @"C:\x\a.exe", "AVAST Software") && StartupApps.IsProtected("Rtk", @"C:\x\r.exe", "Realtek Semiconductor"), "démarrage : antivirus et pilotes protégés");
+        Check(StartupApps.IsProtected("Riot Vanguard", @"C:\x\vgtray.exe", "Riot Games, Inc."), "démarrage : anti-triche protégé");
+        Check(!StartupApps.IsProtected("Steam", @"C:\x\steam.exe", "Valve Corporation"), "démarrage : Steam peut être coupé");
+        Check(StartupApps.Advice("OneDrive").Length > 0 && StartupApps.Advice("Truc inconnu") == "", "démarrage : pas de conseil inventé");
+        Check(StartupApps.IsDisabledFlag(StartupApps.Flag(false, DateTime.UtcNow)) && !StartupApps.IsDisabledFlag(StartupApps.Flag(true, DateTime.UtcNow)), "démarrage : couper, remettre");
+        Equal(12, StartupApps.Flag(false, DateTime.UtcNow).Length, "démarrage : valeur de 12 octets comme Windows");
+        var sent = new[] { new StartupApp { Place = "PCRun", Key = "Corsair é\" x", On = false }, new StartupApp { Place = "MoiRun", Key = "Steam", On = false } };
+        List<StartupApp> got = StartupApps.Decode(StartupApps.Encode(sent));
+        Check(got.Count == 1 && got[0].Key == "Corsair é\" x" && !got[0].On, "démarrage : l'administrateur ne touche qu'aux programmes de tout le PC");
+
+        // Batterie
+        Equal(86, BatteryScanner.Parse("<BatteryReport xmlns=\"http://x\"><Batteries><Battery><DesignCapacity>90006</DesignCapacity><FullChargeCapacity>77238</FullChargeCapacity></Battery></Batteries></BatteryReport>"), "batterie : usure");
+        Equal((int?)null, BatteryScanner.Parse("<BatteryReport><Batteries/></BatteryReport>"), "batterie : PC fixe");
+        Equal((int?)null, BatteryScanner.Parse("<R><Battery><DesignCapacity>0</DesignCapacity><FullChargeCapacity>5</FullChargeCapacity></Battery></R>"), "batterie : valeur absurde");
+        Equal(100, BatteryScanner.Parse("<R><Battery><DesignCapacity>50</DesignCapacity><FullChargeCapacity>52</FullChargeCapacity></Battery></R>"), "batterie : neuve");
+        Check(BatteryScanner.Meaning(62) != BatteryScanner.Meaning(50) && BatteryScanner.Meaning(50) != BatteryScanner.Meaning(40), "batterie : phrase selon l'usure");
+
+        // Windows 11
+        Func<string, string, KeyValuePair<string, string[]>> seen = (v, why) => new KeyValuePair<string, string[]>(v, new[] { why });
+        Equal(Windows11Scanner.Answer.Yes, Windows11Scanner.From(new List<KeyValuePair<string, string[]>> { seen("Green", "None"), seen("Red", "Tpm") }).Answer, "Windows 11 : compatible");
+        Equal(Windows11Scanner.Answer.Unknown, Windows11Scanner.From(new List<KeyValuePair<string, string[]>>()).Answer, "Windows 11 : inconnu, on ne devine pas");
+        var tpm = Windows11Scanner.From(new List<KeyValuePair<string, string[]>> { seen("Red", "Tpm") });
+        Check(tpm.Answer == Windows11Scanner.Answer.No && tpm.MaybeFixable && tpm.Reasons.Count == 1, "Windows 11 : TPM, peut-être un réglage");
+        var cpu = Windows11Scanner.From(new List<KeyValuePair<string, string[]>> { seen("Red", "CpuFms"), seen("Red", "Tpm") });
+        Check(!cpu.MaybeFixable && cpu.Reasons.Count == 2, "Windows 11 : processeur trop ancien");
+        Check(Windows11Scanner.IsWindows10("21H1") && !Windows11Scanner.IsWindows10("GE24H2") && !Windows11Scanner.IsWindows10("NI22H2"), "Windows 11 : versions");
+
+        // Note
+        var worn = new ScanResult { WindowsChecked = true, AppsChecked = true };
+        worn.Items.Add(new UpdateItem { Category = Category.Manual, Action = ActionKind.Battery, Unfixable = true });
+        Equal(100, PcState.From(worn).Score, "note : une batterie usée n'enlève pas de points");
+    }
+
+    static void Plan()
+    {
+        const long Go = 1024L * 1024 * 1024;
+        var win = new UpdateItem { Category = Category.Windows, Title = "KB1", Bytes = Go };
+        var app = new UpdateItem { Category = Category.App, Title = "VLC" };
+        InstallPlan plan = InstallPlan.For(new[] { win, app }, 100 * Go);
+        Equal(2, plan.Count, "estimation : nombre");
+        Check(plan.Bytes > Go && plan.Bytes < 2 * Go, "estimation : taille");
+        Check(plan.MinMinutes >= 1 && plan.MaxMinutes > plan.MinMinutes, "estimation : durée");
+        Check(plan.EnoughSpace && !InstallPlan.For(new[] { win }, 2 * Go).EnoughSpace, "estimation : place sur le disque");
+        Check(InstallPlan.For(new[] { win }, -1).EnoughSpace, "estimation : place inconnue, pas d'alerte");
+        var defender = new UpdateItem { Category = Category.Windows, Title = "Antivirus Microsoft Defender" };
+        Check(InstallPlan.For(new[] { defender }, -1).MaxMinutes <= 5, "estimation : Defender est rapide");
+        Equal(0L, WindowsUpdateScanner.DownloadSize(0, 80 * Go), "taille absurde de Windows Update ignorée");
+        Equal(Go, WindowsUpdateScanner.DownloadSize(0, Go), "taille de Windows Update");
+        Check(RestoreHelp.IsOff(1, 1) && RestoreHelp.IsOff(null, 0) && !RestoreHelp.IsOff(null, 1) && !RestoreHelp.IsOff(null, null), "protection du système");
+
+        var items = new[] { new UpdateItem { State = ItemState.Done }, new UpdateItem { State = ItemState.Running, Progress = 0.5 },
+                            new UpdateItem { Progress = 1 }, new UpdateItem { State = ItemState.Failed } };
+        Equal(0.625, InstallSequence.Progress(items), "jauge : pourcentage réel");
+
+        var json = new System.Web.Script.Serialization.JavaScriptSerializer();
+        var data = json.Deserialize<InstallJob.Data>(InstallJob.Serialize(new ScanResult(), Point.Empty, false, new InstallChoices { RestorePoint = false, PowerOff = true }));
+        Check(!data.Choices.RestorePoint && data.Choices.PowerOff, "relance admin : choix d'avant l'installation");
+    }
+
+    /// <summary>« Passer à la suivante » : l'installation bloquée est laissée, la suivante se fait, et l'ancienne ne change plus rien.</summary>
+    static void Skip()
+    {
+        bool was = Demo.Enabled;
+        Demo.Enabled = true;
+        try
+        {
+            var stuck = new UpdateItem { Source = Source.Winget, Category = Category.App, Title = "Bloquée", WingetId = "A.A" };
+            var next = new UpdateItem { Source = Source.Winget, Category = Category.App, Title = "Suivante", WingetId = "B.B" };
+            var pause = new InstallPause();
+            bool asked = false;
+            InstallSummary s = InstallEngine.Run(new List<UpdateItem> { stuck, next }, i =>
+            {
+                if (i == stuck && i.Progress > 0 && !asked) { asked = true; pause.SkipCurrent(); }
+            }, pause);
+            Equal(ItemState.Failed, stuck.State, "passer à la suivante : celle bloquée est comptée en échec");
+            Equal(ItemState.Done, next.State, "passer à la suivante : la suivante s'installe");
+            Equal(L.T("N’avançait plus : elle se termine peut-être toute seule, on est passé à la suite."), stuck.StateText, "passer à la suivante : l'ancienne ne change plus rien");
+            Check(s.LeftRunning && s.Failed == 1 && s.Succeeded == 1, "passer à la suivante : bilan");
+        }
+        finally { Demo.Enabled = was; }
     }
 
     static void Amd()

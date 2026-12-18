@@ -74,6 +74,9 @@ namespace ScanPilotes
                 return (args[modeIndex + 1] == "oui" ? AutoMode.Enable() : AutoMode.Disable()) ? 0 : 1;
             }
 
+            int startupIndex = Array.IndexOf(args, StartupApps.ArgSet);
+            if (startupIndex >= 0 && startupIndex + 1 < args.Length) return IsAdmin ? StartupApps.RunSet(args[startupIndex + 1]) : 1;
+
             int installIndex = Array.IndexOf(args, "--installer");
             if (installIndex >= 0 && installIndex + 2 < args.Length)
                 return RunInstallTest(args[installIndex + 1], args[installIndex + 2]);
@@ -106,15 +109,18 @@ namespace ScanPilotes
             Theme.Init(dark, null, null, Settings.WindowsAccent);
             Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
                       + (Demo.Enabled ? " — mode démo" : ""));
+            Wpf.MainWindow.Init();
             if (Demo.Enabled)
             {
-                Application.Run(new MainForm(args.Contains("--analyser")));
+                Wpf.MainWindow.Run(new Wpf.MainWindow(args.Contains("--analyser")));
                 return 0;
             }
             if (job != null && IsAdmin)
             {
+                // (On attend que la fenêtre qui nous a lancés se ferme.)
+                SingleInstance.TakeWindow(true);
                 // Relance pour installer : pas d'écran de lancement, l'installation démarre tout de suite.
-                Application.Run(new MainForm(job.Scan, new Point(job.Left, job.Top)));
+                Wpf.MainWindow.Run(new Wpf.MainWindow(job.Scan, new Point(job.Left, job.Top), job.Choices));
                 return 0;
             }
             if (args.Contains(Installation.ArgUninstall)) return RunUninstall(args.Contains("--silencieux"));
@@ -143,13 +149,24 @@ namespace ScanPilotes
                     }
                 }
                 // « Utiliser sans installer » : on continue avec ce fichier.
-                Application.Run(new MainForm(args.Contains("--analyser")));
+                if (!OnlyWindow(args)) return 0;
+                Wpf.MainWindow.Run(new Wpf.MainWindow(args.Contains("--analyser")));
                 return 0;
             }
 
+            if (!OnlyWindow(args)) return 0;
             ShowSplash(args);
-            Application.Run(new MainForm(args.Contains("--analyser")));
+            Wpf.MainWindow.Run(new Wpf.MainWindow(args.Contains("--analyser")));
             return 0;
+        }
+
+        /// <summary>Vrai si Scan Pilotes n'est pas déjà ouvert ; sinon, montre la fenêtre ouverte.</summary>
+        static bool OnlyWindow(string[] args)
+        {
+            if (SingleInstance.TakeWindow(args.Contains(SingleInstance.ArgReplace))) return true;
+            Log.Write("Scan Pilotes est déjà ouvert : sa fenêtre passe devant");
+            SingleInstance.ShowOther();
+            return false;
         }
 
         static void ShowSplash(string[] args)
@@ -164,7 +181,7 @@ namespace ScanPilotes
         /// <summary>Ouvre la version installée avec les options d'affichage reçues.</summary>
         static void StartInstalled(string[] args)
         {
-            string pass = string.Join(" ", args.Where(a => DisplayArgs.Contains(a) || a == "--analyser" || a == "--sans-lancement"));
+            string pass = string.Join(" ", args.Where(a => DisplayArgs.Contains(a) || a == "--analyser" || a == SingleInstance.ArgReplace || a == "--sans-lancement"));
             try { Process.Start(Installation.InstalledExe, pass); }
             catch (Exception ex) { Log.Error("ouverture de la version installée", ex); }
         }
@@ -236,12 +253,12 @@ namespace ScanPilotes
         /// Relance l'app en administrateur pour installer le résultat de cette analyse.
         /// Faux si l'utilisateur a refusé (ou si Windows n'a pas pu la relancer).
         /// </summary>
-        public static bool RelaunchElevatedToInstall(ScanResult scan, Point location)
+        public static bool RelaunchElevatedToInstall(ScanResult scan, Point location, InstallChoices choices)
         {
             string job = null;
             try
             {
-                job = InstallJob.Save(scan, location, Theme.Dark);
+                job = InstallJob.Save(scan, location, Theme.Dark, choices);
                 var psi = new ProcessStartInfo(Application.ExecutablePath, ArgInstallJob + " \"" + job + "\"");
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
@@ -265,10 +282,10 @@ namespace ScanPilotes
             ScanResult result = ScanEngine.Run(null);
             PcState.Save(result);
             int updates = result.AutoItems.Count;
-            int todos = result.Todos.Count;
+            int todos = result.Points.Count;
             if (updates + todos == 0)
             {
-                Log.Write("Rappel : rien à signaler");
+                Log.Write(result.CheckErrors.Count > 0 ? "Rappel : vérification incomplète" : "Rappel : rien à signaler");
                 return 0;
             }
             // Pas de notification en plein jeu : on attend qu'il se termine (2 heures au plus).
@@ -321,10 +338,15 @@ namespace ScanPilotes
                 return 0;
 
             ScanResult result = ScanEngine.Run(null);
-            var sequence = new InstallSequence(result.AutoItems, Settings.RestorePoint, Settings.StoreApps);
+            var sequence = new InstallSequence(result.AutoItems.Where(i => i.Selected), Settings.RestorePoint, Settings.StoreApps);
             List<UpdateItem> items = sequence.Items;
-            int todos = result.Todos.Count;
+            int todos = result.Points.Count;
             InstallSummary summary = new InstallSummary();
+            if (items.Count > 0 && SingleInstance.IsInstalling())
+            {
+                Log.Write("Mode automatique : une installation est déjà en cours, rien à faire");
+                return 0;
+            }
             if (items.Count > 0) summary = sequence.Run(i => { }, null, true);   // sans toucher aux applis ouvertes
             PcState.Save(result);
             Log.Write(string.Format("Mode automatique : fin — {0} installée(s), {1} échec(s), {2} ouverte(s) laissée(s) de côté, redémarrage {3}, {4} à faire",
@@ -342,7 +364,8 @@ namespace ScanPilotes
             if (summary.RebootRequired) text = L.T("Redémarrez votre PC pour terminer.");
             else if (summary.Failed > 0) { text = L.Plural(summary.Failed, "n’a pas pu s’installer.", "n’ont pas pu s’installer.") + " " + L.T("Cliquez pour voir."); kind = ToolTipIcon.Warning; }
             else if (summary.Skipped > 0) text = L.T("Elles seront mises à jour la prochaine fois. Cliquez pour le faire maintenant.");
-            else if (todos > 0) text = L.T("Il reste des choses à faire vous-même. Cliquez pour voir.");
+            else if (todos > 0 || result.AutoItems.Any(i => !i.Selected)) text = L.T("Il reste des choses à faire vous-même. Cliquez pour voir.");
+            else if (result.CheckErrors.Count > 0) text = L.T("Certaines vérifications n’ont pas pu se faire.");
             else text = L.T("Votre PC est à jour.");
 
             // Le clic ouvre l'app installée sans les droits administrateur (via l'Explorateur).

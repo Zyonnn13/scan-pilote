@@ -1,17 +1,26 @@
-# Compile Scan Pilotes et lance les tests à chaque envoi de code sur GitHub.
-# L'exe compilé ici n'est PAS signé (la clé privée reste sur ton PC) : pour publier une version,
-# utilise tools\publish.ps1 sur ton PC et joins l'exe et le .sig à la release.
+# Compile Scan Pilotes et lance les tests sur chaque pull request, et à chaque changement de main.
+# L'exe compilé ici n'est PAS signé (la clé privée reste sur le PC de l'auteur) : pour publier une version,
+# utiliser tools\publish.ps1 et joindre l'exe et le .sig à la release.
 name: Compilation et tests
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+# Le strict nécessaire : lire le code. (Une pull request vient peut-être d'un inconnu.)
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      # Versions figées : personne ne peut changer ces actions sous nos pieds.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Compiler
         shell: powershell
@@ -22,7 +31,7 @@ jobs:
         run: .\test.ps1
 
       - name: Garder l'exe compilé
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ScanPilotes-non-signe
           path: dist/ScanPilotes.exe

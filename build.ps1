@@ -14,6 +14,11 @@ $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 $out = Join-Path $dist 'ScanPilotes.exe'
 
+# WPF (fourni avec Windows, dans .NET Framework 4.8)
+$fw = Split-Path $csc
+$wpf = @('WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll', 'WPF\WindowsBase.dll', 'System.Xaml.dll', 'WPF\UIAutomationProvider.dll', 'WPF\UIAutomationTypes.dll') |
+    ForEach-Object { "/reference:$(Join-Path $fw $_)" }
+
 $sources = Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
 # Dessins du tutoriel affiché à la première ouverture (créés par tools\tutorial\tutoriel.ps1)
 $tuto = Get-ChildItem (Join-Path $root 'assets\tuto') -Filter *.png | ForEach-Object { "/resource:$($_.FullName),ScanPilotes.$($_.Name)" }
@@ -22,7 +27,7 @@ $tuto = Get-ChildItem (Join-Path $root 'assets\tuto') -Filter *.png | ForEach-Ob
     "/out:$out" "/win32manifest:$(Join-Path $root 'app.manifest')" "/win32icon:$icon" "/resource:$icon,ScanPilotes.app.ico" $tuto `
     /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll `
     /reference:System.Windows.Forms.dll /reference:System.Management.dll /reference:Microsoft.CSharp.dll `
-    /reference:System.Xml.dll /reference:System.Web.Extensions.dll `
+    /reference:System.Xml.dll /reference:System.Web.Extensions.dll $wpf `
     $sources
 
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }

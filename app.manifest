@@ -19,7 +19,7 @@
   </compatibility>
 
   <!-- Texte net sur les écrans agrandis à 125 %, 150 %…, y compris en passant d'un écran à l'autre
-       (l'app redessine elle-même ses écrans à la bonne taille : voir MainForm.WndProc). -->
+       (WPF redessine les écrans à la bonne taille tout seul). -->
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>

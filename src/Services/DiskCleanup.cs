@@ -82,8 +82,8 @@ namespace ScanPilotes.Services
 
         public static string FormatSize(long bytes)
         {
-            if (bytes >= 1024L * 1024 * 1024) return (bytes / (1024.0 * 1024 * 1024)).ToString("0.0") + " Go";
-            return Math.Max(0, bytes / (1024 * 1024)) + " Mo";
+            if (bytes >= 1024L * 1024 * 1024) return (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", L.Culture) + (L.English ? " GB" : " Go");
+            return Math.Max(0, bytes / (1024 * 1024)) + (L.English ? " MB" : " Mo");
         }
     }
 }
