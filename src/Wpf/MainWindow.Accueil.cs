@@ -42,6 +42,11 @@ namespace ScanPilotes.Wpf
                 return;
             }
             PcState last = PcState.Load();
+            if (last == null)
+            {
+                ShowFirstHome();
+                return;
+            }
             var body = new List<Control>();
             if (WhatsNew.ShouldShow())
                 body.Add(new WhatsNewBanner(WhatsNew.Title, WhatsNew.Lines, () =>
@@ -52,7 +57,7 @@ namespace ScanPilotes.Wpf
             body.Add(Gap(HomeHero(last), body.Count > 0 ? 16 : 0));
 
             // Le grand bouton, juste sous l'état du PC.
-            var start = new RoundButton(L.T(last != null ? "Vérifier mon PC" : "Analyser mon PC"), ButtonKind.Big);
+            var start = new RoundButton(L.T("Vérifier mon PC"), ButtonKind.Big);
             start.Click += delegate { StartScan(); };
             body.Add(Gap(start, 22));
             body.Add(Gap(new LinkButton(L.T("Comment ça marche ?"), () => ShowTutorial(0), false), 8));
@@ -65,21 +70,60 @@ namespace ScanPilotes.Wpf
             ActiveControl = start;
         }
 
-        /// <summary>
-        /// Bandeau de l'accueil : la note du PC en grand et ce qu'il reste à faire (vert ou orange),
-        /// ou, avant la première analyse, une invitation (bleu).
-        /// </summary>
+        /// <summary>Premier accueil : une question, un bouton, et ce qui sera vérifié.</summary>
+        void ShowFirstHome()
+        {
+            Nav(0, new LinkButton(L.T("Comment ça marche ?"), () => ShowTutorial(0), false),
+                   new LinkButton(L.T("Paramètres"), () => ShowSettings(ShowHome), false));
+            MoodColors blue = MoodColors.For(Mood.Busy);
+            var inside = new VBox();
+            inside.Add(new HeroArt(HeroArtKind.PcScan, blue.Accent, 96) { HorizontalAlignment = HorizontalAlignment.Center });
+            inside.Add(Gap(Txt(L.T("Votre PC va bien ?"), Theme.Title, blue.Title, true), 10));
+            TextBlock text = Txt(L.T("On regarde tout à votre place, et on vous dit simplement ce qu’il faut faire."), Theme.Intro, blue.Text, true);
+            text.MaxTextWidth = Theme.Px(400);
+            inside.Add(Gap(text, 6));
+            var start = new RoundButton(L.T("Vérifier mon PC"), ButtonKind.Big);
+            start.Click += delegate { StartScan(); };
+            inside.Add(Gap(start, 18));
+            inside.Add(Gap(Txt(L.T("1 à 3 minutes. Rien n’est installé sans votre accord."), Theme.Caption, blue.Text, true), 10));
+            var hero = new System.Windows.Controls.Border
+            {
+                CornerRadius = new CornerRadius(16), Padding = new Padding(Theme.Px(24), Theme.Px(26), Theme.Px(24), Theme.Px(24)),
+                Background = blue.Back1 == blue.Back2 ? (Brush)Theme.B(blue.Back1) : new LinearGradientBrush(blue.Back1, blue.Back2, new Point(0, 0), new Point(1, 0.6)),
+                Child = inside,
+            };
+            if (Theme.HighContrast) { hero.BorderBrush = Theme.B(Theme.Border); hero.BorderThickness = new Padding(1); }
+
+            var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Padding(-Theme.Px(5), 0, -Theme.Px(5), 0) };
+            tiles.Children.Add(FirstTile(OutlineIcon.Download, L.T("Mises à jour"), L.T("Windows, pilotes, applis")));
+            tiles.Children.Add(FirstTile(OutlineIcon.Shield, L.T("Sécurité"), L.T("Antivirus, sauvegarde")));
+            tiles.Children.Add(FirstTile(OutlineIcon.Battery, L.T("État du PC"), L.T("Disque, batterie, démarrage")));
+            SetScreen(null, new Padding(0), new Control[]
+            {
+                hero, Gap(tiles, 12),
+                _update == null ? null : Gap(new NoteRow(L.F("Une nouvelle version de Scan Pilotes est disponible ({0}).", _update.Version), L.T("Installer"), ApplyUpdate), 12),
+            }, Theme.Px(24), false, null);
+            ActiveControl = start;
+        }
+
+        static Control FirstTile(OutlineIcon icon, string title, string text)
+        {
+            var stack = new VBox();
+            GdiIcon i = GdiIcon.Outline(Theme.Px(22), icon, Theme.Link, 1.8f);
+            i.HorizontalAlignment = HorizontalAlignment.Left;
+            stack.Add(i);
+            stack.Add(Gap(Txt(title, Theme.ItemTitle, Theme.Text, false), 6));
+            stack.Add(Gap(Txt(text, Theme.Caption, Theme.TextSecondary, false), 2));
+            return new System.Windows.Controls.Border
+            {
+                CornerRadius = new CornerRadius(10), Background = Theme.B(Theme.Surface), BorderBrush = Theme.B(Theme.Border), BorderThickness = new Padding(1),
+                Padding = new Padding(Theme.Px(14), Theme.Px(12), Theme.Px(12), Theme.Px(12)), Margin = new Padding(Theme.Px(5), 0, Theme.Px(5), 0), Child = stack,
+            };
+        }
+
+        /// <summary>Bandeau de l'accueil : la note du PC en grand et ce qu'il reste à faire (vert ou orange).</summary>
         HeroBanner HomeHero(PcState last)
         {
-            if (last == null)
-            {
-                MoodColors blue = MoodColors.For(Mood.Busy);
-                return new HeroBanner(Mood.Busy, new HeroArt(HeroArtKind.PcScan, blue.Accent, 104),
-                    L.T("Votre PC est-il à jour ?"),
-                    L.T("Scan Pilotes vérifie Windows, les pilotes et vos applications, puis installe ce qui manque. Cela prend en général 1 à 3 minutes."),
-                    null, null);
-            }
-
             string title;
             if (last.Security > 0) title = L.Plural(last.Security, "problème de sécurité", "problèmes de sécurité");
             else if (last.Updates > 0) title = L.Plural(last.Updates, "mise à jour à faire", "mises à jour à faire");
@@ -270,7 +314,7 @@ namespace ScanPilotes.Wpf
             SetScreen(null, new Padding(0),
                 new Control[]
                 {
-                    new HeroBanner(Mood.Busy, new HeroArt(HeroArtKind.PcScan, blue.Accent, 104), L.T("Analyse en cours…"),
+                    new HeroBanner(Mood.Busy, new HeroArt(HeroArtKind.PcScan, blue.Accent, 104), L.T("Vérification en cours…"),
                                    L.T("Cela prend en général 1 à 3 minutes."), progress, null),
                     Gap(card, 18),
                 },

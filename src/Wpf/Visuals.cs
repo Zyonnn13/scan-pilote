@@ -884,7 +884,7 @@ namespace ScanPilotes.Wpf
             DockPanel.SetDock(title, Dock.Top);
             dock.Children.Add(title);
 
-            string[] names = { L.T("Analyse"), L.T("Résultat"), L.T("Installation"), L.T("Terminé") };
+            string[] names = { L.T("Vérification"), L.T("Bilan"), L.T("Réparation"), L.T("Terminé") };
             var steps = new Grid { Margin = new Thickness(-Theme.Px(6), Theme.Px(30), -Theme.Px(6), 0) };
             _highlight = new Border
             {

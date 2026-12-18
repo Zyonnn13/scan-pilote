@@ -719,119 +719,88 @@ namespace ScanPilotes.Wpf
         protected override AutomationPeer OnCreateAutomationPeer() { return new Peer(this, AutomationControlType.ListItem); }
     }
 
-    // ───────────────────────────── Tuiles du résultat ─────────────────────────────
+    // ───────────────────────────── Bilan ─────────────────────────────
 
-    class TileInfo
+    /// <summary>Un point « à régler » du bilan : icône orange (rouge pour la sécurité), titre, explication, bouton.</summary>
+    class CheckupRow : DockPanel
     {
-        public string Label;
-        public U.OutlineIcon Icon;
-        public int Count;
-        public bool Checked;
-        /// <summary>Compte des problèmes (rouge, « N problème(s) ») au lieu de choses à faire (orange).</summary>
-        public bool Problems;
-        /// <summary>Clic sur la tuile (ouvre la liste correspondante) ; null : pas cliquable.</summary>
-        public Action Click;
+        public CheckupRow(U.OutlineIcon icon, bool urgent, string title, string text, string button, Action action)
+        {
+            Margin = new Thickness(Theme.Px(14), Theme.Px(11), Theme.Px(14), Theme.Px(11));
+            GdiIcon i = GdiIcon.Outline(Theme.Px(22), icon, urgent ? Theme.RedText : Theme.OrangeText, 1.8f);
+            i.Margin = new Thickness(0, 0, Theme.Px(14), 0);
+            i.VerticalAlignment = VerticalAlignment.Center;
+            Children.Add(i);
+            if (button != null)
+            {
+                var b = new RoundButton(button, ButtonKind.Secondary) { Margin = new Thickness(Theme.Px(14), 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                b.Click += delegate { action(); };
+                AutomationProperties.SetName(b, button);
+                AutomationProperties.SetHelpText(b, title);
+                SetDock(b, Dock.Right);
+                Children.Add(b);
+            }
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            texts.Children.Add(TextBlock.Wrapped(title, Theme.ItemTitle, Theme.Text));
+            if (!string.IsNullOrEmpty(text))
+            {
+                WpfText t = TextBlock.Wrapped(text, Theme.Caption, Theme.TextSecondary);
+                t.Margin = new Thickness(0, Theme.Px(2), 0, 0);
+                texts.Children.Add(t);
+            }
+            Children.Add(texts);
+        }
     }
 
-    /// <summary>Les tuiles du résumé : Windows / Pilotes / Applications / Sécurité (cliquables : ouvrent la liste).</summary>
-    class TileRow : Grid
+    /// <summary>« Tout va bien » : la liste de ce qui a été vérifié et va bien, sur deux colonnes, avec une coche verte.</summary>
+    class GoodList : Border
     {
-        static string ValueText(TileInfo t)
+        public GoodList(IList<string> items)
         {
-            if (!t.Problems) return L.F("{0} à faire", t.Count);
-            return L.Plural(t.Count, "problème", "problèmes");
+            CornerRadius = new CornerRadius(8);
+            Background = Theme.B(Theme.Surface);
+            BorderBrush = Theme.B(Theme.Border);
+            BorderThickness = new Thickness(1);
+            Padding = new Thickness(Theme.Px(14), Theme.Px(8), Theme.Px(14), Theme.Px(8));
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+            foreach (string s in items)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, Theme.Px(5), Theme.Px(10), Theme.Px(5)) };
+                GdiIcon check = GdiIcon.Outline(Theme.Px(17), U.OutlineIcon.Check, Theme.GreenText, 2.6f);
+                check.Margin = new Thickness(0, 0, Theme.Px(8), 0);
+                check.VerticalAlignment = VerticalAlignment.Top;
+                row.Children.Add(check);
+                WpfText t = TextBlock.Wrapped(s, Theme.Body, Theme.Text);
+                t.VerticalAlignment = VerticalAlignment.Top;
+                row.Children.Add(t);
+                grid.Children.Add(row);
+            }
+            Child = grid;
+            AutomationProperties.SetName(this, L.T("Tout va bien") + " : " + string.Join(", ", items));
         }
 
-        public TileRow(params TileInfo[] tiles)
+        protected override AutomationPeer OnCreateAutomationPeer() { return new Peer(this, AutomationControlType.Group); }
+    }
+
+    /// <summary>Barre de batterie : la part qu'elle garde encore.</summary>
+    class BatteryBar : Border
+    {
+        public BatteryBar(int percent)
         {
-            for (int i = 0; i < tiles.Length; i++)
-            {
-                ColumnDefinitions.Add(new ColumnDefinition());
-                FrameworkElement tile = Tile(tiles[i]);
-                tile.Margin = new Thickness(i == 0 ? 0 : Theme.Px(4), 0, i == tiles.Length - 1 ? 0 : Theme.Px(4), 0);
-                SetColumn(tile, i);
-                Children.Add(tile);
-            }
+            Height = Theme.Px(28);
+            CornerRadius = new CornerRadius(8);
+            BorderBrush = Theme.B(Theme.Neutral);
+            BorderThickness = new Thickness(2);
+            Padding = new Thickness(3);
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(1, percent), GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, 100 - percent), GridUnitType.Star) });
+            grid.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = Theme.B(Theme.Orange) });
+            Child = grid;
+            AutomationProperties.SetName(this, L.F("{0} %", percent));
         }
 
-        static FrameworkElement Tile(TileInfo t)
-        {
-            double pad = Theme.Px(12);
-            var card = new Border
-            {
-                CornerRadius = new CornerRadius(8),
-                Background = Theme.B(Theme.Surface),
-                BorderBrush = Theme.B(Theme.Border),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(pad, pad, pad, Theme.Px(14)),
-                SnapsToDevicePixels = true,
-            };
-            var stack = new StackPanel();
-            var top = new DockPanel();
-            GdiIcon icon = GdiIcon.Outline(Theme.Px(20), t.Icon, Theme.TextSecondary, 1.8f);
-            icon.Margin = new Thickness(0, 0, Theme.Px(8), 0);
-            top.Children.Add(icon);
-            GdiIcon chevron = null;
-            if (t.Click != null)
-            {
-                chevron = new GdiIcon(Theme.Px(12), null);
-                DockPanel.SetDock(chevron, Dock.Right);
-                top.Children.Add(chevron);
-            }
-            top.Children.Add(TextBlock.Plain(t.Label, Theme.Caption, Theme.TextSecondary));
-            stack.Children.Add(top);
-
-            string value;
-            Color color;
-            U.StatusIcon status;
-            if (!t.Checked) { value = L.T("Non vérifié"); color = Theme.TextSecondary; status = U.StatusIcon.NotChecked; }
-            else if (t.Count == 0) { value = t.Problems ? "OK" : L.T("À jour"); color = Theme.GreenText; status = U.StatusIcon.Done; }
-            else if (t.Problems) { value = ValueText(t); color = Theme.RedText; status = U.StatusIcon.Failed; }
-            else { value = ValueText(t); color = Theme.OrangeText; status = U.StatusIcon.Todo; }
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, Theme.Px(10), 0, 0) };
-            GdiIcon badge = GdiIcon.Status(Theme.Px(16), status, true);
-            badge.Margin = new Thickness(0, 0, Theme.Px(6), 0);
-            badge.VerticalAlignment = VerticalAlignment.Center;
-            line.Children.Add(badge);
-            line.Children.Add(TextBlock.Plain(value, Theme.ButtonFont, color));
-            stack.Children.Add(line);
-            card.Child = stack;
-
-            string spoken = L.F("{0} : {1}", t.Label, !t.Checked ? L.T("non vérifié") : t.Count == 0 ? L.T(t.Problems ? "aucun problème" : "à jour") : ValueText(t));
-            if (t.Click == null)
-            {
-                AutomationProperties.SetName(card, spoken);
-                return card;
-            }
-            Action<bool> paint = hover =>
-            {
-                card.Background = Theme.B(hover ? Theme.SecondaryHover : Theme.Surface);
-                card.BorderBrush = Theme.B(hover ? Theme.SecondaryHoverBorder : Theme.Border);
-                Color c = hover ? Theme.Link : Theme.TextSecondary;
-                chevron.SetDrawing((g, r) => Chevron(g, r, c));
-            };
-            paint(false);
-            var button = new Button { Style = Theme.Style("Plain"), Content = card };
-            AutomationProperties.SetName(button, spoken + ". " + L.T("Voir la liste"));
-            Action click = t.Click;
-            button.Click += delegate { click(); };
-            button.MouseEnter += delegate { paint(true); };
-            button.MouseLeave += delegate { paint(false); };
-            return button;
-        }
-
-        /// <summary>Petite flèche « › » : la tuile s'ouvre.</summary>
-        static void Chevron(GdiGraphics g, GdiRect r, System.Windows.Media.Color color)
-        {
-            float a = r.Width * 0.3f, cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
-            using (var p = new System.Drawing.Pen(Theme.D(color), Math.Max(1.2f, r.Width * 0.12f)))
-            {
-                p.StartCap = System.Drawing.Drawing2D.LineCap.Round;
-                p.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-                g.DrawLines(p, new[] { new System.Drawing.PointF(cx - a / 2, cy - a), new System.Drawing.PointF(cx + a / 2, cy),
-                                       new System.Drawing.PointF(cx - a / 2, cy + a) });
-            }
-        }
+        protected override AutomationPeer OnCreateAutomationPeer() { return new Peer(this, AutomationControlType.ProgressBar); }
     }
 
     // ───────────────────────────── Tutoriel ─────────────────────────────

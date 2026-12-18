@@ -71,6 +71,22 @@ static class Preview
                     RestoreHelp.DemoProtectionOff = screen == "avant-off";
                     typeof(W.MainWindow).GetMethod("ShowBefore", F).Invoke(form, null);
                     break;
+                case "premier": typeof(W.MainWindow).GetMethod("ShowFirstHome", F).Invoke(form, null); break;
+                case "demarrage":
+                    ScanPilotes.Services.Demo.Enabled = true;
+                    typeof(W.MainWindow).GetMethod("ShowStartup", F, null, new[] { typeof(Action) }, null).Invoke(form, new object[] { (Action)delegate { } });
+                    break;
+                case "batterie":
+                    typeof(W.MainWindow).GetMethod("ShowBattery", F).Invoke(form, new object[] { (Action)delegate { }, 62 });
+                    break;
+                case "win11": case "win11-non": case "win11-inconnu":
+                {
+                    var answer = new Windows11Scanner.Result { Answer = screen == "win11" ? Windows11Scanner.Answer.Yes : screen == "win11-non" ? Windows11Scanner.Answer.No : Windows11Scanner.Answer.Unknown };
+                    if (screen == "win11-non") answer.Reasons.Add(L.T("le processeur est trop ancien"));
+                    Windows11Scanner.Forced = answer;
+                    typeof(W.MainWindow).GetMethod("ShowWindows11", F).Invoke(form, new object[] { (Action)delegate { } });
+                    break;
+                }
                 case "reglages":
                     typeof(W.MainWindow).GetMethod("ShowSettings", F).Invoke(form, new object[] { (Action)delegate { } });
                     break;
@@ -102,7 +118,7 @@ static class Preview
                     typeof(W.MainWindow).GetMethod("ShowResult", F).Invoke(form, null);
                     break;
                 case "detail":
-                    typeof(W.MainWindow).GetMethod("ShowDetail", F, null, new[] { typeof(Action) }, null).Invoke(form, new object[] { (Action)delegate { } });
+                    typeof(W.MainWindow).GetMethod("ShowDetail", F).Invoke(form, new object[] { (Action)delegate { } });
                     break;
                 default:
                     typeof(W.MainWindow).GetMethod("ShowResult", F).Invoke(form, null);

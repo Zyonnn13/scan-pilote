@@ -74,6 +74,9 @@ namespace ScanPilotes
                 return (args[modeIndex + 1] == "oui" ? AutoMode.Enable() : AutoMode.Disable()) ? 0 : 1;
             }
 
+            int startupIndex = Array.IndexOf(args, StartupApps.ArgSet);
+            if (startupIndex >= 0 && startupIndex + 1 < args.Length) return IsAdmin ? StartupApps.RunSet(args[startupIndex + 1]) : 1;
+
             int installIndex = Array.IndexOf(args, "--installer");
             if (installIndex >= 0 && installIndex + 2 < args.Length)
                 return RunInstallTest(args[installIndex + 1], args[installIndex + 2]);

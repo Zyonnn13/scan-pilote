@@ -25,13 +25,14 @@ Il faut Windows 10 ou 11, rien d'autre.
 
 1. Téléchargez `ScanPilotes.exe` sur la [page des versions](https://github.com/Zyonnn13/scan-pilote/releases/latest) et ouvrez-le.
 2. Windows affiche « Windows a protégé votre ordinateur », car l'app n'a pas de certificat d'éditeur : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Suivez l'installateur, puis cliquez sur **Analyser mon PC**.
+3. Suivez l'installateur, puis cliquez sur **Vérifier mon PC**.
 
 ## Ce que l'app fait
 
 - **Windows et pilotes** : les mises à jour officielles, par Windows Update.
 - **Applications** (Chrome, Discord, VLC…) : par winget, l'outil de Microsoft.
-- **Sécurité et santé** : antivirus, pare-feu, disques, sauvegarde, redémarrage en attente.
+- **Bilan de santé** : antivirus, pare-feu, disques, sauvegarde, batterie, passage à Windows 11.
+- **Démarrage** : couper en un clic les programmes qui se lancent avec le PC, sans rien supprimer.
 - **Prudence** : point de restauration avant d'installer, aucune installation coupée en route, pas de redémarrage surprise.
 - **Chaque semaine** : un rappel, ou l'installation toute seule si vous le voulez.
 

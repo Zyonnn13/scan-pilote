@@ -59,6 +59,20 @@ namespace ScanPilotes.Services
             set { SetBool("ConseilDemarrage", value); }
         }
 
+        /// <summary>Signaler une batterie usée (oui par défaut ; « Ne plus me le rappeler » le coupe).</summary>
+        public static bool BatteryAdvice
+        {
+            get { return GetBool("ConseilBatterie", true); }
+            set { SetBool("ConseilBatterie", value); }
+        }
+
+        /// <summary>Rappeler qu'un PC incompatible avec Windows 11 reste sur Windows 10 (oui par défaut).</summary>
+        public static bool Windows10Advice
+        {
+            get { return GetBool("ConseilWindows10", true); }
+            set { SetBool("ConseilWindows10", value); }
+        }
+
         /// <summary>Utiliser la couleur d'accentuation de Windows pour les boutons et les liens (oui par défaut).</summary>
         public static bool WindowsAccent
         {

@@ -66,6 +66,8 @@ namespace ScanPilotes.Wpf
             {
                 Switch(L.T("Prévenir si mes fichiers ne sont pas sauvegardés"), Settings.BackupReminder, on => Settings.BackupReminder = on),
                 Switch(L.T("Prévenir si trop de programmes au démarrage"), Settings.StartupAdvice, on => Settings.StartupAdvice = on),
+                Switch(L.T("Prévenir si la batterie est usée"), Settings.BatteryAdvice, on => Settings.BatteryAdvice = on),
+                Row(L.T("Programmes au démarrage"), L.T("Choisir ce qui se lance avec Windows"), L.T("Ouvrir"), () => ShowStartup(() => ShowSettings(back))),
             });
 
             // Apparence (la fenêtre se redessine tout de suite)

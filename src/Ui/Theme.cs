@@ -317,7 +317,7 @@ namespace ScanPilotes.Ui
     }
 
     enum Glyph { Check, Exclamation, Cross, Dash, ArrowDown }
-    enum OutlineIcon { Windows, Chip, Apps, Magnifier, Back, Info, Shield, List, Download, Check, Monitor, Sparkle, Person, Retry, Power }
+    enum OutlineIcon { Windows, Chip, Apps, Magnifier, Back, Info, Shield, List, Download, Check, Monitor, Sparkle, Person, Retry, Power, Battery }
     enum StatusIcon { None, Waiting, Running, Done, Todo, Failed, NotChecked }
 
     /// <summary>
@@ -467,6 +467,12 @@ namespace ScanPilotes.Ui
                     case OutlineIcon.Retry:
                         g.DrawArc(pen, 4, 4, 16, 16, -35, -290);
                         Lines(g, pen, 19.8f, 3.8f, 19.6f, 8.4f, 15, 8.2f);
+                        break;
+                    case OutlineIcon.Battery:
+                        RoundRect(g, pen, 3, 7.5f, 15.5f, 9.5f, 2);
+                        g.DrawLine(pen, 21.3f, 10.8f, 21.3f, 13.7f);
+                        g.DrawLine(pen, 6.5f, 10.8f, 6.5f, 13.7f);
+                        g.DrawLine(pen, 10, 10.8f, 10, 13.7f);
                         break;
                     case OutlineIcon.Power:
                         g.DrawLine(pen, 12, 3.5f, 12, 11);

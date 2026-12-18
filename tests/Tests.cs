@@ -44,6 +44,7 @@ static class Tests
         Signature();
         Job();
         Plan();
+        Checkup();
         Skip();
         Amd();
         UninstallEntry();
@@ -338,9 +339,9 @@ static class Tests
         Equal("Bureau, Documents et Images", HealthScanner.JoinFrench(new List<string> { "Bureau", "Documents", "Images" }), "liste en français");
         Equal("Images", HealthScanner.JoinFrench(new List<string> { "Images" }), "liste d'un seul mot");
 
-        Check(!HealthScanner.IsDisabledFlag(new byte[] { 2, 0, 0 }), "démarrage : 02 = activé");
-        Check(HealthScanner.IsDisabledFlag(new byte[] { 3, 0, 0 }), "démarrage : 03 = désactivé");
-        Check(!HealthScanner.IsDisabledFlag(null), "démarrage : sans réglage = activé");
+        Check(!StartupApps.IsDisabledFlag(new byte[] { 2, 0, 0 }), "démarrage : 02 = activé");
+        Check(StartupApps.IsDisabledFlag(new byte[] { 3, 0, 0 }), "démarrage : 03 = désactivé");
+        Check(!StartupApps.IsDisabledFlag(null), "démarrage : sans réglage = activé");
 
         Equal("Correctif de sécurité de novembre 2026", History.Readable("2026-11 Correctif de sécurité (KB5132061) (26300.9974)"), "historique : correctif mensuel");
         Equal("Mise à jour cumulative de Windows 11 Version 24H2 d’octobre 2026",
@@ -653,6 +654,52 @@ static class Tests
         Equal(scan.System.BiosDate, back.System.BiosDate, "relance admin : date du BIOS");
         Equal("TUF Gaming", back.System.Model, "relance admin : modèle");
         Check(back.WindowsChecked && !back.AppsChecked, "relance admin : étapes vérifiées");
+    }
+
+    /// <summary>Bilan 2.0 : démarrage, batterie, Windows 11.</summary>
+    static void Checkup()
+    {
+        // Démarrage
+        Equal(@"C:\Program Files\App\app.exe", StartupApps.ExePath("\"C:\\Program Files\\App\\app.exe\" -silent"), "démarrage : chemin entre guillemets");
+        Equal(@"C:\Riot Games\Riot Client\Riot.exe", StartupApps.ExePath(@"C:\Riot Games\Riot Client\Riot.exe --background"), "démarrage : chemin avec espaces sans guillemets");
+        Equal(null, StartupApps.ExePath("  "), "démarrage : commande vide");
+        Equal("Discord", StartupApps.FriendlyName("Discord", "\"C:\\x\\Update.exe\" --processStart Discord.exe", "Update"), "démarrage : nom (Squirrel)");
+        Equal("CurseForge", StartupApps.FriendlyName("electron.app.CurseForge", "x", "Launcher"), "démarrage : nom du registre nettoyé");
+        Equal("EA app", StartupApps.FriendlyName("EADM", "x", "EALauncher"), "démarrage : nom connu");
+        Equal("Microsoft Edge", StartupApps.FriendlyName("MicrosoftEdgeAutoLaunch_5F3", "x", null), "démarrage : Edge");
+        string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        Check(StartupApps.IsProtected("SecurityHealth", win + @"\system32\SecurityHealthSystray.exe", "Microsoft Corporation"), "démarrage : Windows protégé");
+        Check(StartupApps.IsProtected("AvastUI", @"C:\x\a.exe", "AVAST Software") && StartupApps.IsProtected("Rtk", @"C:\x\r.exe", "Realtek Semiconductor"), "démarrage : antivirus et pilotes protégés");
+        Check(StartupApps.IsProtected("Riot Vanguard", @"C:\x\vgtray.exe", "Riot Games, Inc."), "démarrage : anti-triche protégé");
+        Check(!StartupApps.IsProtected("Steam", @"C:\x\steam.exe", "Valve Corporation"), "démarrage : Steam peut être coupé");
+        Check(StartupApps.Advice("OneDrive").Length > 0 && StartupApps.Advice("Truc inconnu") == "", "démarrage : pas de conseil inventé");
+        Check(StartupApps.IsDisabledFlag(StartupApps.Flag(false, DateTime.UtcNow)) && !StartupApps.IsDisabledFlag(StartupApps.Flag(true, DateTime.UtcNow)), "démarrage : couper, remettre");
+        Equal(12, StartupApps.Flag(false, DateTime.UtcNow).Length, "démarrage : valeur de 12 octets comme Windows");
+        var sent = new[] { new StartupApp { Place = "PCRun", Key = "Corsair é\" x", On = false }, new StartupApp { Place = "MoiRun", Key = "Steam", On = false } };
+        List<StartupApp> got = StartupApps.Decode(StartupApps.Encode(sent));
+        Check(got.Count == 1 && got[0].Key == "Corsair é\" x" && !got[0].On, "démarrage : l'administrateur ne touche qu'aux programmes de tout le PC");
+
+        // Batterie
+        Equal(86, BatteryScanner.Parse("<BatteryReport xmlns=\"http://x\"><Batteries><Battery><DesignCapacity>90006</DesignCapacity><FullChargeCapacity>77238</FullChargeCapacity></Battery></Batteries></BatteryReport>"), "batterie : usure");
+        Equal((int?)null, BatteryScanner.Parse("<BatteryReport><Batteries/></BatteryReport>"), "batterie : PC fixe");
+        Equal((int?)null, BatteryScanner.Parse("<R><Battery><DesignCapacity>0</DesignCapacity><FullChargeCapacity>5</FullChargeCapacity></Battery></R>"), "batterie : valeur absurde");
+        Equal(100, BatteryScanner.Parse("<R><Battery><DesignCapacity>50</DesignCapacity><FullChargeCapacity>52</FullChargeCapacity></Battery></R>"), "batterie : neuve");
+        Check(BatteryScanner.Meaning(62) != BatteryScanner.Meaning(50) && BatteryScanner.Meaning(50) != BatteryScanner.Meaning(40), "batterie : phrase selon l'usure");
+
+        // Windows 11
+        Func<string, string, KeyValuePair<string, string[]>> seen = (v, why) => new KeyValuePair<string, string[]>(v, new[] { why });
+        Equal(Windows11Scanner.Answer.Yes, Windows11Scanner.From(new List<KeyValuePair<string, string[]>> { seen("Green", "None"), seen("Red", "Tpm") }).Answer, "Windows 11 : compatible");
+        Equal(Windows11Scanner.Answer.Unknown, Windows11Scanner.From(new List<KeyValuePair<string, string[]>>()).Answer, "Windows 11 : inconnu, on ne devine pas");
+        var tpm = Windows11Scanner.From(new List<KeyValuePair<string, string[]>> { seen("Red", "Tpm") });
+        Check(tpm.Answer == Windows11Scanner.Answer.No && tpm.MaybeFixable && tpm.Reasons.Count == 1, "Windows 11 : TPM, peut-être un réglage");
+        var cpu = Windows11Scanner.From(new List<KeyValuePair<string, string[]>> { seen("Red", "CpuFms"), seen("Red", "Tpm") });
+        Check(!cpu.MaybeFixable && cpu.Reasons.Count == 2, "Windows 11 : processeur trop ancien");
+        Check(Windows11Scanner.IsWindows10("21H1") && !Windows11Scanner.IsWindows10("GE24H2") && !Windows11Scanner.IsWindows10("NI22H2"), "Windows 11 : versions");
+
+        // Note
+        var worn = new ScanResult { WindowsChecked = true, AppsChecked = true };
+        worn.Items.Add(new UpdateItem { Category = Category.Manual, Action = ActionKind.Battery, Unfixable = true });
+        Equal(100, PcState.From(worn).Score, "note : une batterie usée n'enlève pas de points");
     }
 
     static void Plan()

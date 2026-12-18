@@ -39,6 +39,9 @@ namespace ScanPilotes.Wpf
             else if (item.Action == ActionKind.InstallWinget) InstallWinget(item);
             else if (item.Action == ActionKind.CleanDisk) CleanDisk();
             else if (item.Action == ActionKind.IgnoreApp) StopReminding(item);
+            else if (item.Action == ActionKind.StartupApps) ShowStartup(_redraw);
+            else if (item.Action == ActionKind.Battery) ShowBattery(_redraw, item.Percent);
+            else if (item.Action == ActionKind.Windows11) ShowWindows11(_redraw);
         }
 
         /// <summary>Appli à mettre à jour soi-même : « Ne plus me le rappeler ».</summary>

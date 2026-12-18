@@ -59,7 +59,7 @@ namespace ScanPilotes.Services
             }
         }
 
-        string Duration
+        public string Duration
         {
             get
             {

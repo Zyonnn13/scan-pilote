@@ -45,7 +45,7 @@ namespace ScanPilotes.Services
             s.Drivers = scan.Items.Count(i => i.Category == Category.Driver && pending(i));
             s.Apps = scan.Items.Count(i => i.Category == Category.App && pending(i));
             s.Security = scan.Items.Count(i => i.Security);
-            s.Todos = scan.Todos.Count(i => !i.Security);
+            s.Todos = scan.Todos.Count(i => !i.Security && !i.Unfixable);
             s.WindowsChecked = scan.WindowsChecked;
             s.AppsChecked = scan.AppsChecked;
             s.Errors = scan.CheckErrors.Count;

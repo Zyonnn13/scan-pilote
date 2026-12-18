@@ -29,7 +29,7 @@ Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → R�
 2. **Au premier lancement**, Windows affiche « Windows a protégé votre ordinateur » (l'app n'est pas signée, c'est normal) :
    cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Cliquer sur **Installer**, puis **Ouvrir Scan Pilotes**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
-4. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
+4. Cliquer sur **Vérifier mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
 5. Cliquer sur **Tout mettre à jour**, puis **Installer**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
    La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
 6. Redémarrer si l'app le demande.
@@ -117,6 +117,11 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 
 Chaque vérification a un temps maximum (8 min pour Windows Update) : passé ce délai, elle est notée « Non vérifié » au lieu de bloquer l'écran.
 
+**Le bilan (2.0)** : l'écran de résultat donne la note, puis « À régler » (un bouton par point) et « Tout va bien » (seulement ce qui a vraiment été vérifié).
+- **Programmes au démarrage** (`StartupApps.cs`) : des interrupteurs, comme le Gestionnaire des tâches (clé `StartupApproved`). Rien n'est supprimé. Windows, l'antivirus, les pilotes et l'anti-triche ne sont pas montrés. Les programmes déclarés pour tout le PC demandent l'accord de Windows, une seule fois pour tous.
+- **Batterie** (`BatteryScanner.cs`) : capacité restante lue dans le rapport de Windows (`powercfg /batteryreport`). Signalée sous 70 %, sans enlever de points.
+- **Windows 11** (`Windows11Scanner.cs`, seulement sur Windows 10) : la réponse est celle de Windows lui-même. S'il n'a pas encore répondu, l'app ne devine pas et renvoie vers l'outil de Microsoft.
+
 ## Journal
 
 Tout est noté dans `%LOCALAPPDATA%\ScanPilotes\journal.txt` (analyses, installations avec leurs codes d'erreur, erreurs). Il s'ouvre depuis **Voir le détail → Journal**.
@@ -202,7 +207,9 @@ src/
 │   ├── GpuScanner.cs             carte graphique + dernière version NVIDIA / AMD
 │   ├── DeviceScanner.cs          périphériques en erreur
 │   ├── SecurityScanner.cs        antivirus, pare-feu, mises à jour automatiques
-│   └── HealthScanner.cs          santé des disques, sauvegarde, programmes au démarrage
+│   ├── HealthScanner.cs          santé des disques, sauvegarde, programmes au démarrage
+│   ├── BatteryScanner.cs         usure de la batterie
+│   └── Windows11Scanner.cs       compatibilité avec Windows 11
 ├── Installers/
 │   ├── InstallEngine.cs          installe un par un et suit l'avancement
 │   ├── WindowsUpdateInstaller.cs téléchargement / installation avec pourcentage
@@ -233,6 +240,7 @@ src/
 │   ├── ManagedPc.cs              PC géré par une entreprise ou une école
 │   ├── Lang.cs / Lang.En.cs      langue (L.T("texte français")) et traductions anglaises
 │   ├── InstallPlan.cs            estimation avant d'installer (taille, durée, place sur le disque)
+│   ├── StartupApps.cs            programmes au démarrage : liste, couper, remettre
 │   ├── RestoreHelp.cs            protection du système et restauration de Windows
 │   └── Demo.cs                   mode démo (--demo)
 ├── Wpf/                          la fenêtre principale (WPF, écrite en C# seulement, compilée par le csc de Windows)
@@ -241,7 +249,7 @@ src/
 │   ├── Visuals.cs                animations, bandeau coloré, anneaux (note, avancement), coche avec confettis, barre des étapes
 │   ├── Dialogs.cs                questions « Oui / Non » de Windows
 │   ├── MainWindow.cs             la fenêtre (barre des étapes, écrans qui glissent, défilement)
-│   └── MainWindow.*.cs           un fichier par écran : Accueil, Resultat, Avant, Detail, Installation, Parametres, Actions
+│   └── MainWindow.*.cs           un fichier par écran : Accueil, Resultat, Avant, Sante, Detail, Installation, Parametres, Actions
 └── Ui/
     ├── Theme.cs                  palette clair/sombre/contraste élevé, polices, icônes dessinées (aussi utilisées par la fenêtre WPF)
     ├── Controls.cs, Hero.cs      contrôles WinForms de l'installateur et de l'écran de lancement

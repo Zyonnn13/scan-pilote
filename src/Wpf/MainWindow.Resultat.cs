@@ -32,35 +32,36 @@ namespace ScanPilotes.Wpf
     {
         // ───────────────────────────── Écran 3 : résultat ─────────────────────────────
 
+        /// <summary>Titre de la liste « Choisir » (pour défiler jusqu'à elle).</summary>
+        SectionTitle _choiceTitle;
+
+        /// <summary>Le bilan : la note, ce qui est à régler (un bouton par point), puis ce qui va bien.</summary>
         void ShowResult()
         {
             _redraw = ShowResult;
             List<UpdateItem> auto = _scan.AutoItems;
             List<UpdateItem> todos = _scan.Todos;
             List<UpdateItem> errors = _scan.CheckErrors;
-            bool clean = auto.Count == 0 && todos.Count == 0 && errors.Count == 0;
-            bool scrolls = todos.Count > 0;
+            int points = (auto.Count > 0 ? 1 : 0) + todos.Count;
+            bool clean = points == 0 && errors.Count == 0;
+            int score = PcState.From(_scan).Score;
 
             string title, sub;
-            if (auto.Count > 0)
+            if (clean)
             {
-                title = L.Plural(auto.Count, "mise à jour à faire", "mises à jour à faire");
-                sub = LastUpdateText();
+                title = L.T("Votre PC est tiptop");
+                sub = L.T("Windows, les pilotes et vos applications sont à jour. Rien à faire !");
             }
-            else if (todos.Count > 0)
-            {
-                title = L.T("Presque à jour");
-                sub = L.F("Il reste {0} à faire vous-même.", L.Plural(todos.Count, "chose", "choses"));
-            }
-            else if (errors.Count > 0)
+            else if (points == 0)
             {
                 title = L.T("Vérification incomplète");
                 sub = L.T("Certaines vérifications n’ont pas pu se faire.");
             }
             else
             {
-                title = L.T("Votre PC est à jour");
-                sub = L.T("Windows, les pilotes et vos applications sont à jour. Rien à faire !");
+                title = L.T(score >= 70 ? "Presque tiptop" : "Votre PC a besoin d’un coup de main");
+                sub = L.Plural(points, "chose à régler.", "choses à régler.");
+                if (auto.Count > 0) sub += " " + L.T(points == 1 ? "Elle se fait en un clic." : "La première se fait en un clic.");
             }
 
             Nav(1, new LinkButton(L.T("Voir le détail"), () => ShowDetail(ShowResult), false),
@@ -76,47 +77,98 @@ namespace ScanPilotes.Wpf
                     : Primary(selected == auto.Count ? L.T("Tout mettre à jour") : L.F("Mettre à jour ({0})", selected), StartInstall);
             Mood mood = clean ? Mood.Good : Mood.Todo;
             MoodColors colors = MoodColors.For(mood);
-            var ring = new ScoreRing(PcState.From(_scan).Score, 104, !_instant);
+            var ring = new ScoreRing(score, 104, !_instant);
             ring.TrackColor = colors.Track;
-            int security = _scan.Items.Count(i => i.Security);
             var body = new List<Control>
             {
                 new HeroBanner(mood, ring, title, sub, install, clean ? new HeroArt(HeroArtKind.PcOk, colors.Accent, 88) : null),
-                // Un clic sur une tuile ouvre la liste correspondante dans le détail.
-                Gap(new TileRow(
-                    Opens(Tile(L.T("Windows"), OutlineIcon.Windows, _scan.Of(Category.Windows).Count, _scan.WindowsChecked), L.T("Windows")),
-                    Opens(Tile(L.T("Pilotes"), OutlineIcon.Chip, _scan.Of(Category.Driver).Count, _scan.WindowsChecked), L.T("Pilotes")),
-                    Opens(Tile(L.T("Applis"), OutlineIcon.Apps, _scan.Of(Category.App).Count, _scan.AppsChecked), L.T("Applications")),
-                    security > 0 ? Opens(Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, security, true)), L.T("À faire vous-même"))
-                                 : Problems(Tile(L.T("Sécurité"), OutlineIcon.Shield, 0, true))),
-                    16),
             };
             foreach (UpdateItem error in errors)
                 body.Add(Gap(new NoteRow(error.Reason, L.T("Réessayer"), StartScan), 12));
 
-            // Choix des mises à jour : toutes cochées par défaut, « Choisir » montre la liste.
-            if (auto.Count > 0 && managed)
+            if (points > 0)
             {
-                // PC d'entreprise ou d'école : on montre seulement ce qui manque.
-                body.Add(Gap(new NoteRow(L.T("Ce PC est géré par une organisation : Scan Pilotes n’installe rien. Montrez ce résultat à son service informatique."),
-                                         L.T("Enregistrer un rapport"), SaveReport), 16));
+                body.Add(Gap(new SectionTitle(L.T("À régler"), null), 18));
+                var card = new CardBox();
+                if (auto.Count > 0)
+                    card.Add(new CheckupRow(OutlineIcon.Download, false, L.Plural(auto.Count, "mise à jour à faire", "mises à jour à faire"), UpdatesText(auto, selected),
+                        managed ? null : L.T(_choosing ? "Masquer" : "Choisir"), () =>
+                        {
+                            _choosing = !_choosing;
+                            RedrawKeepingScroll(ShowResult);
+                            if (_choosing) ScrollTo(_choiceTitle, Theme.Px(16));   // la liste s'ouvre plus bas : on la montre
+                        }));
+                foreach (UpdateItem item in todos)
+                {
+                    UpdateItem it = item;
+                    card.Add(new CheckupRow(IconOf(item), item.Security, item.Title, item.Subtitle,
+                                            item.Action == ActionKind.None ? null : item.ShortAction ?? item.ActionText, () => RunAction(it)));
+                }
+                body.Add(Gap(card, 8));
+
+                if (auto.Count > 0 && managed)
+                    // PC d'entreprise ou d'école : on montre seulement ce qui manque.
+                    body.Add(Gap(new NoteRow(L.T("Ce PC est géré par une organisation : Scan Pilotes n’installe rien. Montrez ce résultat à son service informatique."),
+                                             L.T("Enregistrer un rapport"), SaveReport), 12));
+                else if (auto.Any(i => i.Firmware && !i.Selected))
+                    body.Add(Gap(new NoteRow(L.T("La mise à jour du BIOS est décochée par prudence. Ne la cochez que si le PC est branché, et ne l’éteignez surtout pas pendant l’installation."), null, null), 12));
+                if (_choosing && auto.Count > 0 && !managed)
+                {
+                    _choiceTitle = Gap(new SectionTitle(L.T("Mises à jour"), L.F("{0} sur {1}", selected, auto.Count)), 18);
+                    body.Add(_choiceTitle);
+                    body.Add(Gap(ChoiceCard(auto), 8));
+                }
             }
-            else if (auto.Count > 0)
+
+            List<string> good = GoodPoints();
+            if (good.Count > 0)
             {
-                body.Add(Gap(new NoteRow(
-                    selected == auto.Count ? L.Plural(auto.Count, "mise à jour sera installée.", "mises à jour seront installées.")
-                                           : L.F("Mises à jour choisies : {0} sur {1}.", selected, auto.Count),
-                    L.T(_choosing ? "Masquer" : "Choisir"), () => { _choosing = !_choosing; RedrawKeepingScroll(ShowResult); }), 16));
-                if (auto.Any(i => i.Firmware && !i.Selected))
-                    body.Add(Gap(new NoteRow(L.T("La mise à jour du BIOS est décochée par prudence. Ne la cochez que si le PC est branché, et ne l’éteignez surtout pas pendant l’installation."), null, null), 8));
-                if (_choosing) body.Add(Gap(ChoiceCard(auto), 8));
+                body.Add(Gap(new SectionTitle(L.T("Tout va bien"), null), 18));
+                body.Add(Gap(new GoodList(good), 8));
             }
-            AddTodos(body, todos, ShowResult);
             if (clean) body.Add(Gap(ReminderToggle(), 20));
 
             SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false,
-                Bar(install == null ? Primary(L.T("Fermer"), Close) : null, new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
+                Bar(install == null ? Primary(L.T("Fermer"), Close) : null, new LinkButton(L.T("Vérifier encore"), StartScan, false)));
             if (install != null) ActiveControl = install;
+        }
+
+        /// <summary>« 1 pour Windows, 1 pilote et 5 applis. Environ 9 à 35 min. »</summary>
+        static string UpdatesText(List<UpdateItem> auto, int selected)
+        {
+            var parts = new List<string>();
+            int windows = auto.Count(i => i.Category == Category.Windows), drivers = auto.Count(i => i.Category == Category.Driver), apps = auto.Count(i => i.Category == Category.App);
+            if (windows > 0) parts.Add(L.F("{0} pour Windows", windows));
+            if (drivers > 0) parts.Add(L.Plural(drivers, "pilote", "pilotes"));
+            if (apps > 0) parts.Add(L.Plural(apps, "appli", "applis"));
+            string text = HealthScanner.JoinFrench(parts) + ".";
+            if (selected < auto.Count) text += " " + L.F("Choisies : {0} sur {1}.", selected, auto.Count);
+            if (selected > 0) text += " " + L.F("Environ {0}.", InstallPlan.For(auto.Where(i => i.Selected), -1).Duration);
+            return text;
+        }
+
+        /// <summary>Ce qui a vraiment été vérifié et va bien (rien n'est promis sur ce qui n'a pas pu l'être).</summary>
+        List<string> GoodPoints()
+        {
+            var good = new List<string>();
+            if (_scan.WindowsChecked && _scan.Of(Category.Windows).Count == 0) good.Add(L.T("Windows à jour"));
+            if (_scan.WindowsChecked && _scan.Of(Category.Driver).Count == 0 && !_scan.Items.Any(i => i.DriverRowText != null)) good.Add(L.T("Pilotes à jour"));
+            if (_scan.AppsChecked && _scan.Of(Category.App).Count == 0) good.Add(L.T("Applications à jour"));
+            good.AddRange(_scan.Items.Where(i => i.Good != null).Select(i => i.Good));
+            return good;
+        }
+
+        static OutlineIcon IconOf(UpdateItem item)
+        {
+            if (item.Security) return OutlineIcon.Shield;
+            switch (item.Action)
+            {
+                case ActionKind.Restart: case ActionKind.StartupApps: return OutlineIcon.Power;
+                case ActionKind.Battery: return OutlineIcon.Battery;
+                case ActionKind.Windows11: return OutlineIcon.Windows;
+                case ActionKind.IgnoreApp: case ActionKind.InstallWinget: return OutlineIcon.Apps;
+            }
+            return item.DriverRowText != null ? OutlineIcon.Chip : OutlineIcon.Info;
         }
 
         /// <summary>
@@ -132,18 +184,6 @@ namespace ScanPilotes.Wpf
                 L.T(_todosOpen ? "Masquer" : "Voir"),
                 () => { _todosOpen = !_todosOpen; RedrawKeepingScroll(screen); }), 12));
             if (_todosOpen) body.Add(Gap(TodoCard(todos), 8));
-        }
-
-        TileInfo Opens(TileInfo t, string section)
-        {
-            t.Click = () => ShowDetail(ShowResult, section);
-            return t;
-        }
-
-        static TileInfo Problems(TileInfo t)
-        {
-            t.Problems = true;
-            return t;
         }
 
         /// <summary>Redessine l'écran sans revenir en haut (après avoir coché une case…).</summary>
@@ -205,24 +245,6 @@ namespace ScanPilotes.Wpf
             if (!Demo.Enabled) IgnoredApps.Add(item.WingetId);
             _scan.Items.Remove(item);
             RedrawKeepingScroll(ShowResult);
-        }
-
-        static TileInfo Tile(string label, OutlineIcon icon, int count, bool isChecked)
-        {
-            var t = new TileInfo();
-            t.Label = label;
-            t.Icon = icon;
-            t.Count = count;
-            t.Checked = isChecked;
-            return t;
-        }
-
-        string LastUpdateText()
-        {
-            if (_scan == null || !_scan.LastWindowsUpdate.HasValue) return "";
-            int days = (DateTime.Today - _scan.LastWindowsUpdate.Value.Date).Days;
-            string when = days <= 0 ? L.T("aujourd’hui") : days == 1 ? L.T("hier") : L.F("il y a {0} jours", days);
-            return L.F("Dernière mise à jour de Windows installée : {0}.", when);
         }
 
         /// <summary>La liste des choses à faire vous-même, avec un bouton par chose.</summary>

@@ -34,12 +34,6 @@ namespace ScanPilotes.Wpf
 
         void ShowDetail(Action back)
         {
-            ShowDetail(back, null);
-        }
-
-        /// <param name="section">Titre de la section à montrer en haut (tuile cliquée sur le résultat), ou null.</param>
-        void ShowDetail(Action back, string section)
-        {
             _redraw = () => ShowDetail(back);
             var header = new Control[]
             {
@@ -103,12 +97,9 @@ namespace ScanPilotes.Wpf
             AddSection(body, L.T("Pour aller plus loin"), null, tips);
 
             _sidebar.SetLinks();   // l'étape en cours ne change pas : on revient où on était
-            Control target = section == null ? null
-                : body.OfType<SectionTitle>().FirstOrDefault(t => t.Title == section);
             SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
                 body.ToArray(), 0, false,
                 Bar(Wide(L.T("Enregistrer un rapport sur le Bureau"), SaveReport), new LinkButton(L.T("Signaler un problème"), () => ShowReportProblem(() => ShowDetail(back)), false)));
-            if (target != null) ScrollTo(target, Theme.Px(16));
         }
 
         void AddSection(List<Control> body, string title, string count, IEnumerable<Control> rows)

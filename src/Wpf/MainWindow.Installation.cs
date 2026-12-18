@@ -371,7 +371,7 @@ namespace ScanPilotes.Wpf
             string title, sub;
             if (s.Failed == 0)
             {
-                title = L.T(todos.Count == 0 && _scan.CheckErrors.Count == 0 && _scan.AutoItems.All(i => i.State == ItemState.Done) ? "Votre PC est à jour" : "Mises à jour installées");
+                title = L.T(todos.All(i => i.Unfixable) && _scan.CheckErrors.Count == 0 && _scan.AutoItems.All(i => i.State == ItemState.Done) ? "Votre PC est tiptop" : "Mises à jour installées");
                 sub = L.Plural(s.Succeeded, "mise à jour installée.", "mises à jour installées.");
                 if (reboot) sub += " " + L.T("Redémarrez le PC pour terminer.");
             }
@@ -445,7 +445,7 @@ namespace ScanPilotes.Wpf
 
             SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false,
                 Bar(reboot ? Primary(L.T("Redémarrer maintenant"), AskRestart) : Primary(L.T("Fermer"), Close),
-                    reboot ? new LinkButton(L.T("Plus tard"), Close, false) : new LinkButton(L.T("Relancer l’analyse"), StartScan, false)));
+                    reboot ? new LinkButton(L.T("Plus tard"), Close, false) : new LinkButton(L.T("Vérifier encore"), StartScan, false)));
         }
     }
 }
