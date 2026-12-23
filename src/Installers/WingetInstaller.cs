@@ -91,7 +91,7 @@ namespace ScanPilotes.Installers
             item.Permanent = false;
             if (item.ErrorCode == null) item.ErrorCode = L.T("absente après réinstallation");
             message = (afterUpdate ? L.F("La mise à jour a désinstallé {0} et la réinstallation a échoué.", item.Title) : L.T("La réinstallation a échoué."))
-                    + " " + L.T("Scan Pilotes la proposera à la prochaine analyse ; sinon, installez-la depuis le site de l’éditeur.");
+                    + " " + L.T("PC Tiptop la proposera à la prochaine analyse ; sinon, installez-la depuis le site de l’éditeur.");
             return false;
         }
 
@@ -130,7 +130,7 @@ namespace ScanPilotes.Installers
         static bool TooLong(UpdateItem item, out string message)
         {
             item.ErrorCode = L.T("délai dépassé");
-            message = L.T("L’installation prend beaucoup de temps : elle continue en arrière-plan. Relancez Scan Pilotes plus tard pour vérifier.");
+            message = L.T("L’installation prend beaucoup de temps : elle continue en arrière-plan. Relancez PC Tiptop plus tard pour vérifier.");
             return false;
         }
 
@@ -270,7 +270,7 @@ namespace ScanPilotes.Installers
                     return true;
                 case InUse:
                 case FileInUse:
-                    message = L.F("{0} était ouvert : cliquez sur « Réessayer », Scan Pilotes le fermera pour vous.", item.Title);
+                    message = L.F("{0} était ouvert : cliquez sur « Réessayer », PC Tiptop le fermera pour vous.", item.Title);
                     return false;
                 case NoNetwork:
                     message = L.T("Pas de connexion Internet.");

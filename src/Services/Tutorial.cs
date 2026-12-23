@@ -19,7 +19,7 @@ namespace ScanPilotes.Services
                 return new[]
                 {
                     new Step(L.T("Cliquez sur « Vérifier mon PC »"),
-                             L.T("Scan Pilotes regarde ce qui manque sur votre PC. Rien n’est installé à ce moment-là.")),
+                             L.T("PC Tiptop regarde ce qui manque sur votre PC. Rien n’est installé à ce moment-là.")),
                     new Step(L.T("Attendez 1 à 3 minutes"),
                              L.T("L’app vérifie Windows, les pilotes et vos applications.")),
                     new Step(L.T("Cliquez sur « Tout mettre à jour »"),

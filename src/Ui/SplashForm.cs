@@ -44,8 +44,8 @@ namespace ScanPilotes.Ui
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             ShowInTaskbar = true;
-            Text = "Scan Pilotes";
-            AccessibleName = L.T("Scan Pilotes, chargement");
+            Text = "PC Tiptop";
+            AccessibleName = L.T("PC Tiptop, chargement");
             BackColor = _back;
             ClientSize = new Size(Theme.Px(360), Theme.Px(240));
             Opacity = 0;
@@ -135,7 +135,7 @@ namespace ScanPilotes.Ui
             Icons.AppGlyph(g, new RectangleF((Width - icon) / 2f, y, icon, icon), _fore);
             y += icon + Theme.Px(10);
 
-            TextRenderer.DrawText(g, "Scan Pilotes", Theme.Title, new Rectangle(0, y, Width, Theme.Title.Height + Theme.Px(4)), _fore,
+            TextRenderer.DrawText(g, "PC Tiptop", Theme.Title, new Rectangle(0, y, Width, Theme.Title.Height + Theme.Px(4)), _fore,
                                   TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
             y += Theme.Title.Height + Theme.Px(14);
 

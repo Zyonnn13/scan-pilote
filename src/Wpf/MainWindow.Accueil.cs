@@ -63,7 +63,7 @@ namespace ScanPilotes.Wpf
             body.Add(Gap(new LinkButton(L.T("Comment ça marche ?"), () => ShowTutorial(0), false), 8));
             body.Add(Gap(Txt(L.T("Rien n’est installé sans votre accord."), Theme.Caption, Theme.TextSecondary, true), 6));
             if (_update != null)
-                body.Add(Gap(new NoteRow(L.F("Une nouvelle version de Scan Pilotes est disponible ({0}).", _update.Version),
+                body.Add(Gap(new NoteRow(L.F("Une nouvelle version de PC Tiptop est disponible ({0}).", _update.Version),
                                          L.T("Installer"), ApplyUpdate), 20));
 
             SetScreen(null, new Padding(0), body.ToArray(), Theme.Px(24), false, null);
@@ -101,7 +101,7 @@ namespace ScanPilotes.Wpf
             SetScreen(null, new Padding(0), new Control[]
             {
                 hero, Gap(tiles, 12),
-                _update == null ? null : Gap(new NoteRow(L.F("Une nouvelle version de Scan Pilotes est disponible ({0}).", _update.Version), L.T("Installer"), ApplyUpdate), 12),
+                _update == null ? null : Gap(new NoteRow(L.F("Une nouvelle version de PC Tiptop est disponible ({0}).", _update.Version), L.T("Installer"), ApplyUpdate), 12),
             }, Theme.Px(24), false, null);
             ActiveControl = start;
         }
@@ -139,7 +139,7 @@ namespace ScanPilotes.Wpf
             if (mood == Mood.Good && last.Todos == 0) sub += "\n" + L.T("Rien d’urgent à faire.");
             // Bilan du mois : pour voir que l'app travaille.
             int month = History.All().Count(h => h.Date.Year == DateTime.Today.Year && h.Date.Month == DateTime.Today.Month);
-            if (month > 0) sub += "\n" + L.F("Ce mois-ci, Scan Pilotes a installé {0}.", L.Plural(month, "mise à jour", "mises à jour"));
+            if (month > 0) sub += "\n" + L.F("Ce mois-ci, PC Tiptop a installé {0}.", L.Plural(month, "mise à jour", "mises à jour"));
 
             MoodColors colors = MoodColors.For(mood);
             var ring = new ScoreRing(last.Score, 112, !_instant);
@@ -151,7 +151,7 @@ namespace ScanPilotes.Wpf
         /// <summary>Accueil d'un PC d'entreprise ou d'école : analyse seulement, rien n'est installé.</summary>
         void ShowManagedHome()
         {
-            TextBlock intro = Txt(L.T("Il semble appartenir à une entreprise ou une école : ses mises à jour sont gérées par son service informatique. Scan Pilotes peut l’analyser, mais n’installera rien pour ne pas gêner leurs réglages."),
+            TextBlock intro = Txt(L.T("Il semble appartenir à une entreprise ou une école : ses mises à jour sont gérées par son service informatique. PC Tiptop peut l’analyser, mais n’installera rien pour ne pas gêner leurs réglages."),
                                   Theme.Intro, Theme.TextSecondary, false);
             intro.MaxTextWidth = Theme.Px(480);
             var sign = new NoteRow(L.F("Signe détecté : {0}.", ManagedPc.Describe(ManagedPc.Detected)), null, null);
@@ -167,7 +167,7 @@ namespace ScanPilotes.Wpf
                 Bar(Primary(L.T("Analyser seulement"), StartScan), new LinkButton(L.T("C’est mon PC personnel"), ClaimPersonalPc, false)));
         }
 
-        /// <summary>« C'est mon PC personnel » : après confirmation, Scan Pilotes installe comme d'habitude.</summary>
+        /// <summary>« C'est mon PC personnel » : après confirmation, PC Tiptop installe comme d'habitude.</summary>
         void ClaimPersonalPc()
         {
             Answer answer = MessageBox.Show(this,
@@ -248,7 +248,7 @@ namespace ScanPilotes.Wpf
             // Pas pendant une analyse ou une installation (elle a pu commencer pendant la recherche de version).
             if (_update == null || _redraw == null) return;
             Answer answer = MessageBox.Show(this,
-                L.F("Télécharger et installer la version {0} de Scan Pilotes ?\n\nL’app va redémarrer toute seule.", _update.Version),
+                L.F("Télécharger et installer la version {0} de PC Tiptop ?\n\nL’app va redémarrer toute seule.", _update.Version),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != Answer.Yes) return;
             // Le téléchargement se fait à côté : la fenêtre ne se fige pas.
@@ -261,7 +261,7 @@ namespace ScanPilotes.Wpf
                 new Control[]
                 {
                     Txt(L.T("Installation de la nouvelle version…"), Theme.Title, Theme.Text, false),
-                    Gap(Txt(L.T("Scan Pilotes va redémarrer tout seul."), Theme.Intro, Theme.TextSecondary, false), 8),
+                    Gap(Txt(L.T("PC Tiptop va redémarrer tout seul."), Theme.Intro, Theme.TextSecondary, false), 8),
                     Gap(new AnalyseIcon(), 32),
                 },
                 Theme.Px(40), false, null);

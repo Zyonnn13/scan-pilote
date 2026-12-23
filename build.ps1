@@ -1,4 +1,4 @@
-# Builds dist\ScanPilotes.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
+# Builds dist\PCTiptop.exe with the C# compiler that ships with Windows (.NET Framework 4.x).
 # Nothing to install. Usage:  .\build.ps1
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -12,7 +12,7 @@ if (-not (Test-Path $icon)) { & (Join-Path $root 'tools\make-icon.ps1') -Out $ic
 
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
-$out = Join-Path $dist 'ScanPilotes.exe'
+$out = Join-Path $dist 'PCTiptop.exe'
 
 # WPF (fourni avec Windows, dans .NET Framework 4.8)
 $fw = Split-Path $csc

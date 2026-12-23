@@ -880,7 +880,7 @@ namespace ScanPilotes.Wpf
             logo.Margin = new Thickness(0, 0, Theme.Px(10), 0);
             logo.VerticalAlignment = VerticalAlignment.Center;
             title.Children.Add(logo);
-            title.Children.Add(TextBlock.Plain("Scan Pilotes", Theme.Section, Theme.Text));
+            title.Children.Add(TextBlock.Plain("PC Tiptop", Theme.Section, Theme.Text));
             DockPanel.SetDock(title, Dock.Top);
             dock.Children.Add(title);
 

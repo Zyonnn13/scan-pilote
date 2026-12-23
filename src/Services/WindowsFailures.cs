@@ -6,7 +6,7 @@ using Microsoft.Win32;
 namespace ScanPilotes.Services
 {
     /// <summary>
-    /// Mises à jour de Windows qui échouent à chaque fois (ex. 0x80240022) : après 2 échecs, Scan Pilotes
+    /// Mises à jour de Windows qui échouent à chaque fois (ex. 0x80240022) : après 2 échecs, PC Tiptop
     /// ne les retente plus chaque semaine et propose plutôt d'ouvrir Windows Update.
     /// Gardées dans HKCU\Software\ScanPilotes\MajWindowsEnEchec (« identifiant », tabulation, « nombre d'échecs », tabulation, « titre »).
     /// </summary>
@@ -23,7 +23,7 @@ namespace ScanPilotes.Services
             public string Title;
         }
 
-        /// <summary>Note le résultat d'une mise à jour de Windows installée par Scan Pilotes.</summary>
+        /// <summary>Note le résultat d'une mise à jour de Windows installée par PC Tiptop.</summary>
         public static void Record(UpdateItem item, bool ok)
         {
             if (Demo.Enabled || item == null || item.Source != Source.WindowsUpdate || string.IsNullOrEmpty(item.UpdateId)) return;
@@ -63,7 +63,7 @@ namespace ScanPilotes.Services
         {
             UpdateItem todo = UpdateItem.Todo(
                 L.F("Installer « {0} » avec Windows Update", item.Title),
-                L.F("Cette mise à jour a échoué {0} fois avec Scan Pilotes. Windows Update s’en sort souvent mieux tout seul : ouvrez-le et cliquez sur « Rechercher des mises à jour ». Si cela échoue encore, redémarrez le PC puis réessayez.", MaxAttempts),
+                L.F("Cette mise à jour a échoué {0} fois avec PC Tiptop. Windows Update s’en sort souvent mieux tout seul : ouvrez-le et cliquez sur « Rechercher des mises à jour ». Si cela échoue encore, redémarrez le PC puis réessayez.", MaxAttempts),
                 60, ActionKind.OpenLink, L.T("Ouvrir Windows Update"), "ms-settings:windowsupdate");
             todo.ShortTitle = "Windows Update";
             todo.ShortText = L.T("À installer depuis Windows Update");

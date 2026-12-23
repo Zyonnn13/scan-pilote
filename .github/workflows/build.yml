@@ -1,4 +1,4 @@
-# Compile Scan Pilotes et lance les tests sur chaque pull request, et à chaque changement de main.
+# Compile PC Tiptop et lance les tests sur chaque pull request, et à chaque changement de main.
 # L'exe compilé ici n'est PAS signé (la clé privée reste sur le PC de l'auteur) : pour publier une version,
 # utiliser tools\publish.ps1 et joindre l'exe et le .sig à la release.
 name: Compilation et tests
@@ -33,5 +33,5 @@ jobs:
       - name: Garder l'exe compilé
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ScanPilotes-non-signe
-          path: dist/ScanPilotes.exe
+          name: PCTiptop-non-signe
+          path: dist/PCTiptop.exe

@@ -220,6 +220,17 @@ static class Tests
         System.IO.File.WriteAllText(newFile, "v2");
         AppUpdate.Replace(exeFile, newFile, oldFile);
         Equal("v2", System.IO.File.ReadAllText(exeFile), "remplacement réussi : nouvelle version en place");
+
+        // Nouveau nom de l'app : les raccourcis « Scan Pilotes » sont renommés, sans doublon, et jamais recréés
+        string newLink = System.IO.Path.Combine(dir, "PC Tiptop.lnk"), oldLink = System.IO.Path.Combine(dir, "Scan Pilotes.lnk");
+        Installation.RenameShortcut(newLink);
+        Check(!System.IO.File.Exists(newLink), "raccourci supprimé par la personne : il ne revient pas");
+        System.IO.File.WriteAllText(oldLink, "lien");
+        Installation.RenameShortcut(newLink);
+        Check(System.IO.File.Exists(newLink) && !System.IO.File.Exists(oldLink), "ancien raccourci : renommé");
+        System.IO.File.WriteAllText(oldLink, "lien");
+        Installation.RenameShortcut(newLink);
+        Check(System.IO.File.Exists(newLink) && !System.IO.File.Exists(oldLink), "deux raccourcis : l'ancien est enlevé");
         System.IO.Directory.Delete(dir, true);
 
         // Palette d'accentuation bleue par défaut de Windows 11
@@ -468,7 +479,12 @@ static class Tests
     {
         const string exe = @"C:\Users\Jo\AppData\Local\Programs\Scan Pilotes\ScanPilotes.exe";
         var v = Installation.UninstallValues(exe, new Version(1, 3, 0, 0), new DateTime(2026, 12, 1), 420);
-        Equal("Scan Pilotes", (string)v["DisplayName"], "désinstallation : nom");
+        Equal("PC Tiptop", (string)v["DisplayName"], "désinstallation : nom");
+        // Les personnes en 1.8 gardent leurs réglages, leur rappel et leur mise à jour seulement si ces noms ne changent pas
+        Check(Installation.InstalledExe.EndsWith(@"\Programs\Scan Pilotes\ScanPilotes.exe"), "nouveau nom : l'exe installé ne change pas de place");
+        Equal("Scan Pilotes - rappel", Reminder.TaskName, "nouveau nom : même tâche de rappel");
+        Equal("Scan Pilotes - automatique", AutoMode.TaskName, "nouveau nom : même tâche automatique");
+        Check(Log.Folder.EndsWith(@"\ScanPilotes"), "nouveau nom : même dossier de données");
         Equal("1.3.0", (string)v["DisplayVersion"], "désinstallation : version");
         Equal("\"" + exe + "\" --desinstaller", (string)v["UninstallString"], "désinstallation : commande entre guillemets");
         Check(((string)v["QuietUninstallString"]).EndsWith("--desinstaller --silencieux"), "désinstallation : commande silencieuse");

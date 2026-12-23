@@ -195,7 +195,7 @@ namespace ScanPilotes.Wpf
             };
             DateTime? last = Settings.LastRestorePoint;
             string when = last.HasValue ? L.F("Dernier point de restauration : {0}.", last.Value.ToString(L.T("d MMMM yyyy 'à' HH:mm"), L.Culture))
-                                        : L.T("Scan Pilotes n’a pas encore créé de point de restauration sur ce PC, mais Windows en a peut-être fait un.");
+                                        : L.T("PC Tiptop n’a pas encore créé de point de restauration sur ce PC, mais Windows en a peut-être fait un.");
             var body = new List<Control>
             {
                 Txt(L.T("Si le PC marche moins bien depuis des mises à jour, Windows peut le remettre comme il était avant."), Theme.Intro, Theme.Text, false),

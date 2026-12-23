@@ -13,15 +13,15 @@ namespace ScanPilotes
         public static string DefaultPath()
         {
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            return Path.Combine(desktop, "Scan Pilotes – " + DateTime.Now.ToString("yyyy-MM-dd HH'h'mm") + ".txt");
+            return Path.Combine(desktop, "PC Tiptop – " + DateTime.Now.ToString("yyyy-MM-dd HH'h'mm") + ".txt");
         }
 
         /// <summary>Titre, date et version de l'app (en tête de tout rapport).</summary>
         public static void Header(StringBuilder sb, DateTime date)
         {
-            sb.AppendLine(L.F("Rapport Scan Pilotes – {0}", date.ToString("g", L.Culture)));
+            sb.AppendLine(L.F("Rapport PC Tiptop – {0}", date.ToString("g", L.Culture)));
             sb.AppendLine(new string('=', 60));
-            sb.AppendLine(L.F("Version  : Scan Pilotes {0}", AppUpdate.Current.ToString(3)));
+            sb.AppendLine(L.F("Version  : PC Tiptop {0}", AppUpdate.Current.ToString(3)));
         }
 
         public static string Build(ScanResult r)

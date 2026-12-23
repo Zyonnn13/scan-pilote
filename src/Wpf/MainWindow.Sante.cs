@@ -141,7 +141,7 @@ namespace ScanPilotes.Wpf
                 UpdateItem it = item;
                 card.Add(new CheckupRow(OutlineIcon.Apps, false, item.ShortTitle ?? item.Title, item.Subtitle, item.ShortAction, () => StopReminding(it)));
             }
-            ShowHealth(back, L.T("Applis à mettre à jour vous-même"), L.T("Scan Pilotes ne sait pas mettre à jour ces applis. Rien d’urgent : faites-le quand vous vous en servez."),
+            ShowHealth(back, L.T("Applis à mettre à jour vous-même"), L.T("PC Tiptop ne sait pas mettre à jour ces applis. Rien d’urgent : faites-le quand vous vous en servez."),
                 new List<Control> { card }, Bar(Primary(L.T("C’est bon"), back)));
         }
 

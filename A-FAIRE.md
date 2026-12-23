@@ -16,7 +16,7 @@ Fait :
 Reste :
 1. **Installateur et écran de lancement** (`InstallerForm`, `SplashForm`) : encore en WinForms. Les passer en WPF, puis supprimer les contrôles WinForms restants (`src/Ui/Controls.cs`, partie WinForms de `src/Ui/Visuals.cs`).
 2. **Essayer en vrai** : vraie analyse, vraie installation (relance en administrateur, compte standard), écran à 150 % puis passage sur un autre écran, lecteur d'écran (Narrateur), clavier seul.
-3. **Refaire les dessins du tutoriel et les captures** du LISEZMOI avec le nouveau look (`tools/tutorial/tutoriel.ps1`).
+3. **Refaire les anciennes captures** (`captures/0-…` à `8-…`) avec le nouveau look. Les dessins du tutoriel et les captures `app-…` sont à jour.
 4. **Vérifier la mise à jour automatique** depuis la 1.8 : l'ancienne version doit télécharger et lancer la nouvelle sans souci (même signature).
 5. **Publier en 2.0**, avec un « Quoi de neuf » qui présente le nouveau look.
 
@@ -29,7 +29,7 @@ Décidé le 10 décembre : une issue, une branche (`corrige/12-…`, `ajout/15-�
 - **SignPath Foundation** : faire signer l'exe gratuitement (projet open source) pour enlever l'écran bleu « Windows a protégé votre ordinateur ». Demande à faire au nom du propriétaire du dépôt. La licence (GPL v3) est prête.
 - En attendant : montrer dans le tutoriel quoi cliquer sur l'écran SmartScreen (« Informations complémentaires » → « Exécuter quand même »).
 - Page de présentation sur GitHub Pages.
-- Catalogue winget (`winget install ScanPilotes`), facultatif.
+- Catalogue winget (`winget install PCTiptop`), facultatif.
 
 ## 4. Idées en attente (pas encore choisies)
 

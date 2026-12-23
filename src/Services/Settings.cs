@@ -24,7 +24,7 @@ namespace ScanPilotes.Services
         }
 
         /// <summary>
-        /// Date du dernier point de restauration vu par Scan Pilotes (null : aucun). Notée pendant l'installation,
+        /// Date du dernier point de restauration vu par PC Tiptop (null : aucun). Notée pendant l'installation,
         /// car Windows ne laisse lire la liste qu'à un administrateur.
         /// </summary>
         public static DateTime? LastRestorePoint
@@ -125,7 +125,7 @@ namespace ScanPilotes.Services
 
         /// <summary>
         /// L'utilisateur a dit « C'est mon PC personnel » alors que le PC semble géré par une organisation :
-        /// Scan Pilotes installe quand même (non par défaut).
+        /// PC Tiptop installe quand même (non par défaut).
         /// </summary>
         public static bool PersonalPc
         {

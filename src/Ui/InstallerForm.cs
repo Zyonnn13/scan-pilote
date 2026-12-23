@@ -32,7 +32,7 @@ namespace ScanPilotes.Ui
         public InstallerForm(Version installedVersion)
         {
             _installedVersion = installedVersion;
-            Text = Updating ? L.T("Mettre à jour Scan Pilotes") : L.T("Installer Scan Pilotes");
+            Text = Updating ? L.T("Mettre à jour PC Tiptop") : L.T("Installer PC Tiptop");
             AccessibleName = Text;
             BackColor = Theme.WindowBg;
             ForeColor = Theme.Text;
@@ -94,12 +94,12 @@ namespace ScanPilotes.Ui
             reminder.Font = Theme.Body;
 
             string intro = Updating
-                ? L.F("Une version plus ancienne de Scan Pilotes ({0}) est installée sur ce PC. Elle va être remplacée par la version {1}.", _installedVersion.ToString(3), AppUpdate.Current.ToString(3))
-                : L.T("Scan Pilotes sera installé sur ce PC, pour votre compte. Aucune autorisation administrateur n’est demandée.");
+                ? L.F("Une version plus ancienne de PC Tiptop ({0}) est installée sur ce PC. Elle va être remplacée par la version {1}.", _installedVersion.ToString(3), AppUpdate.Current.ToString(3))
+                : L.T("PC Tiptop sera installé sur ce PC, pour votre compte. Aucune autorisation administrateur n’est demandée.");
 
             Show(new Control[]
                 {
-                    Txt(Updating ? L.T("Mettre à jour Scan Pilotes") : L.T("Installer Scan Pilotes"), Theme.Title, Theme.Text),
+                    Txt(Updating ? L.T("Mettre à jour PC Tiptop") : L.T("Installer PC Tiptop"), Theme.Title, Theme.Text),
                     Gap(Txt(intro, Theme.Intro, Theme.TextSecondary), 8),
                     Gap(desktop, 22),
                     Gap(reminder, 12),
@@ -110,7 +110,7 @@ namespace ScanPilotes.Ui
 
         static bool DesktopShortcutExists()
         {
-            return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Scan Pilotes.lnk"));
+            return Installation.HasDesktopShortcut;
         }
 
         // ───────────────────────────── 2. Installation ─────────────────────────────
@@ -166,11 +166,11 @@ namespace ScanPilotes.Ui
             Show(new Control[]
                 {
                     new BadgeIcon(HeaderBadge.Success, 48),
-                    Gap(Txt(Updating ? L.T("Scan Pilotes est à jour") : L.T("Scan Pilotes est installé"), Theme.Title, Theme.Text), 14),
+                    Gap(Txt(Updating ? L.T("PC Tiptop est à jour") : L.T("PC Tiptop est installé"), Theme.Title, Theme.Text), 14),
                     Gap(Txt((DesktopShortcutExists() ? L.T("Vous le trouverez dans le menu Démarrer et sur le Bureau.") : L.T("Vous le trouverez dans le menu Démarrer."))
                             + " " + L.T("Vous pouvez supprimer le fichier que vous avez reçu."), Theme.Intro, Theme.TextSecondary), 6),
                 },
-                Bar(Primary(L.T("Ouvrir Scan Pilotes"), () => { OpenAfter = true; Close(); }),
+                Bar(Primary(L.T("Ouvrir PC Tiptop"), () => { OpenAfter = true; Close(); }),
                     Link(L.T("Fermer"), Close)));
         }
 
@@ -182,7 +182,7 @@ namespace ScanPilotes.Ui
                     new BadgeIcon(HeaderBadge.Failure, 48),
                     Gap(Txt(L.T("L’installation n’a pas pu se faire"), Theme.Title, Theme.Text), 14),
                     Gap(Txt(error.Message, Theme.Intro, Theme.TextSecondary), 6),
-                    Gap(Txt(L.T("Si Scan Pilotes est ouvert, fermez-le puis réessayez. Vous pouvez aussi l’utiliser sans l’installer."),
+                    Gap(Txt(L.T("Si PC Tiptop est ouvert, fermez-le puis réessayez. Vous pouvez aussi l’utiliser sans l’installer."),
                             Theme.Body, Theme.TextSecondary), 12),
                 },
                 Bar(Primary(L.T("Réessayer"), ShowWelcome),

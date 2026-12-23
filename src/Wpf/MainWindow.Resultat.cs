@@ -108,7 +108,7 @@ namespace ScanPilotes.Wpf
 
                 if (auto.Count > 0 && managed)
                     // PC d'entreprise ou d'école : on montre seulement ce qui manque.
-                    body.Add(Gap(new NoteRow(L.T("Ce PC est géré par une organisation : Scan Pilotes n’installe rien. Montrez ce résultat à son service informatique."),
+                    body.Add(Gap(new NoteRow(L.T("Ce PC est géré par une organisation : PC Tiptop n’installe rien. Montrez ce résultat à son service informatique."),
                                              L.T("Enregistrer un rapport"), SaveReport), 12));
                 else if (auto.Any(i => i.Firmware && !i.Selected))
                     body.Add(Gap(new NoteRow(L.T("La mise à jour du BIOS est décochée par prudence. Ne la cochez que si le PC est branché, et ne l’éteignez surtout pas pendant l’installation."), null, null), 12));
@@ -180,7 +180,7 @@ namespace ScanPilotes.Wpf
             if (todos.Count == 0) return;
             body.Add(Gap(new SoftCard(OutlineIcon.Person,
                 L.Plural(todos.Count, "chose à faire vous-même", "choses à faire vous-même"),
-                L.T("Scan Pilotes ne peut pas s’en occuper à votre place."),
+                L.T("PC Tiptop ne peut pas s’en occuper à votre place."),
                 L.T(_todosOpen ? "Masquer" : "Voir"),
                 () => { _todosOpen = !_todosOpen; RedrawKeepingScroll(screen); }), 12));
             if (_todosOpen) body.Add(Gap(TodoCard(todos), 8));

@@ -1,12 +1,14 @@
 <img src="assets/logo.png" alt="" width="96">
 
-# Scan Pilotes
+# PC Tiptop
 
 Petite app Windows qui vérifie si un PC est à jour (Windows, pilotes, applications) et installe ce qui manque en un clic.
 
+> L'app s'appelait « Scan Pilotes » jusqu'à la 1.8. Seul le nom visible a changé : le dossier d'installation, le registre, les tâches planifiées et le journal gardent l'ancien nom, pour que les personnes qui l'ont déjà ne perdent rien.
+
 ## Le fichier à envoyer
 
-**`dist\ScanPilotes.exe`** (environ 430 Ko, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
+**`dist\PCTiptop.exe`** (environ 430 Ko, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
 
 **L'installateur.** Quand on ouvre le fichier reçu, un installateur en 3 étapes (Bienvenue → Installation → Terminé) installe l'app pour le compte de l'utilisateur, sans autorisation administrateur :
 - l'app est copiée dans `%LOCALAPPDATA%\Programs\Scan Pilotes` ;
@@ -19,16 +21,16 @@ Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail blo
 
 **Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée par un éditeur reconnu, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
 
-Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → Résultat → Installation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
+Dans l'app, la barre de gauche montre toujours l'étape en cours (Vérification → Bilan → Réparation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
 
 **Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-9.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`, qui refait aussi les dessins de l'app (`assets\tuto`, à recompiler ensuite).
 
 ## Ce que ton ami doit faire
 
-1. Double-cliquer sur `ScanPilotes.exe`.
+1. Double-cliquer sur `PCTiptop.exe`.
 2. **Au premier lancement**, Windows affiche « Windows a protégé votre ordinateur » (l'app n'est pas signée, c'est normal) :
    cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Cliquer sur **Installer**, puis **Ouvrir Scan Pilotes**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
+3. Cliquer sur **Installer**, puis **Ouvrir PC Tiptop**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
 4. Cliquer sur **Vérifier mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
 5. Cliquer sur **Tout mettre à jour**, puis **Installer**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
    La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
@@ -82,7 +84,7 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - **Couleur d'accentuation de Windows** pour les boutons et les liens, seulement si elle reste lisible (désactivable dans Paramètres → Apparence).
 - **Icône près de l'horloge** (`--icone`, lancée avec Windows quand l'app est installée) : verte si tout est à jour, orange s'il y a quelque chose à faire, grise si jamais vérifié ; un clic ouvre l'app. Désactivable dans Paramètres ou par clic droit.
 - **Mode jeu** : pendant un jeu, une vidéo ou une présentation en plein écran, le mode « tout seul » attend avant d'installer et le rappel attend avant de notifier (2 h au plus).
-- **Quoi de neuf** sur l'accueil après une mise à jour de l'app, et le **bilan du mois** (« Ce mois-ci, Scan Pilotes a installé 14 mises à jour »).
+- **Quoi de neuf** sur l'accueil après une mise à jour de l'app, et le **bilan du mois** (« Ce mois-ci, PC Tiptop a installé 14 mises à jour »).
 - L'icône près de l'horloge lance **une vérification discrète par jour** (`--verifier`, sans fenêtre ni notification) pour que sa couleur reste juste.
 - **Mises à jour de Windows qui échouent à chaque fois** : après 2 échecs, l'app ne les retente plus et propose « Ouvrir Windows Update ».
 - **Envoyer le rapport par e-mail** (Voir le détail) : le rapport est copié et un nouvel e-mail s'ouvre, il suffit de le coller.
@@ -103,7 +105,7 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - **En français ou en anglais** : l'app suit la langue de Windows (français si Windows est en français, anglais sinon), réglable dans Paramètres → Langue. Tous les textes français sont au « vous ». Le tutoriel a aussi ses dessins en anglais (`assets\tuto\tuto-en-N.png`, images à envoyer dans `tutoriel\en\`).
 - **Signaler un problème** (Paramètres, Voir le détail, écran de fin en cas d'échec) : la personne voit tout le rapport, sans son nom d'utilisateur, le nom du PC ni les adresses e-mail, puis l'ouvre en ticket GitHub (copié-collé), l'enregistre ou l'envoie par e-mail. Rien n'est envoyé tout seul.
 
-**Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
+**Mode démo** : `PCTiptop.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 
 **Écran « Avant d'installer »** (après « Tout mettre à jour ») : taille et durée estimées, place sur le disque, et deux cases. **Créer un point de restauration** (cochée selon Paramètres ; Windows n'en crée qu'un par 24 h, le plus récent sert alors ; si la protection du système est désactivée, l'app explique comment l'activer) et **Éteindre le PC à la fin** (compte à rebours de 60 s, annulable). Le mode « tout seul » suit le réglage de Paramètres.
 
@@ -139,9 +141,9 @@ Si tu changes un jour de dépôt :
 3. Pour chaque nouvelle version :
    - augmente le numéro dans `src\AssemblyInfo.cs` (`AssemblyVersion` et `AssemblyFileVersion`, par exemple `1.3.0.0`) ;
    - lance `.\tools\publish.ps1` : il compile et **signe** l'exe ;
-   - sur GitHub, crée une **release** nommée `v1.3.0` avec **les deux fichiers** `dist\ScanPilotes.exe` et `dist\ScanPilotes.exe.sig`.
+   - sur GitHub, crée une **release** nommée `v1.3.0` avec **les deux fichiers** `dist\PCTiptop.exe` et `dist\PCTiptop.exe.sig`.
 
-Au lancement suivant, ton ami voit « Une nouvelle version de Scan Pilotes est disponible » sur l'accueil.
+Au lancement suivant, ton ami voit « Une nouvelle version de PC Tiptop est disponible » sur l'accueil.
 
 **Signature.** L'app n'installe une nouvelle version que si sa signature correspond à la clé publique qu'elle contient (`src\Services\ReleaseKey.cs`). Même quelqu'un qui piraterait ton compte GitHub ne pourrait pas faire installer un autre programme chez ton ami. La clé privée qui signe est sur ce PC, dans `%APPDATA%\ScanPilotes-signature\cle-privee.xml` :
 - **fais-en une copie de secours** (clé USB, gestionnaire de mots de passe) : sans elle, les versions suivantes ne pourront plus s'installer automatiquement ;
@@ -163,7 +165,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 .\tools\ui-preview\preview.ps1 detail dark
 ```
 
-- `build.ps1` crée `dist\ScanPilotes.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque). Le logo est dessiné une seule fois, dans `Icons.AppIcon` (`src\Ui\Theme.cs`) : après l'avoir changé, relancer `tools\make-icon.ps1` (icône et `assets\logo.png`) puis `tools\tutorial\tutoriel.ps1`.
+- `build.ps1` crée `dist\PCTiptop.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque). Le logo est dessiné une seule fois, dans `Icons.AppIcon` (`src\Ui\Theme.cs`) : après l'avoir changé, relancer `tools\make-icon.ps1` (icône et `assets\logo.png`) puis `tools\tutorial\tutoriel.ps1`.
 - `test.ps1` lance les tests automatiques (lecture du tableau de winget, versions NVIDIA, identifiants matériels, rappel, numéros de version…).
 - `preview.ps1` affiche un écran avec de fausses données : `home`, `b` (choses à faire), `c` (tout à jour), `d` (non vérifié), `install`, `done`, `detail`, et `dark` pour le mode sombre, `contraste` pour le contraste élevé, `texte150` pour le texte agrandi à 150 %.
 

@@ -12,7 +12,7 @@ namespace ScanPilotes.Ui
 {
     /// <summary>
     /// Icône près de l'horloge (« ScanPilotes.exe --icone », lancée avec Windows) : verte quand le PC est à jour,
-    /// orange s'il y a quelque chose à faire, grise s'il n'a jamais été vérifié. Un clic ouvre Scan Pilotes.
+    /// orange s'il y a quelque chose à faire, grise s'il n'a jamais été vérifié. Un clic ouvre PC Tiptop.
     /// Elle lit l'état enregistré par la dernière vérification (PcState) : elle ne lance aucune analyse.
     /// </summary>
     static class TrayApp
@@ -122,15 +122,15 @@ namespace ScanPilotes.Ui
                         if (oldHandle != IntPtr.Zero) DestroyIcon(oldHandle);
                     };
 
-                    menu.Items.Add(L.T("Ouvrir Scan Pilotes"), null, (s, e) => Open(""));
+                    menu.Items.Add(L.T("Ouvrir PC Tiptop"), null, (s, e) => Open(""));
                     menu.Items.Add(L.T("Vérifier maintenant"), null, (s, e) => Open("--analyser --sans-lancement"));
                     menu.Items.Add(new ToolStripSeparator());
                     menu.Items.Add(L.T("Masquer cette icône"), null, (s, e) =>
                     {
                         Settings.TrayIcon = false;
                         Stop();
-                        MessageBox.Show(L.T("L’icône ne s’affichera plus. Vous pouvez la remettre dans Scan Pilotes → Paramètres."),
-                                        "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(L.T("L’icône ne s’affichera plus. Vous pouvez la remettre dans PC Tiptop → Paramètres."),
+                                        "PC Tiptop", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         Application.Exit();
                     });
                     menu.Items[0].Font = new Font(menu.Font, FontStyle.Bold);
@@ -143,7 +143,7 @@ namespace ScanPilotes.Ui
                     if (!Settings.TrayTipShown)
                     {
                         Settings.TrayTipShown = true;
-                        icon.BalloonTipTitle = L.T("Scan Pilotes est près de l’horloge");
+                        icon.BalloonTipTitle = L.T("PC Tiptop est près de l’horloge");
                         icon.BalloonTipText = L.T("Verte : votre PC est à jour. Orange : il y a quelque chose à faire. Si vous ne la voyez pas, cliquez sur la flèche ^ et glissez-la dans la barre des tâches.");
                         icon.BalloonTipIcon = ToolTipIcon.Info;
                         icon.ShowBalloonTip(15000);
@@ -269,19 +269,19 @@ namespace ScanPilotes.Ui
             if (state == null)
             {
                 level = Level.Unknown;
-                return L.T("Scan Pilotes : votre PC n’a pas encore été vérifié");
+                return L.T("PC Tiptop : votre PC n’a pas encore été vérifié");
             }
-            if (state.IsOld(now)) return L.F("Scan Pilotes : à vérifier (dernière fois {0})", PcState.Ago(state.Date, now));
-            if (state.Security > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Security, "problème de sécurité", "problèmes de sécurité"));
-            if (state.Updates > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Updates, "mise à jour à faire", "mises à jour à faire"));
-            if (state.Todos > 0) return L.F("Scan Pilotes : {0}", L.Plural(state.Todos, "chose à faire vous-même", "choses à faire vous-même"));
+            if (state.IsOld(now)) return L.F("PC Tiptop : à vérifier (dernière fois {0})", PcState.Ago(state.Date, now));
+            if (state.Security > 0) return L.F("PC Tiptop : {0}", L.Plural(state.Security, "problème de sécurité", "problèmes de sécurité"));
+            if (state.Updates > 0) return L.F("PC Tiptop : {0}", L.Plural(state.Updates, "mise à jour à faire", "mises à jour à faire"));
+            if (state.Todos > 0) return L.F("PC Tiptop : {0}", L.Plural(state.Todos, "chose à faire vous-même", "choses à faire vous-même"));
             if (!state.Complete)
             {
                 level = Level.Unknown;
-                return L.T("Scan Pilotes : la vérification n’a pas pu se terminer");
+                return L.T("PC Tiptop : la vérification n’a pas pu se terminer");
             }
             level = Level.Ok;
-            return L.T("Scan Pilotes : votre PC est à jour");
+            return L.T("PC Tiptop : votre PC est à jour");
         }
 
         /// <summary>L'icône de l'app avec une pastille de couleur en bas à droite.</summary>

@@ -5,7 +5,7 @@ using System.Threading;
 namespace ScanPilotes.Services
 {
     /// <summary>
-    /// Mode jeu : pendant un jeu, une vidéo ou une présentation en plein écran, Scan Pilotes attend
+    /// Mode jeu : pendant un jeu, une vidéo ou une présentation en plein écran, PC Tiptop attend
     /// avant d'installer (mode automatique) ou d'afficher une notification (rappel).
     /// </summary>
     public static class GameMode

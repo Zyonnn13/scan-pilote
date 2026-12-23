@@ -77,7 +77,7 @@ namespace ScanPilotes.Services
             Log.Write("Appli à mettre à jour soi-même : " + id + " (0x" + code.ToString("X8") + ")");
         }
 
-        /// <summary>« Réessayer avec Scan Pilotes » : toutes les applis seront retentées.</summary>
+        /// <summary>« Réessayer avec PC Tiptop » : toutes les applis seront retentées.</summary>
         public static void Clear()
         {
             Save(new List<Entry>());

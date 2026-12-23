@@ -2,9 +2,9 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
-[assembly: AssemblyTitle("Scan Pilotes")]
+[assembly: AssemblyTitle("PC Tiptop")]
 [assembly: AssemblyDescription("Vérifie et installe les mises à jour de Windows, des pilotes et des applications.")]
-[assembly: AssemblyProduct("Scan Pilotes")]
+[assembly: AssemblyProduct("PC Tiptop")]
 [assembly: AssemblyVersion("1.8.0.0")]
 [assembly: AssemblyFileVersion("1.8.0.0")]
 [assembly: ComVisible(false)]

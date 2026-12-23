@@ -1,6 +1,6 @@
 # Sécurité
 
-Scan Pilotes installe des logiciels avec les droits administrateur : une faille peut être grave. Merci de la signaler **en privé**.
+PC Tiptop installe des logiciels avec les droits administrateur : une faille peut être grave. Merci de la signaler **en privé**.
 
 ## Signaler une faille
 

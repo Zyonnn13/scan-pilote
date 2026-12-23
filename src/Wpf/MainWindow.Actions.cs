@@ -77,7 +77,7 @@ namespace ScanPilotes.Wpf
         {
             if (on && ManagedPc.IsManaged)
             {
-                MessageBox.Show(this, L.T("Ce PC est géré par une organisation : Scan Pilotes n’installe rien tout seul dessus. Si c’est votre PC personnel, indiquez-le dans Paramètres."),
+                MessageBox.Show(this, L.T("Ce PC est géré par une organisation : PC Tiptop n’installe rien tout seul dessus. Si c’est votre PC personnel, indiquez-le dans Paramètres."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -89,7 +89,7 @@ namespace ScanPilotes.Wpf
             if (on)
             {
                 Answer answer = MessageBox.Show(this,
-                    L.F("Chaque semaine ({0}), Scan Pilotes installera les mises à jour tout seul, sans rien demander, puis affichera un petit bilan. Un point de restauration est créé avant.\n\nWindows va demander votre accord une seule fois. Activer ?", Settings.ScheduleText),
+                    L.F("Chaque semaine ({0}), PC Tiptop installera les mises à jour tout seul, sans rien demander, puis affichera un petit bilan. Un point de restauration est créé avant.\n\nWindows va demander votre accord une seule fois. Activer ?", Settings.ScheduleText),
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != Answer.Yes) return;
             }
@@ -232,8 +232,8 @@ namespace ScanPilotes.Wpf
         /// <summary>Adresse d'un nouveau ticket GitHub, pré-rempli (le rapport lui-même est collé à la main : trop long pour une adresse).</summary>
         internal static string IssueUrl(string version)
         {
-            string body = L.T("**Ce qui s’est passé :**\n\n\n**Rapport de Scan Pilotes** (collez-le ici avec Ctrl + V) :\n\n");
-            return "https://github.com/" + AppUpdate.GitHubRepo + "/issues/new?title=" + Uri.EscapeDataString(L.F("Problème avec Scan Pilotes ({0})", version))
+            string body = L.T("**Ce qui s’est passé :**\n\n\n**Rapport de PC Tiptop** (collez-le ici avec Ctrl + V) :\n\n");
+            return "https://github.com/" + AppUpdate.GitHubRepo + "/issues/new?title=" + Uri.EscapeDataString(L.F("Problème avec PC Tiptop ({0})", version))
                  + "&body=" + Uri.EscapeDataString(body);
         }
 
@@ -299,8 +299,8 @@ namespace ScanPilotes.Wpf
             MessageBox.Show(this,
                 L.T("Le rapport est copié.\n\nUn nouvel e-mail va s’ouvrir : écrivez l’adresse de la personne qui vous aide, cliquez dans le message et collez le rapport (Ctrl + V)."),
                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            OpenLink("mailto:?subject=" + Uri.EscapeDataString(L.T("Rapport Scan Pilotes"))
-                     + "&body=" + Uri.EscapeDataString(L.T("Bonjour, voici le rapport de Scan Pilotes de mon PC :") + "\r\n\r\n"));
+            OpenLink("mailto:?subject=" + Uri.EscapeDataString(L.T("Rapport PC Tiptop"))
+                     + "&body=" + Uri.EscapeDataString(L.T("Bonjour, voici le rapport de PC Tiptop de mon PC :") + "\r\n\r\n"));
         }
 
         void SaveReport()

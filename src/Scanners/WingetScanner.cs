@@ -404,7 +404,7 @@ namespace ScanPilotes.Scanners
                     L.T("Installez l’outil de mise à jour des applications"),
                     L.T("Les applications n’ont pas pu être vérifiées : l’outil winget de Windows est absent."),
                     null);
-                missing.Subtitle = L.T("Il sert à mettre à jour Chrome, Discord, Steam… Scan Pilotes peut l’installer pour vous.");
+                missing.Subtitle = L.T("Il sert à mettre à jour Chrome, Discord, Steam… PC Tiptop peut l’installer pour vous.");
                 missing.Priority = 30;
                 missing.Action = ActionKind.InstallWinget;
                 missing.ActionText = L.T("Installer l’outil");
