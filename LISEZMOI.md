@@ -21,7 +21,7 @@ Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail blo
 
 **Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée par un éditeur reconnu, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
 
-Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → Résultat → Installation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
+Dans l'app, la barre de gauche montre toujours l'étape en cours (Vérification → Bilan → Réparation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
 
 **Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-9.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`, qui refait aussi les dessins de l'app (`assets\tuto`, à recompiler ensuite).
 
