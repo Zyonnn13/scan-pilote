@@ -33,7 +33,7 @@ namespace ScanPilotes.Wpf
     /// </summary>
     partial class MainWindow : Window
     {
-        const string AppTitle = "Scan Pilotes";
+        const string AppTitle = "PC Tiptop";
         static string ReminderText { get { return L.T("Me prévenir chaque semaine s’il y a des mises à jour"); } }
 
         StepSidebar _sidebar = new StepSidebar();

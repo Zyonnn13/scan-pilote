@@ -93,7 +93,7 @@ static class Tutoriel
 
     static void Step1(Graphics g)
     {
-        Header(g, 1, Tr("Double-cliquez sur Scan Pilotes", "Double-click Scan Pilotes"), Tr("Le fichier téléchargé (dans Téléchargements, par exemple).", "The file you downloaded (in Downloads, for example)."));
+        Header(g, 1, Tr("Double-cliquez sur PC Tiptop", "Double-click PC Tiptop"), Tr("Le fichier téléchargé (dans Téléchargements, par exemple).", "The file you downloaded (in Downloads, for example)."));
         Rectangle screen = Monitor(g);
         using (var b = new LinearGradientBrush(screen, Hex(0x3A7BD5), Hex(0x6FB1FC), 60f)) g.FillRectangle(b, screen);
         // Quelques icônes de bureau grisées
@@ -106,7 +106,7 @@ static class Tutoriel
         var icon = new Rectangle(screen.X + screen.Width / 2 - 70, screen.Y + 110, 140, 140);
         Fill(g, Color.FromArgb(70, 255, 255, 255), Round(Rectangle.Inflate(icon, 22, 22), 22));
         AppIcon(g, icon);
-        Text(g, "ScanPilotes.exe", 22, Color.White, new Rectangle(icon.X - 100, icon.Bottom + 28, icon.Width + 200, 40), true, true);
+        Text(g, "PCTiptop.exe", 22, Color.White, new Rectangle(icon.X - 100, icon.Bottom + 28, icon.Width + 200, 40), true, true);
         Cursor(g, new Point(icon.Right - 24, icon.Bottom - 20));
         Bubble(g, "×2", new Point(icon.Right + 90, icon.Y + 10), Orange);
     }
@@ -133,9 +133,9 @@ static class Tutoriel
 
     static void StepInstall(Graphics g)
     {
-        Header(g, 3, Tr("Cliquez sur « Installer »", "Click “Install”"), Tr("Scan Pilotes s’installe sur votre PC, comme une vraie appli. Ça prend 2 secondes.", "Scan Pilotes installs on your PC like a real app. It takes 2 seconds."));
-        Rectangle w = AppWindow(g, 0, new[] { Tr("Bienvenue", "Welcome"), "Installation", Tr("Terminé", "Done") }, Tr("Installer Scan Pilotes", "Install Scan Pilotes"));
-        Text(g, Tr("Installer Scan Pilotes", "Install Scan Pilotes"), 26, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 80, 48), false, true);
+        Header(g, 3, Tr("Cliquez sur « Installer »", "Click “Install”"), Tr("PC Tiptop s’installe sur votre PC, comme une vraie appli. Ça prend 2 secondes.", "PC Tiptop installs on your PC like a real app. It takes 2 seconds."));
+        Rectangle w = AppWindow(g, 0, new[] { Tr("Bienvenue", "Welcome"), "Installation", Tr("Terminé", "Done") }, Tr("Installer PC Tiptop", "Install PC Tiptop"));
+        Text(g, Tr("Installer PC Tiptop", "Install PC Tiptop"), 26, Ink, new Rectangle(w.X + 40, w.Y + 40, w.Width - 80, 48), false, true);
         Bars(g, w.X + 40, w.Y + 106, new[] { 520, 360 }, Light, 12, 26);
         string[] options = { Tr("Ajouter un raccourci sur le Bureau", "Add a shortcut on the desktop"), Tr("Me prévenir chaque semaine", "Let me know every week") };
         for (int i = 0; i < options.Length; i++)
@@ -227,7 +227,7 @@ static class Tutoriel
              18, Ink, new Rectangle(d.X + 26, d.Y + 46, d.Width - 52, 92), false, true);
         var ic = new Rectangle(d.X + 26, d.Y + 150, 56, 56);
         AppIcon(g, ic);
-        Text(g, "Scan Pilotes", 20, Ink, new Rectangle(ic.Right + 16, ic.Y, 300, ic.Height), false, true);
+        Text(g, "PC Tiptop", 20, Ink, new Rectangle(ic.Right + 16, ic.Y, 300, ic.Height), false, true);
         int bw = (d.Width - 26 * 2 - 12) / 2;
         var yes = new Rectangle(d.X + 26, d.Bottom - 70, bw, 46);
         var no = new Rectangle(yes.Right + 12, yes.Y, bw, 46);
@@ -331,7 +331,7 @@ static class Tutoriel
     /// </summary>
     static Rectangle AppWindow(Graphics g, int step)
     {
-        return AppWindow(g, step, new[] { Tr("Analyse", "Scan"), Tr("Résultat", "Result"), "Installation", Tr("Terminé", "Done") }, "Scan Pilotes");
+        return AppWindow(g, step, new[] { Tr("Analyse", "Scan"), Tr("Résultat", "Result"), "Installation", Tr("Terminé", "Done") }, "PC Tiptop");
     }
 
     static Rectangle AppWindow(Graphics g, int step, string[] names, string windowTitle)
@@ -363,7 +363,7 @@ static class Tutoriel
         }
         g.DrawLine(new Pen(Hex(0xE5E5E5), 2), side.Right, side.Y, side.Right, side.Bottom);
         AppIcon(g, new Rectangle(side.X + 24, side.Y + 26, 32, 32));
-        Text(g, "Scan Pilotes", 17, Ink, new Rectangle(side.X + 66, side.Y + 22, 170, 40), false, true);
+        Text(g, "PC Tiptop", 17, Ink, new Rectangle(side.X + 66, side.Y + 22, 170, 40), false, true);
         bool appSteps = names.Length == 4;   // la barre de l'app : une icône par étape
         for (int i = 0; i < names.Length; i++)
         {
@@ -581,7 +581,7 @@ static class Tutoriel
         using (Graphics g = Prepare(bmp))
         {
             g.Clear(Color.White);
-            Text(g, Tr("Mettre votre PC à jour avec Scan Pilotes", "Update your PC with Scan Pilotes"), 30, Ink, new Rectangle(0, 20, bmp.Width, 70), true, true);
+            Text(g, Tr("Mettre votre PC à jour avec PC Tiptop", "Update your PC with PC Tiptop"), 30, Ink, new Rectangle(0, 20, bmp.Width, 70), true, true);
             for (int i = 0; i < images.Count; i++)
             {
                 int x = margin + (i % cols) * (tile + margin);

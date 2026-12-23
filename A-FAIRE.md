@@ -29,7 +29,7 @@ Décidé le 10 décembre : une issue, une branche (`corrige/12-…`, `ajout/15-�
 - **SignPath Foundation** : faire signer l'exe gratuitement (projet open source) pour enlever l'écran bleu « Windows a protégé votre ordinateur ». Demande à faire au nom du propriétaire du dépôt. La licence (GPL v3) est prête.
 - En attendant : montrer dans le tutoriel quoi cliquer sur l'écran SmartScreen (« Informations complémentaires » → « Exécuter quand même »).
 - Page de présentation sur GitHub Pages.
-- Catalogue winget (`winget install ScanPilotes`), facultatif.
+- Catalogue winget (`winget install PCTiptop`), facultatif.
 
 ## 4. Idées en attente (pas encore choisies)
 

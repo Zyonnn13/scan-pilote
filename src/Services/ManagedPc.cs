@@ -6,7 +6,7 @@ namespace ScanPilotes.Services
 {
     /// <summary>
     /// PC géré par une entreprise ou une école : ses mises à jour sont l'affaire de son service informatique.
-    /// Scan Pilotes l'analyse alors sans rien installer, sauf si l'utilisateur dit que c'est son PC personnel.
+    /// PC Tiptop l'analyse alors sans rien installer, sauf si l'utilisateur dit que c'est son PC personnel.
     /// Seuls des signes nets comptent (pour ne pas bloquer un PC perso à tort) :
     /// rattaché à un domaine, joint à Microsoft Entra (compte de travail), ou Windows Update géré par un serveur (WSUS).
     /// </summary>

@@ -8,4 +8,4 @@ Closes #
 
 - [ ] `.\build.ps1` et `.\test.ps1` passent
 - [ ] Les textes ont leur traduction anglaise
-- [ ] Essayé avec `ScanPilotes.exe --demo` (capture jointe si un écran change)
+- [ ] Essayé avec `PCTiptop.exe --demo` (capture jointe si un écran change)

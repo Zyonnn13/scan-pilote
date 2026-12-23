@@ -57,7 +57,7 @@ namespace ScanPilotes.Wpf
             if (!Demo.Enabled && SingleInstance.IsInstalling())
             {
                 Log.Write("Installation refusée : une autre est déjà en cours");
-                MessageBox.Show(this, L.T("Scan Pilotes est déjà en train d’installer des mises à jour. Attendez qu’il ait fini, puis réessayez."),
+                MessageBox.Show(this, L.T("PC Tiptop est déjà en train d’installer des mises à jour. Attendez qu’il ait fini, puis réessayez."),
                                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
@@ -280,7 +280,7 @@ namespace ScanPilotes.Wpf
             if (open.Count > 0)
             {
                 Answer answer = MessageBox.Show(this,
-                    L.F("Pour réessayer, Scan Pilotes va fermer : {0}.\n\nPensez à enregistrer ce qui est ouvert dedans. Continuer ?", string.Join(", ", open)),
+                    L.F("Pour réessayer, PC Tiptop va fermer : {0}.\n\nPensez à enregistrer ce qui est ouvert dedans. Continuer ?", string.Join(", ", open)),
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != Answer.Yes) return;
             }
@@ -415,7 +415,7 @@ namespace ScanPilotes.Wpf
             if (s.LeftRunning)
                 body.Add(Gap(new InfoBanner(L.T("Une mise à jour se termine peut-être encore en arrière-plan : attendez un peu avant de redémarrer ou d’éteindre le PC.")), 10));
             if (_restartBlocked)
-                body.Add(Gap(new InfoBanner(L.T("Un programme a voulu redémarrer le PC pendant l’installation : Scan Pilotes l’en a empêché.")), 10));
+                body.Add(Gap(new InfoBanner(L.T("Un programme a voulu redémarrer le PC pendant l’installation : PC Tiptop l’en a empêché.")), 10));
 
             if (failed.Count > 0)
             {
@@ -428,15 +428,15 @@ namespace ScanPilotes.Wpf
                     retryable == 0 ? null : retryable == failed.Count ? L.T("Réessayer") : L.F("Réessayer ({0})", retryable),
                     RetryFailed), 12));
                 if (retryable > 0 && reboot)
-                    body.Add(Gap(Txt(L.T("Si cela échoue encore, redémarrez votre PC, puis relancez Scan Pilotes."),
+                    body.Add(Gap(Txt(L.T("Si cela échoue encore, redémarrez votre PC, puis relancez PC Tiptop."),
                                      Theme.Body, Theme.TextSecondary, false), 8));
                 List<string> permanent = failed.Where(i => i.Permanent).Select(i => L.F("« {0} »", i.Title)).ToList();
                 if (permanent.Count > 0)
                     body.Add(Gap(Txt(string.Join(", ", permanent)
-                                     + " " + L.T(permanent.Count == 1 ? "ne pourra pas être mise à jour par Scan Pilotes : à la prochaine analyse, elle passera dans « À faire vous-même », avec ce qu’il faut faire."
-                                                                  : "ne pourront pas être mises à jour par Scan Pilotes : à la prochaine analyse, elles passeront dans « À faire vous-même », avec ce qu’il faut faire."),
+                                     + " " + L.T(permanent.Count == 1 ? "ne pourra pas être mise à jour par PC Tiptop : à la prochaine analyse, elle passera dans « À faire vous-même », avec ce qu’il faut faire."
+                                                                  : "ne pourront pas être mises à jour par PC Tiptop : à la prochaine analyse, elles passeront dans « À faire vous-même », avec ce qu’il faut faire."),
                                      Theme.Body, Theme.TextSecondary, false), 10));
-                body.Add(Gap(new NoteRow(L.T("Un échec que vous ne comprenez pas ? Signalez-le pour aider à corriger Scan Pilotes."),
+                body.Add(Gap(new NoteRow(L.T("Un échec que vous ne comprenez pas ? Signalez-le pour aider à corriger PC Tiptop."),
                                          L.T("Signaler un problème"), () => ShowReportProblem(ShowDone)), 14));
             }
             AddTodos(body, todos, ShowDone);

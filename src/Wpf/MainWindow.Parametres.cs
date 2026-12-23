@@ -107,16 +107,16 @@ namespace ScanPilotes.Wpf
                 }));
             List<ManualApps.Entry> manual = ManualApps.All();
             apps.Add(Row(L.T("Applis à mettre à jour vous-même"), manual.Count == 0 ? L.T("Aucune") : string.Join(", ", manual.Select(m => m.Title)),
-                manual.Count == 0 ? null : L.T("Réessayer avec Scan Pilotes"), () =>
+                manual.Count == 0 ? null : L.T("Réessayer avec PC Tiptop"), () =>
                 {
                     ManualApps.Clear();
-                    MessageBox.Show(this, L.T("Scan Pilotes essaiera de nouveau de les mettre à jour à la prochaine installation."), AppTitle,
+                    MessageBox.Show(this, L.T("PC Tiptop essaiera de nouveau de les mettre à jour à la prochaine installation."), AppTitle,
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                     again();
                 }));
             AddSection(body, L.T("Applications"), null, apps);
 
-            // Scan Pilotes
+            // PC Tiptop
             var app = new List<Control>
             {
                 Row(L.T("Version"), AppUpdate.Current.ToString(3), AppUpdate.Configured ? L.T("Rechercher une mise à jour") : null, CheckAppUpdateNow),
@@ -125,14 +125,14 @@ namespace ScanPilotes.Wpf
                     Settings.TrayIcon = on;
                     TrayApp.Sync();
                 }),
-                Row(L.T("Signaler un problème"), L.T("Envoyer un rapport à l’auteur de Scan Pilotes"), L.T("Signaler"), () => ShowReportProblem(() => ShowSettings(back))),
-                Row(L.T("Historique"), L.T("Les mises à jour installées par Scan Pilotes"), L.T("Ouvrir"), () => OpenLink(History.FilePath)),
+                Row(L.T("Signaler un problème"), L.T("Envoyer un rapport à l’auteur de PC Tiptop"), L.T("Signaler"), () => ShowReportProblem(() => ShowSettings(back))),
+                Row(L.T("Historique"), L.T("Les mises à jour installées par PC Tiptop"), L.T("Ouvrir"), () => OpenLink(History.FilePath)),
                 Row(L.T("Journal"), L.T("Pour dépanner en cas de problème"), L.T("Ouvrir"), () => OpenLink(Log.FilePath)),
             };
             bool personal = Settings.PersonalPc;
             if (ManagedPc.Detected != ManagedPc.Signal.None)
                 app.Add(Row(L.T("PC géré par une organisation"),
-                    L.T(personal ? "Vous avez indiqué que c’est votre PC personnel : Scan Pilotes installe" : "Scan Pilotes analyse seulement, sans rien installer"),
+                    L.T(personal ? "Vous avez indiqué que c’est votre PC personnel : PC Tiptop installe" : "PC Tiptop analyse seulement, sans rien installer"),
                     L.T(personal ? "Analyser seulement" : "C’est mon PC personnel"), () =>
                     {
                         if (personal) Settings.PersonalPc = false;
@@ -140,8 +140,8 @@ namespace ScanPilotes.Wpf
                         again();
                     }));
             if (Installation.IsInstalled && !Demo.Enabled)
-                app.Add(Row(L.T("Désinstaller Scan Pilotes"), L.T("Retire l’app, ses raccourcis, le rappel et ses réglages"), L.T("Désinstaller"), UninstallFromSettings));
-            AddSection(body, "Scan Pilotes", null, app);
+                app.Add(Row(L.T("Désinstaller PC Tiptop"), L.T("Retire l’app, ses raccourcis, le rappel et ses réglages"), L.T("Désinstaller"), UninstallFromSettings));
+            AddSection(body, "PC Tiptop", null, app);
 
             _sidebar.SetLinks();
             SetScreen(header, new Padding(Theme.Px(32), Theme.Px(16), Theme.Px(32), Theme.Px(12)),
@@ -256,7 +256,7 @@ namespace ScanPilotes.Wpf
                     Busy(false);
                     if (info == null)
                     {
-                        MessageBox.Show(this, L.F("Vous avez déjà la dernière version de Scan Pilotes ({0}).", AppUpdate.Current.ToString(3)),
+                        MessageBox.Show(this, L.F("Vous avez déjà la dernière version de PC Tiptop ({0}).", AppUpdate.Current.ToString(3)),
                                         AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return;
                     }
@@ -271,12 +271,12 @@ namespace ScanPilotes.Wpf
         void UninstallFromSettings()
         {
             Answer answer = MessageBox.Show(this,
-                L.T("Désinstaller Scan Pilotes de ce PC ?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés."),
+                L.T("Désinstaller PC Tiptop de ce PC ?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés."),
                 AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             if (answer != Answer.Yes) return;
             try { Installation.Uninstall(); }
             catch (Exception ex) { Log.Error("désinstallation", ex); }
-            MessageBox.Show(this, L.T("Scan Pilotes a été désinstallé."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T("PC Tiptop a été désinstallé."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             Installation.DeleteFilesAfterExit();
             Close();
         }

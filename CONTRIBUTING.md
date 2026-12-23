@@ -1,4 +1,4 @@
-# Participer à Scan Pilotes
+# Participer à PC Tiptop
 
 Merci de vouloir aider ! Toutes les idées sont les bienvenues, en français ou en anglais.
 

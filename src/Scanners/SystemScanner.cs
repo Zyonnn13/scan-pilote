@@ -270,7 +270,7 @@ namespace ScanPilotes.Scanners
                 {
                     UpdateItem full = UpdateItem.Todo(
                         L.T("Votre disque est presque plein"),
-                        L.F("Il ne reste que {0} Go : les mises à jour risquent d’échouer. Scan Pilotes peut faire un peu de ménage.", free),
+                        L.F("Il ne reste que {0} Go : les mises à jour risquent d’échouer. PC Tiptop peut faire un peu de ménage.", free),
                         90, ActionKind.CleanDisk, L.T("Nettoyer"), link);
                     full.ShortTitle = L.T("Disque presque plein");
                     full.ShortText = text;

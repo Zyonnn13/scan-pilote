@@ -103,11 +103,11 @@ namespace ScanPilotes
             {
                 Log.Error("erreur dans la fenêtre", e.Exception);
                 MessageBox.Show(L.T("Une erreur inattendue s’est produite. Elle a été notée dans le journal.") + "\n\n" + e.Exception.Message,
-                                "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                "PC Tiptop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             };
             bool? dark = args.Contains("--sombre") ? true : args.Contains("--clair") ? false : job != null ? job.Dark : Settings.ForceDark;
             Theme.Init(dark, null, null, Settings.WindowsAccent);
-            Log.Write("Démarrage de Scan Pilotes " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
+            Log.Write("Démarrage de PC Tiptop " + AppUpdate.Current + (IsAdmin ? " (administrateur)" : " (sans droits admin)")
                       + (Demo.Enabled ? " — mode démo" : ""));
             Wpf.MainWindow.Init();
             if (Demo.Enabled)
@@ -160,11 +160,11 @@ namespace ScanPilotes
             return 0;
         }
 
-        /// <summary>Vrai si Scan Pilotes n'est pas déjà ouvert ; sinon, montre la fenêtre ouverte.</summary>
+        /// <summary>Vrai si PC Tiptop n'est pas déjà ouvert ; sinon, montre la fenêtre ouverte.</summary>
         static bool OnlyWindow(string[] args)
         {
             if (SingleInstance.TakeWindow(args.Contains(SingleInstance.ArgReplace))) return true;
-            Log.Write("Scan Pilotes est déjà ouvert : sa fenêtre passe devant");
+            Log.Write("PC Tiptop est déjà ouvert : sa fenêtre passe devant");
             SingleInstance.ShowOther();
             return false;
         }
@@ -192,8 +192,8 @@ namespace ScanPilotes
             if (!silent)
             {
                 DialogResult answer = MessageBox.Show(
-                    L.T("Désinstaller Scan Pilotes de ce PC ?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés."),
-                    "Scan Pilotes", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    L.T("Désinstaller PC Tiptop de ce PC ?\n\nLe rappel de la semaine, l’icône près de l’horloge, les raccourcis, les réglages et le journal seront aussi supprimés."),
+                    "PC Tiptop", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes) return 1;
             }
             try
@@ -205,7 +205,7 @@ namespace ScanPilotes
                 Log.Error("désinstallation", ex);
             }
             if (!silent)
-                MessageBox.Show(L.T("Scan Pilotes a été désinstallé."), "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(L.T("PC Tiptop a été désinstallé."), "PC Tiptop", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Installation.DeleteFilesAfterExit();
             return 0;
         }
@@ -295,7 +295,7 @@ namespace ScanPilotes
                 ? L.Plural(updates, "mise à jour à faire", "mises à jour à faire")
                 : L.T("Il reste des choses à faire sur votre PC");
             Log.Write("Rappel : notification (" + updates + " mises à jour, " + todos + " à faire)");
-            Notify(title, L.T("Cliquez ici pour mettre votre PC à jour avec Scan Pilotes."), ToolTipIcon.Info,
+            Notify(title, L.T("Cliquez ici pour mettre votre PC à jour avec PC Tiptop."), ToolTipIcon.Info,
                    () => Process.Start(Application.ExecutablePath, "--analyser"));
             return 0;
         }
@@ -389,7 +389,7 @@ namespace ScanPilotes
                 {
                     icon.Icon = SystemIcons.Information;
                 }
-                icon.Text = "Scan Pilotes";
+                icon.Text = "PC Tiptop";
                 icon.BalloonTipTitle = title;
                 icon.BalloonTipText = text;
                 icon.BalloonTipIcon = kind;

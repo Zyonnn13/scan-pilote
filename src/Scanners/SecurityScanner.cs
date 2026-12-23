@@ -44,7 +44,7 @@ namespace ScanPilotes.Scanners
 
             if (AutomaticUpdatesOff())
                 items.Add(Problem(L.T("Les mises à jour automatiques de Windows sont coupées"),
-                    L.T("Windows n’installe plus les correctifs de sécurité tout seul. Scan Pilotes le fera, mais seulement quand vous le lancerez."),
+                    L.T("Windows n’installe plus les correctifs de sécurité tout seul. PC Tiptop le fera, mais seulement quand vous le lancerez."),
                     L.T("Ouvrir Windows Update"), "ms-settings:windowsupdate-options", L.T("Mises à jour auto"), L.T("Coupées")));
             if (items.Count == 0 && avs != null)
             {

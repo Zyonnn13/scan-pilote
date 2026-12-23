@@ -109,7 +109,7 @@ namespace ScanPilotes.Services
                     {
                         item.ErrorCode = "0x8A150101";
                         item.InUse = true;
-                        message = L.F("{0} était ouvert : cliquez sur « Réessayer », Scan Pilotes le fermera pour vous.", item.Title);
+                        message = L.F("{0} était ouvert : cliquez sur « Réessayer », PC Tiptop le fermera pour vous.", item.Title);
                         return false;
                     }
                     break;

@@ -27,7 +27,7 @@ namespace ScanPilotes.Scanners
                     if (_session == null)
                     {
                         _session = Activator.CreateInstance(Type.GetTypeFromProgID("Microsoft.Update.Session"));
-                        _session.ClientApplicationID = "Scan Pilotes";
+                        _session.ClientApplicationID = "PC Tiptop";
                     }
                     return _session;
                 }

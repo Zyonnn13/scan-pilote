@@ -761,7 +761,7 @@ namespace ScanPilotes.Ui
         public SidebarTitle()
         {
             AccessibleRole = AccessibleRole.StaticText;
-            AccessibleName = "Scan Pilotes";
+            AccessibleName = "PC Tiptop";
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -770,7 +770,7 @@ namespace ScanPilotes.Ui
             g.SmoothingMode = SmoothingMode.AntiAlias;
             int icon = Px(26);
             Icons.AppIcon(g, new RectangleF(0, (Height - icon) / 2f, icon, icon));
-            TextRenderer.DrawText(g, "Scan Pilotes", Theme.Section, new Rectangle(icon + Px(10), 0, Width - icon - Px(10), Height),
+            TextRenderer.DrawText(g, "PC Tiptop", Theme.Section, new Rectangle(icon + Px(10), 0, Width - icon - Px(10), Height),
                                   Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
         }
     }

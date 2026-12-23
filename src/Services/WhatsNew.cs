@@ -3,7 +3,7 @@ using System;
 namespace ScanPilotes.Services
 {
     /// <summary>
-    /// « Quoi de neuf » : montré une fois sur l'accueil après une mise à jour de Scan Pilotes.
+    /// « Quoi de neuf » : montré une fois sur l'accueil après une mise à jour de PC Tiptop.
     /// Une nouvelle installation note la version comme déjà vue (rien à montrer la première fois).
     /// </summary>
     public static class WhatsNew
@@ -14,6 +14,7 @@ namespace ScanPilotes.Services
             {
                 return new[]
                 {
+                    L.T("Scan Pilotes s’appelle maintenant PC Tiptop. C’est la même app, avec tous vos réglages."),
                     L.T("Nouveau look : un bandeau de couleur montre tout de suite l’état de votre PC."),
                     L.T("L’accueil va droit au but : la note du PC et un grand bouton pour le vérifier."),
                     L.T("« Tout mettre à jour » est maintenant juste à côté du résultat."),
@@ -24,7 +25,7 @@ namespace ScanPilotes.Services
 
         public static string Title
         {
-            get { return L.F("Nouveau dans Scan Pilotes {0}", AppUpdate.Current.ToString(2)); }
+            get { return L.F("Nouveau dans PC Tiptop {0}", AppUpdate.Current.ToString(2)); }
         }
 
         public static bool ShouldShow()

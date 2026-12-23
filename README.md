@@ -1,9 +1,9 @@
 <p align="center"><img src="assets/logo.png" alt="" width="96"></p>
 
-<h1 align="center">Scan Pilotes</h1>
+<h1 align="center">PC Tiptop</h1>
 
 <p align="center">
-Votre PC est-il à jour ? Scan Pilotes vérifie Windows, les pilotes et les applications,<br>
+Votre PC est-il à jour ? PC Tiptop vérifie Windows, les pilotes et les applications,<br>
 puis installe ce qui manque en un clic. Gratuit, sans publicité, en français et en anglais.
 </p>
 
@@ -23,7 +23,7 @@ puis installe ce qui manque en un clic. Gratuit, sans publicité, en français e
 
 Il faut Windows 10 ou 11, rien d'autre.
 
-1. Téléchargez `ScanPilotes.exe` sur la [page des versions](https://github.com/Zyonnn13/scan-pilote/releases/latest) et ouvrez-le.
+1. Téléchargez `PCTiptop.exe` sur la [page des versions](https://github.com/Zyonnn13/scan-pilote/releases/latest) et ouvrez-le.
 2. Windows affiche « Windows a protégé votre ordinateur », car l'app n'a pas de certificat d'éditeur : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
 3. Suivez l'installateur, puis cliquez sur **Vérifier mon PC**.
 
@@ -50,15 +50,15 @@ Rien à installer, le compilateur C# fait partie de Windows :
 ```powershell
 .\build.ps1
 .\test.ps1
-.\dist\ScanPilotes.exe --demo
+.\dist\PCTiptop.exe --demo
 ```
 
 `--demo` montre tous les écrans sans rien installer. Le détail du fonctionnement et du code est dans [LISEZMOI.md](LISEZMOI.md).
 
 ## In English
 
-Scan Pilotes checks whether a Windows 10/11 PC is up to date (Windows, drivers, apps) and installs what's missing in one click. Free, no ads, no telemetry; it runs in English when Windows isn't in French. Issues and pull requests in English are welcome.
+PC Tiptop checks whether a Windows 10/11 PC is up to date (Windows, drivers, apps) and installs what's missing in one click. Free, no ads, no telemetry; it runs in English when Windows isn't in French. Issues and pull requests in English are welcome.
 
 ## Licence
 
-Copyright © 2026 Zyonnn13. Scan Pilotes est un logiciel libre, sous [licence GNU GPL v3](LICENSE) : vous pouvez l'utiliser, le modifier et le partager, à condition de garder le nom de l'auteur et de publier vos modifications sous la même licence. Il est fourni sans garantie.
+Copyright © 2026 Zyonnn13. PC Tiptop est un logiciel libre, sous [licence GNU GPL v3](LICENSE) : vous pouvez l'utiliser, le modifier et le partager, à condition de garder le nom de l'auteur et de publier vos modifications sous la même licence. Il est fourni sans garantie.

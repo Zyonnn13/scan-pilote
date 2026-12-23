@@ -11,12 +11,19 @@ namespace ScanPilotes.Services
     /// Installation de l'app pour le compte de l'utilisateur (sans droits administrateur), comme Discord ou VS Code :
     /// l'exe est copié dans %LOCALAPPDATA%\Programs\Scan Pilotes, avec des raccourcis (menu Démarrer, Bureau)
     /// et une entrée dans Paramètres → Applications, dont le bouton « Désinstaller » lance « ScanPilotes.exe --desinstaller ».
+    ///
+    /// L'app s'appelait « Scan Pilotes » avant la 2.0. Seul le nom visible a changé : le dossier, l'exe installé,
+    /// le registre (Software\ScanPilotes) et les tâches planifiées gardent l'ancien nom. Les changer ferait perdre
+    /// leurs réglages, leur rappel et leur mise à jour automatique aux personnes qui ont déjà l'app.
     /// </summary>
     public static class Installation
     {
+        /// <summary>Le nom visible de l'app.</summary>
+        public const string AppName = "PC Tiptop";
         public const string ArgUninstall = "--desinstaller";
         const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ScanPilotes";
-        const string ShortcutName = "Scan Pilotes.lnk";
+        const string ShortcutName = AppName + ".lnk";
+        const string OldShortcutName = "Scan Pilotes.lnk";
 
         public static string InstallDir
         {
@@ -40,6 +47,36 @@ namespace ScanPilotes.Services
         static string DesktopShortcut
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName); }
+        }
+
+        /// <summary>Vrai si l'app a un raccourci sur le Bureau (sous son nom actuel ou l'ancien).</summary>
+        public static bool HasDesktopShortcut
+        {
+            get { return File.Exists(DesktopShortcut) || File.Exists(OldShortcut(DesktopShortcut)); }
+        }
+
+        static string OldShortcut(string shortcut)
+        {
+            return Path.Combine(Path.GetDirectoryName(shortcut), OldShortcutName);
+        }
+
+        /// <summary>
+        /// Donne le nouveau nom à un raccourci « Scan Pilotes » (version 1.8 et avant). Sans ancien raccourci, ne fait rien :
+        /// un raccourci supprimé par la personne ne revient pas.
+        /// </summary>
+        internal static void RenameShortcut(string shortcut)
+        {
+            string old = OldShortcut(shortcut);
+            try
+            {
+                if (!File.Exists(old)) return;
+                if (File.Exists(shortcut)) File.Delete(old);
+                else File.Move(old, shortcut);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("nouveau nom du raccourci " + old, ex);
+            }
         }
 
         public static bool IsInstalled
@@ -102,9 +139,9 @@ namespace ScanPilotes.Services
         /// </summary>
         public static void Install(bool desktopShortcut, bool weeklyReminder, Action<string, float> progress)
         {
-            Log.Write("Installation de Scan Pilotes " + AppUpdate.Current + " dans " + InstallDir);
+            Log.Write("Installation de PC Tiptop " + AppUpdate.Current + " dans " + InstallDir);
             bool fresh = InstalledVersion == null;
-            progress(L.T("Copie de Scan Pilotes…"), 0.15f);
+            progress(L.T("Copie de PC Tiptop…"), 0.15f);
             Directory.CreateDirectory(InstallDir);
             string source = Application.ExecutablePath;
             if (!SamePath(source, InstalledExe))
@@ -122,6 +159,8 @@ namespace ScanPilotes.Services
             }
 
             progress(L.T("Création des raccourcis…"), 0.5f);
+            RenameShortcut(StartMenuShortcut);
+            RenameShortcut(DesktopShortcut);
             CreateShortcut(StartMenuShortcut);
             if (desktopShortcut) CreateShortcut(DesktopShortcut);
             else DeleteFile(DesktopShortcut);
@@ -149,9 +188,9 @@ namespace ScanPilotes.Services
         {
             string quoted = "\"" + exe + "\"";
             var values = new Dictionary<string, object>();
-            values["DisplayName"] = "Scan Pilotes";
+            values["DisplayName"] = AppName;
             values["DisplayVersion"] = version.ToString(3);
-            values["Publisher"] = "Scan Pilotes";
+            values["Publisher"] = AppName;
             values["DisplayIcon"] = exe + ",0";
             values["InstallLocation"] = Path.GetDirectoryName(exe);
             values["InstallDate"] = date.ToString("yyyyMMdd");
@@ -169,7 +208,7 @@ namespace ScanPilotes.Services
         /// </summary>
         public static void Uninstall()
         {
-            Log.Write("Désinstallation de Scan Pilotes");
+            Log.Write("Désinstallation de PC Tiptop");
             ScanPilotes.Ui.TrayApp.Stop();
             try { Reminder.Disable(); }
             catch { }
@@ -185,6 +224,8 @@ namespace ScanPilotes.Services
             }
             DeleteFile(StartMenuShortcut);
             DeleteFile(DesktopShortcut);
+            DeleteFile(OldShortcut(StartMenuShortcut));
+            DeleteFile(OldShortcut(DesktopShortcut));
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, false); }
             catch { }
             try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\ScanPilotes", false); }
@@ -249,11 +290,17 @@ namespace ScanPilotes.Services
         }
 
         /// <summary>
-        /// Version installée lancée : remet à jour le numéro affiché dans Paramètres → Applications
+        /// Version installée lancée : remet à jour le nom et le numéro affichés dans Paramètres → Applications
         /// (après une mise à jour automatique depuis GitHub, l'exe change mais pas l'entrée de Windows).
         /// </summary>
         public static void RefreshEntry()
         {
+            // (Reminder.InstalledExe : aussi l'app utilisée sans installation, qui a un raccourci dans le menu Démarrer.)
+            if (SamePath(Application.ExecutablePath, Reminder.InstalledExe))
+            {
+                RenameShortcut(StartMenuShortcut);
+                RenameShortcut(DesktopShortcut);
+            }
             if (!IsRunningInstalled) return;
             try
             {
@@ -261,7 +308,9 @@ namespace ScanPilotes.Services
                 {
                     if (k == null) return;
                     string current = AppUpdate.Current.ToString(3);
-                    if (k.GetValue("DisplayVersion") as string == current) return;
+                    if (k.GetValue("DisplayVersion") as string == current && k.GetValue("DisplayName") as string == AppName) return;
+                    k.SetValue("DisplayName", AppName);
+                    k.SetValue("Publisher", AppName);
                     k.SetValue("DisplayVersion", current);
                     k.SetValue("EstimatedSize", ExeSizeKb(), RegistryValueKind.DWord);
                     Log.Write("Entrée de Windows mise à jour : version " + current);

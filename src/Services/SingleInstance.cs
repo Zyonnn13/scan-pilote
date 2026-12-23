@@ -7,7 +7,7 @@ using System.Windows.Forms;
 namespace ScanPilotes.Services
 {
     /// <summary>
-    /// Une seule fenêtre Scan Pilotes à la fois (la deuxième montre la première), et une seule installation à la fois
+    /// Une seule fenêtre PC Tiptop à la fois (la deuxième montre la première), et une seule installation à la fois
     /// (fenêtre ou mode « tout seul »).
     /// </summary>
     public static class SingleInstance
@@ -47,7 +47,7 @@ namespace ScanPilotes.Services
                 }
                 catch { }
             }
-            MessageBox.Show(L.T("Scan Pilotes est déjà ouvert."), "Scan Pilotes", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(L.T("PC Tiptop est déjà ouvert."), "PC Tiptop", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         /// <summary>Vrai si une installation est en cours (dans une autre fenêtre ou en mode « tout seul »).</summary>
