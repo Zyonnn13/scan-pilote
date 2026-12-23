@@ -35,38 +35,3 @@ jobs:
         with:
           name: PCTiptop-non-signe
           path: dist/PCTiptop.exe
-
-      - name: Images (temporaire)
-        if: always()
-        shell: powershell
-        run: |
-          .\tools\tutorial\tutoriel.ps1
-          Add-Type -AssemblyName System.Drawing
-          Add-Type 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public static class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s); }'
-          [void][W]::SetProcessDPIAware()
-          New-Item -ItemType Directory -Force images | Out-Null
-          foreach ($s in 'tuto1','tuto4','tuto6') {
-            .\tools\ui-preview\preview.ps1 $s
-            Start-Sleep 9
-            $p = Get-Process Preview | Select-Object -First 1
-            [void][W]::SetForegroundWindow($p.MainWindowHandle)
-            Start-Sleep 1
-            $r = New-Object RECT
-            [void][W]::DwmGetWindowAttribute($p.MainWindowHandle, 9, [ref]$r, 16)
-            $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
-            $g = [Drawing.Graphics]::FromImage($b)
-            $g.CopyFromScreen($r.L, $r.T, 0, 0, $b.Size)
-            $b.Save("$pwd\images\$s.png")
-            Stop-Process $p; Start-Sleep 1
-          }
-          Copy-Item assets\tuto images\tuto -Recurse
-          Copy-Item tutoriel images\tutoriel -Recurse
-      - name: Images dans le journal (temporaire)
-        shell: powershell
-        run: |
-          $n = "$pwd\images\".Length
-          Get-ChildItem images -Recurse -File | ForEach-Object {
-            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-            [Console]::WriteLine("@@F " + $_.FullName.Substring($n).Replace('\','/'))
-            for ($i = 0; $i -lt $b.Length; $i += 4000) { [Console]::WriteLine("@@D " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
-          }
