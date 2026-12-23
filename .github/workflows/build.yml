@@ -61,9 +61,12 @@ jobs:
           }
           Copy-Item assets\tuto images\tuto -Recurse
           Copy-Item tutoriel images\tutoriel -Recurse
-      - name: Garder les images (temporaire)
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: images
-          path: images
+      - name: Images dans le journal (temporaire)
+        shell: powershell
+        run: |
+          $n = "$pwd\images\".Length
+          Get-ChildItem images -Recurse -File | ForEach-Object {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            [Console]::WriteLine("@@F " + $_.FullName.Substring($n).Replace('\','/'))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { [Console]::WriteLine("@@D " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+          }
