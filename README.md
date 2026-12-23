@@ -15,7 +15,7 @@ puis installe ce qui manque en un clic. Gratuit, sans publicité, en français e
 
 | Le résultat | Avant d'installer |
 |---|---|
-| ![Résultat de l'analyse : 7 mises à jour à faire](captures/app-resultat.png) | ![Choix du point de restauration](captures/app-avant-installer.png) |
+| ![Résultat de l'analyse : 27 mises à jour à faire](captures/app-resultat.png) | ![Choix du point de restauration](captures/app-avant-installer.png) |
 | **L'installation** | **C'est fini** |
 | ![Installation en cours, avec le pourcentage](captures/app-installation.png) | ![Bilan des mises à jour](captures/app-termine.png) |
 
