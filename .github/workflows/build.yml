@@ -35,3 +35,35 @@ jobs:
         with:
           name: PCTiptop-non-signe
           path: dist/PCTiptop.exe
+
+      - name: Images (temporaire)
+        if: always()
+        shell: powershell
+        run: |
+          .\tools\tutorial\tutoriel.ps1
+          Add-Type -AssemblyName System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public struct RECT { public int L, T, R, B; } public static class W { [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s); }'
+          [void][W]::SetProcessDPIAware()
+          New-Item -ItemType Directory -Force images | Out-Null
+          foreach ($s in 'b','avant','install','done','home','reglages','setup','tuto1') {
+            .\tools\ui-preview\preview.ps1 $s
+            Start-Sleep 9
+            $p = Get-Process Preview | Select-Object -First 1
+            [void][W]::SetForegroundWindow($p.MainWindowHandle)
+            Start-Sleep 1
+            $r = New-Object RECT
+            [void][W]::DwmGetWindowAttribute($p.MainWindowHandle, 9, [ref]$r, 16)
+            $b = New-Object Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+            $g = [Drawing.Graphics]::FromImage($b)
+            $g.CopyFromScreen($r.L, $r.T, 0, 0, $b.Size)
+            $b.Save("$pwd\images\$s.png")
+            Stop-Process $p; Start-Sleep 1
+          }
+          Copy-Item assets\tuto images\tuto -Recurse
+          Copy-Item tutoriel images\tutoriel -Recurse
+      - name: Garder les images (temporaire)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: images
+          path: images
