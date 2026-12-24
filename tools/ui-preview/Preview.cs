@@ -187,13 +187,13 @@ static class Preview
         {
             var gpu = UpdateItem.Todo("Pilote de carte graphique NVIDIA à mettre à jour", "Ce pilote se télécharge directement sur le site de NVIDIA.", 50, ActionKind.OpenLink, "Ouvrir le site NVIDIA", "https://www.nvidia.com/fr-fr/drivers/");
             gpu.ShortTitle = "Pilote NVIDIA"; gpu.ShortText = "Mise à jour à télécharger soi-même"; gpu.ShortAction = "Ouvrir le site";
-            gpu.DriverRowTitle = "NVIDIA GeForce RTX 3050 Laptop"; gpu.DriverRowText = "546.33 · à faire toi-même";
+            gpu.DriverRowTitle = "NVIDIA GeForce RTX 3050 Laptop"; gpu.DriverRowText = "546.33 · à faire vous-même";
             r.Items.Add(gpu);
-            var dev = UpdateItem.Todo("Périphérique inconnu – Aucun pilote installé", "Un appareil de ton PC n’a pas de pilote, il ne marche peut-être pas.", 60, ActionKind.OpenLink, "Chercher le pilote", "https://www.catalog.update.microsoft.com/");
+            var dev = UpdateItem.Todo("Périphérique inconnu – Aucun pilote installé", "Un appareil de votre PC n’a pas de pilote, il ne marche peut-être pas.", 60, ActionKind.OpenLink, "Chercher le pilote", "https://www.catalog.update.microsoft.com/");
             dev.ShortTitle = "Périphérique inconnu"; dev.ShortText = @"PCI\VEN_10EC&DEV_5287"; dev.ShortAction = "Chercher";
             dev.DriverRowTitle = "Périphérique inconnu"; dev.DriverRowText = "Aucun pilote installé";
             r.Items.Add(dev);
-            var reboot = UpdateItem.Todo("Un redémarrage est en attente", "Des mises à jour attendent un redémarrage pour se terminer. Enregistre ton travail avant.", 100, ActionKind.Restart, "Redémarrer maintenant", null);
+            var reboot = UpdateItem.Todo("Un redémarrage est en attente", "Des mises à jour attendent un redémarrage pour se terminer. Enregistrez votre travail avant.", 100, ActionKind.Restart, "Redémarrer maintenant", null);
             reboot.ShortTitle = "Redémarrage en attente"; reboot.ShortText = "Demandé par une mise à jour précédente"; reboot.ShortAction = "Redémarrer";
             r.Items.Add(reboot);
         }

@@ -39,8 +39,10 @@ Il faut Windows 10 ou 11, rien d'autre.
 ## Sécurité et vie privée
 
 - L'analyse se fait sans droits administrateur ; Windows ne les demande que pour installer.
-- Rien n'est envoyé : pas de compte, pas de statistiques.
+- Rien n'est collecté : pas de compte, pas de statistiques. L'app contacte seulement Microsoft, les éditeurs de vos applis, NVIDIA ou AMD (pilote graphique) et GitHub (nouvelle version).
 - Les nouvelles versions de l'app ne s'installent que si elles sont signées avec la clé de l'auteur.
+- **Politique de signature du code (Code signing policy)** : l'app n'a pas encore de certificat d'éditeur. Auteur, relecteur et responsable des versions : [Zyonnn13](https://github.com/Zyonnn13).
+- Si votre antivirus bloque l'app, ne le désactivez pas : [signalez-le](https://github.com/Zyonnn13/scan-pilote/issues/new/choose).
 - Une faille ? Voir [SECURITY.md](SECURITY.md).
 
 ## Compiler soi-même

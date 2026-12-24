@@ -1,6 +1,6 @@
 # À faire
 
-État au 9 décembre 2026 : v1.8.0 publiée, nouveau logo commité (pas encore publié). La fenêtre principale est réécrite en WPF (branche `wpf`, pas encore envoyée sur GitHub).
+État au 24 décembre 2026 : v1.8.0 publiée ; la 2.0 (PC Tiptop, fenêtre WPF, bilan de santé) est prête à essayer, pas encore publiée.
 
 ## 1. Passage à WPF avec animations (en cours)
 
@@ -18,7 +18,8 @@ Reste :
 2. **Essayer en vrai** : vraie analyse, vraie installation (relance en administrateur, compte standard), écran à 150 % puis passage sur un autre écran, lecteur d'écran (Narrateur), clavier seul.
 3. **Refaire les anciennes captures** (`captures/0-…` à `8-…`) avec le nouveau look. Les dessins du tutoriel et les captures `app-…` sont à jour.
 4. **Vérifier la mise à jour automatique** depuis la 1.8 : l'ancienne version doit télécharger et lancer la nouvelle sans souci (même signature).
-5. **Publier en 2.0**, avec un « Quoi de neuf » qui présente le nouveau look.
+5. **Blocage par Defender** : le 23 décembre 2026, une version non signée installée par-dessus la 1.8 a été mise en quarantaine (`Behavior:Win32/Persistence.A!ml`). À signaler à Microsoft, puis à réessayer avant de publier.
+6. **Publier en 2.0** (numéro et « Quoi de neuf » à jour).
 
 ## 2. Façon de travailler
 
@@ -27,8 +28,8 @@ Décidé le 10 décembre : une issue, une branche (`corrige/12-…`, `ajout/15-�
 ## 3. Diffusion (gratuit)
 
 - **SignPath Foundation** : faire signer l'exe gratuitement (projet open source) pour enlever l'écran bleu « Windows a protégé votre ordinateur ». Demande à faire au nom du propriétaire du dépôt. La licence (GPL v3) est prête.
-- En attendant : montrer dans le tutoriel quoi cliquer sur l'écran SmartScreen (« Informations complémentaires » → « Exécuter quand même »).
-- Page de présentation sur GitHub Pages.
+- Écran SmartScreen : montré dans le tutoriel (étape 2) et sur la page web.
+- Page web prête dans `docs/`. Une fois la 2.0 publiée : Settings → Pages → Deploy from a branch → `main`, dossier `/docs`.
 - Catalogue winget (`winget install PCTiptop`), facultatif.
 
 ## 4. Idées en attente (pas encore choisies)

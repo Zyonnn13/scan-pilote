@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version de PC Tiptop
       description: Dans Paramètres, tout en bas.
-      placeholder: 1.8.0
+      placeholder: 2.0.0
   - type: dropdown
     id: windows
     attributes:

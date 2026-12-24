@@ -15,10 +15,10 @@ namespace ScanPilotes.Services
                 return new[]
                 {
                     L.T("Scan Pilotes s’appelle maintenant PC Tiptop. C’est la même app, avec tous vos réglages."),
-                    L.T("Nouveau look : un bandeau de couleur montre tout de suite l’état de votre PC."),
-                    L.T("L’accueil va droit au but : la note du PC et un grand bouton pour le vérifier."),
-                    L.T("« Tout mettre à jour » est maintenant juste à côté du résultat."),
-                    L.T("Les échecs et les choses à faire vous-même s’affichent plus calmement."),
+                    L.T("Un vrai bilan de santé : ce qu’il faut régler, et ce qui va déjà bien."),
+                    L.T("Coupez en un clic les programmes qui se lancent avec le PC. Rien n’est supprimé."),
+                    L.T("Avant d’installer, l’app montre la taille, la durée et la place libre, et propose un point de restauration."),
+                    L.T("Si quelque chose ne va plus après une mise à jour, l’app vous aide à revenir en arrière."),
                 };
             }
         }

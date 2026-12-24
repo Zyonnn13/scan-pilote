@@ -8,7 +8,7 @@ Petite app Windows qui vérifie si un PC est à jour (Windows, pilotes, applicat
 
 ## Le fichier à envoyer
 
-**`dist\PCTiptop.exe`** (environ 430 Ko, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
+**`dist\PCTiptop.exe`** (environ 1,2 Mo, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
 
 **L'installateur.** Quand on ouvre le fichier reçu, un installateur en 3 étapes (Bienvenue → Installation → Terminé) installe l'app pour le compte de l'utilisateur, sans autorisation administrateur :
 - l'app est copiée dans `%LOCALAPPDATA%\Programs\Scan Pilotes` ;
@@ -264,6 +264,7 @@ src/
     ├── InstallerForm.cs          l'installateur (Bienvenue → Installation → Terminé)
     └── SplashForm.cs             l'écran de lancement bleu
 tests/Tests.cs                    tests automatiques
+docs/                             page web de téléchargement (GitHub Pages)
 tools/ui-preview/                 aperçu des écrans avec de fausses données
 tools/publish.ps1                 compile et signe une nouvelle version (avec tools/release/Sign.cs)
 ```

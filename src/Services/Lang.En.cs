@@ -460,10 +460,10 @@ namespace ScanPilotes.Services
             { "Redémarrez le PC si l’app vous le demande. Ensuite, elle vous prévient chaque semaine s’il y a du nouveau.", "Restart the PC if the app asks you to. After that, it lets you know every week if there's anything new." },
             // ── WhatsNew.cs ──
             { "Scan Pilotes s’appelle maintenant PC Tiptop. C’est la même app, avec tous vos réglages.", "Scan Pilotes is now called PC Tiptop. It’s the same app, with all your settings." },
-            { "Nouveau look : un bandeau de couleur montre tout de suite l’état de votre PC.", "New look: a coloured banner shows your PC's state at a glance." },
-            { "L’accueil va droit au but : la note du PC et un grand bouton pour le vérifier.", "The home screen gets straight to the point: your PC's score and a big button to check it." },
-            { "« Tout mettre à jour » est maintenant juste à côté du résultat.", "\"Update everything\" now sits right next to the result." },
-            { "Les échecs et les choses à faire vous-même s’affichent plus calmement.", "Failures and things to do yourself are shown more calmly." },
+            { "Un vrai bilan de santé : ce qu’il faut régler, et ce qui va déjà bien.", "A real health check: what needs fixing, and what is already fine." },
+            { "Coupez en un clic les programmes qui se lancent avec le PC. Rien n’est supprimé.", "Turn off in one click the programs that start with the PC. Nothing is removed." },
+            { "Avant d’installer, l’app montre la taille, la durée et la place libre, et propose un point de restauration.", "Before installing, the app shows the size, the time and the free space, and offers a restore point." },
+            { "Si quelque chose ne va plus après une mise à jour, l’app vous aide à revenir en arrière.", "If something goes wrong after an update, the app helps you go back." },
             { "Nouveau dans PC Tiptop {0}", "New in PC Tiptop {0}" },
             // ── WindowsFailures.cs ──
             { "Installer « {0} » avec Windows Update", "Install \"{0}\" with Windows Update" },
