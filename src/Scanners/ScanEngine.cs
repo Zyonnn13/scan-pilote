@@ -32,6 +32,30 @@ namespace ScanPilotes.Scanners
             get { return Items.Where(i => i.Category == Category.Manual && (!i.IsCheckError || i.Action != ActionKind.None)).ToList(); }
         }
 
+        /// <summary>
+        /// Les choses à faire, comme on les montre et comme on les compte dans la note : plusieurs applis
+        /// à mettre à jour soi-même ne font qu'un seul point.
+        /// </summary>
+        public List<UpdateItem> Points
+        {
+            get
+            {
+                List<UpdateItem> apps = ManualApps, points = Todos;
+                if (apps.Count < 2) return points;
+                points.RemoveAll(i => apps.Contains(i));
+                UpdateItem group = UpdateItem.Todo(L.F("{0} applis à mettre à jour vous-même", apps.Count),
+                    string.Join(", ", apps.Select(i => i.ShortTitle ?? i.Title)) + ".", 5, ActionKind.ManualApps, L.T("Voir"), null);
+                points.Add(group);
+                return points;
+            }
+        }
+
+        /// <summary>Les applis que winget ne sait pas mettre à jour.</summary>
+        public List<UpdateItem> ManualApps
+        {
+            get { return Todos.Where(i => i.Action == ActionKind.IgnoreApp).ToList(); }
+        }
+
         /// <summary>Les vérifications qui n'ont pas pu se faire.</summary>
         public List<UpdateItem> CheckErrors
         {

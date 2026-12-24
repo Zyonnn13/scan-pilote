@@ -69,7 +69,7 @@ namespace ScanPilotes.Installers
                     status(L.T("Téléchargement…"));
                     dynamic downloader = session.CreateUpdateDownloader();
                     downloader.Updates = collection;
-                    dynamic download = Download(downloader, status);
+                    dynamic download = Download(downloader, Half(item, 0), status);
                     int downloadCode = Convert.ToInt32(download.ResultCode);
                     if (downloadCode != 2 && downloadCode != 3)
                     {
@@ -82,7 +82,7 @@ namespace ScanPilotes.Installers
                 status(L.T("Installation…"));
                 dynamic installer = session.CreateUpdateInstaller();
                 installer.Updates = collection;
-                dynamic result = Install(installer, status);
+                dynamic result = Install(installer, Half(item, 0.5), status);
                 int code = Convert.ToInt32(result.ResultCode);
                 reboot = (bool)result.RebootRequired;
                 Log.Write("Windows Update « " + item.Title + " » : résultat " + code + (reboot ? ", redémarrage nécessaire" : ""));
@@ -105,8 +105,14 @@ namespace ScanPilotes.Installers
             }
         }
 
+        /// <summary>Le téléchargement remplit la première moitié de la jauge, l'installation la seconde.</summary>
+        static Action<int> Half(UpdateItem item, double start)
+        {
+            return percent => item.Progress = start + Math.Max(0, Math.Min(100, percent)) / 200.0;
+        }
+
         /// <summary>Téléchargement asynchrone avec pourcentage ; repli sur la version simple si ça échoue.</summary>
-        static dynamic Download(dynamic downloader, Action<string> status)
+        static dynamic Download(dynamic downloader, Action<int> progress, Action<string> status)
         {
             dynamic job;
             try
@@ -119,11 +125,11 @@ namespace ScanPilotes.Installers
                 Log.Error("téléchargement asynchrone (repli sur la version simple)", ex);
                 return downloader.Download();
             }
-            WaitWithProgress(job, status, L.T("Téléchargement…"));
+            WaitWithProgress(job, progress, status, L.T("Téléchargement…"));
             return downloader.EndDownload(job);
         }
 
-        static dynamic Install(dynamic installer, Action<string> status)
+        static dynamic Install(dynamic installer, Action<int> progress, Action<string> status)
         {
             dynamic job;
             try
@@ -136,11 +142,11 @@ namespace ScanPilotes.Installers
                 Log.Error("installation asynchrone (repli sur la version simple)", ex);
                 return installer.Install();
             }
-            WaitWithProgress(job, status, L.T("Installation…"));
+            WaitWithProgress(job, progress, status, L.T("Installation…"));
             return installer.EndInstall(job);
         }
 
-        static void WaitWithProgress(dynamic job, Action<string> status, string label)
+        static void WaitWithProgress(dynamic job, Action<int> progress, Action<string> status, string label)
         {
             int lastPercent = -1;
             while (!(bool)job.IsCompleted)
@@ -151,6 +157,7 @@ namespace ScanPilotes.Installers
                     if (percent != lastPercent)
                     {
                         lastPercent = percent;
+                        progress(percent);
                         status(label.TrimEnd('…') + "… " + percent + " %");
                     }
                 }

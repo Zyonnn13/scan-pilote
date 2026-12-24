@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Tiptop : votre PC est-il à jour ?</title>
+<meta name="description" content="PC Tiptop vérifie Windows, les pilotes et les applications, puis installe ce qui manque. Gratuit, sans publicité, pour Windows 10 et 11.">
+<meta property="og:title" content="PC Tiptop">
+<meta property="og:description" content="Vérifiez votre PC et mettez-le à jour en un clic. Gratuit, sans publicité.">
+<meta property="og:image" content="https://zyonnn13.github.io/scan-pilote/img/app-resultat.png">
+<link rel="icon" href="img/logo.png">
+<style>
+:root{color-scheme:light dark;--fond:#fff;--encre:#14202e;--doux:#4a5868;--bleu:#0f5fb8;--bande:#0f5fb8;--creme:#ffe9d2;--encre-creme:#4a2508;--trait:#d5dde6}
+@media(prefers-color-scheme:dark){:root{--fond:#101820;--encre:#eef3f8;--doux:#b3c0cd;--bleu:#7dbcff;--bande:#0c4687;--creme:#3b2918;--encre-creme:#ffe3c8;--trait:#2c3a48}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+a{color:var(--bleu)}
+a:focus-visible,summary:focus-visible{outline:3px solid #ff8a00;outline-offset:3px;border-radius:6px}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.4vw,60px);font-weight:700}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:700;margin-bottom:28px}
+h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 14px;max-width:64ch}
+.bande{padding:clamp(44px,6vw,84px) max(5vw,18px)}
+.dans{max-width:1140px;margin:auto}
+.haut{background:var(--bande);color:#fff;padding-top:20px}
+.haut a{color:#fff}
+nav{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:center;margin-bottom:clamp(32px,5vw,60px)}
+nav b{display:flex;gap:10px;align-items:center;font-size:20px;margin-right:auto}
+nav a{padding:10px 0}
+.duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(28px,5vw,68px);align-items:center}
+.duo p{font-size:20px;margin:20px 0 28px}
+.capture{border-radius:10px;box-shadow:0 18px 44px rgb(0 0 0/.34)}
+.haut .bouton{display:inline-block;background:#fff;color:#0c4687;font-size:20px;font-weight:700;text-decoration:none;padding:16px 28px;border-radius:10px}
+.haut .bouton:hover{background:#ffe9d2}
+.haut small{display:block;margin-top:14px;font-size:15px}
+.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 44px}
+.trois p{color:var(--doux);margin:0}
+.creme{background:var(--creme);color:var(--encre-creme)}
+.creme .duo p{font-size:17px;margin:0 0 14px}
+.creme img{border-radius:12px;max-width:500px;width:100%;justify-self:center}
+ol{padding-left:24px;margin:0 0 18px}
+li{margin-bottom:10px;max-width:62ch}
+details{border-top:1px solid var(--trait);padding:4px 0}
+details:last-of-type{border-bottom:1px solid var(--trait)}
+summary{cursor:pointer;font-weight:600;font-size:18px;padding:14px 0}
+.texte h3{margin-top:28px}
+footer{border-top:1px solid var(--trait);color:var(--doux);font-size:15px}
+footer .dans{display:flex;flex-wrap:wrap;gap:8px 26px}
+@media(max-width:820px){.duo,.trois{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="bande haut"><div class="dans">
+  <nav aria-label="Menu">
+    <b><img src="img/logo.png" alt="" width="36" height="36">PC Tiptop</b>
+    <a href="#installer">Installer</a>
+    <a href="#questions">Questions</a>
+    <a href="#confidentialite">Vie privée</a>
+    <a href="#english" lang="en">English</a>
+  </nav>
+  <div class="duo">
+    <div>
+      <h1>Votre PC <span style="white-space:nowrap">est-il</span> à jour&nbsp;?</h1>
+      <p>PC Tiptop vérifie Windows, les pilotes et les applications, puis installe ce qui manque en un clic.</p>
+      <a class="bouton" href="https://github.com/Zyonnn13/scan-pilote/releases/latest/download/PCTiptop.exe">Télécharger PC Tiptop</a>
+      <small>Gratuit, sans publicité. Pour Windows 10 et 11, environ 1,2&nbsp;Mo.</small>
+    </div>
+    <img class="capture" src="img/app-resultat.png" width="784" height="531" alt="Le bilan dans PC Tiptop : une note de 58 sur 100, un bouton « Tout mettre à jour » et la liste des points à régler.">
+  </div>
+</div></header>
+
+<main>
+<section class="bande"><div class="dans">
+  <h2>Ce que l’app fait pour vous</h2>
+  <div class="trois">
+    <div><h3>Elle met à jour</h3><p>Windows et les pilotes passent par Windows Update. Les applications passent par winget, l’outil de Microsoft.</p></div>
+    <div><h3>Elle fait le bilan</h3><p>Antivirus, pare-feu, disques, sauvegarde, batterie : une note sur 100, puis ce qu’il faut régler.</p></div>
+    <div><h3>Elle allège le démarrage</h3><p>Coupez les programmes qui se lancent avec le PC. Rien n’est supprimé, et vous pouvez tout remettre.</p></div>
+    <div><h3>Elle demande avant</h3><p>L’app montre la taille, la durée et la place libre. Rien ne s’installe sans votre accord.</p></div>
+    <div><h3>Elle permet de revenir en arrière</h3><p>Elle propose un point de restauration avant d’installer, si la protection de Windows est activée.</p></div>
+    <div><h3>Elle vous prévient</h3><p>Une vérification par semaine, et un message seulement s’il y a quelque chose à faire. Cela se coupe dans les paramètres.</p></div>
+  </div>
+</div></section>
+
+<section class="bande creme" id="installer"><div class="dans duo">
+  <div>
+    <h2>L’installer en trois étapes</h2>
+    <ol>
+      <li><b>Téléchargez</b> <code>PCTiptop.exe</code> avec le bouton en haut de la page, puis ouvrez-le.</li>
+      <li><b>Un écran bleu peut s’afficher.</b> Windows ne connaît pas encore l’app, car elle n’a pas de certificat d’éditeur. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».</li>
+      <li><b>Cliquez sur « Installer »</b>, ouvrez l’app, puis cliquez sur « Vérifier mon PC ».</li>
+    </ol>
+    <p>Téléchargez l’app uniquement ici ou sur <a href="https://github.com/Zyonnn13/scan-pilote/releases/latest">sa page GitHub</a>. Si votre <b>antivirus</b> la bloque, n’insistez pas et ne le désactivez pas : <a href="https://github.com/Zyonnn13/scan-pilote/issues/new/choose">prévenez-nous</a>.</p>
+  </div>
+  <img src="img/etape-2.png" width="1080" height="1080" loading="lazy" alt="L’écran bleu de Windows : cliquer d’abord sur « Informations complémentaires », puis sur « Exécuter quand même ».">
+</div></section>
+
+<section class="bande" id="questions"><div class="dans">
+  <h2>Questions fréquentes</h2>
+  <details><summary>Est-ce vraiment gratuit ?</summary><p>Oui. Il n’y a ni publicité, ni version payante, ni compte à créer. Le code est public, sous licence GNU GPL v3.</p></details>
+  <details><summary>Combien de temps cela prend-il ?</summary><p>La vérification prend en général de 1 à 3 minutes. L’installation dépend du nombre de mises à jour : l’app donne une estimation avant de commencer.</p></details>
+  <details><summary>Puis-je utiliser mon PC pendant ce temps ?</summary><p>Oui, mais ne l’éteignez pas. L’app vous dit à la fin s’il faut redémarrer.</p></details>
+  <details><summary>J’avais « Scan Pilotes ». Est-ce la même app ?</summary><p>Oui, seul le nom a changé. Vos réglages sont conservés.</p></details>
+  <details><summary>Comment la désinstaller ?</summary><p>Ouvrez Paramètres → Applications → Applications installées, cherchez « PC Tiptop », puis cliquez sur « Désinstaller ». L’app, ses raccourcis, ses réglages et son journal sont supprimés.</p></details>
+</div></section>
+
+<section class="bande texte" id="confidentialite" style="padding-top:0"><div class="dans">
+  <h2>Vie privée et sécurité</h2>
+  <p><b>PC Tiptop ne collecte rien.</b> Il n’y a ni compte, ni statistiques, ni serveur à nous.</p>
+  <p>Pour faire son travail, l’app se connecte directement à ces services, qui voient votre adresse IP comme n’importe quel site :</p>
+  <ul>
+    <li><b>Microsoft</b> : Windows Update, winget et le Microsoft Store, pour chercher et installer les mises à jour.</li>
+    <li><b>Les éditeurs de vos applications</b> : pour connaître la taille des mises à jour et les télécharger.</li>
+    <li><b>NVIDIA ou AMD</b> : pour connaître le dernier pilote de votre carte graphique. NVIDIA reçoit le modèle de la carte.</li>
+    <li><b>GitHub</b> : pour savoir s’il existe une nouvelle version de PC Tiptop.</li>
+  </ul>
+  <p>Si vous signalez un problème, vous voyez tout le rapport avant de l’envoyer vous-même.</p>
+  <h3 id="signature">Politique de signature du code <span lang="en">(Code signing policy)</span></h3>
+  <p>PC Tiptop n’a pas encore de certificat d’éditeur reconnu par Windows. Ses mises à jour sont signées avec la clé de l’auteur, et l’app refuse celles qui ne le sont pas.</p>
+  <p>Auteur, relecteur et responsable des versions : <a href="https://github.com/Zyonnn13">Zyonnn13</a>. Une faille ? <a href="https://github.com/Zyonnn13/scan-pilote/security/advisories/new">Signalez-la en privé</a>.</p>
+</div></section>
+
+<section class="bande creme" id="english" lang="en"><div class="dans">
+  <h2>In English</h2>
+  <p>PC Tiptop checks Windows, drivers and apps on a Windows 10 or 11 PC, then installs what’s missing in one click. It’s free and open source, with no ads and no telemetry. The app switches to English when Windows isn’t in French.</p>
+  <p>Windows may show a blue “Windows protected your PC” screen, because the app has no publisher certificate yet: click “More info”, then “Run anyway”. If your antivirus blocks the app, don’t turn it off: <a href="https://github.com/Zyonnn13/scan-pilote/issues/new/choose">tell us</a>.</p>
+</div></section>
+</main>
+
+<footer class="bande" style="padding-block:28px"><div class="dans">
+  <span>© 2026 Zyonnn13, licence GNU GPL v3, fourni sans garantie</span>
+  <a href="https://github.com/Zyonnn13/scan-pilote">Code source</a>
+  <a href="https://github.com/Zyonnn13/scan-pilote/issues/new/choose">Signaler un problème</a>
+</div></footer>
+</body>
+</html>

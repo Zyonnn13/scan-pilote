@@ -199,15 +199,8 @@ namespace ScanPilotes.Scanners
 
             if (info.IsWindows10)
             {
-                UpdateItem win10 = UpdateItem.Todo(
-                    L.T("Windows 10 n’est plus mis à jour"),
-                    L.T("Microsoft ne publie plus de correctifs de sécurité pour Windows 10. Passer à Windows 11 est gratuit si le PC est compatible."),
-                    95, ActionKind.OpenLink, L.T("Passer à Windows 11"),
-                    L.English ? "https://www.microsoft.com/en-gb/software-download/windows11" : "https://www.microsoft.com/fr-fr/software-download/windows11");
-                win10.ShortTitle = "Windows 10";
-                win10.ShortText = L.T("N’est plus mis à jour par Microsoft");
-                win10.ShortAction = "Windows 11";
-                items.Add(win10);
+                UpdateItem win10 = Windows10(Windows11Scanner.Check());
+                if (win10 != null) items.Add(win10);
             }
 
             AddDiskSpace(items);
@@ -233,6 +226,21 @@ namespace ScanPilotes.Scanners
                 items.Add(bios);
             }
             return items;
+        }
+
+        /// <summary>Windows 10 n'est plus mis à jour : passer à Windows 11 si le PC le peut. Null si on a demandé de ne plus le rappeler.</summary>
+        internal static UpdateItem Windows10(Windows11Scanner.Result r)
+        {
+            if (r.Answer == Windows11Scanner.Answer.No && !Settings.Windows10Advice) return null;
+            UpdateItem item = r.Answer == Windows11Scanner.Answer.Yes
+                ? UpdateItem.Todo(L.T("Votre PC peut passer à Windows 11"),
+                    L.T("C’est gratuit et vos fichiers restent en place. Windows 10 ne reçoit plus ses mises à jour de sécurité habituelles."), 95, ActionKind.Windows11, L.T("Voir"), null)
+                : UpdateItem.Todo(L.T("Windows 10 n’est plus mis à jour"),
+                    L.T("Il ne reçoit plus ses mises à jour de sécurité habituelles. Voyez ce que vous pouvez faire."), 95, ActionKind.Windows11, L.T("Voir"), null);
+            item.ShortTitle = "Windows 10";
+            item.ShortText = L.T("N’est plus mis à jour par Microsoft");
+            item.ShortAction = L.T("Voir");
+            return item;
         }
 
         /// <summary>Outil officiel du fabricant pour le BIOS et les pilotes : { nom, lien, marque }, ou null.</summary>
@@ -262,7 +270,7 @@ namespace ScanPilotes.Scanners
                 {
                     UpdateItem full = UpdateItem.Todo(
                         L.T("Votre disque est presque plein"),
-                        L.F("Il ne reste que {0} Go : les mises à jour risquent d’échouer. Scan Pilotes peut faire un peu de ménage.", free),
+                        L.F("Il ne reste que {0} Go : les mises à jour risquent d’échouer. PC Tiptop peut faire un peu de ménage.", free),
                         90, ActionKind.CleanDisk, L.T("Nettoyer"), link);
                     full.ShortTitle = L.T("Disque presque plein");
                     full.ShortText = text;
@@ -273,6 +281,7 @@ namespace ScanPilotes.Scanners
                 {
                     UpdateItem disk = UpdateItem.Tip(L.T("Espace disque"), text, L.T("Nettoyer"), link);
                     disk.Action = ActionKind.CleanDisk;
+                    disk.Good = L.F("{0} Go libres sur le disque", free);
                     items.Add(disk);
                 }
             }

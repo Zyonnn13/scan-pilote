@@ -1,5 +1,5 @@
 ﻿# Prépare une nouvelle version à publier sur GitHub : compile, puis signe l'exe.
-# Résultat : dist\ScanPilotes.exe et dist\ScanPilotes.exe.sig, à joindre tous les deux à la release.
+# Résultat : dist\PCTiptop.exe et dist\PCTiptop.exe.sig, à joindre tous les deux à la release.
 # La clé privée reste sur ce PC (dans %APPDATA%\ScanPilotes-signature) : garde-en une copie de secours,
 # sans elle les versions suivantes ne pourront plus s'installer automatiquement chez ton ami.
 # Usage :  .\tools\publish.ps1
@@ -26,7 +26,7 @@ if (-not (Test-Path $private)) {
 }
 
 & (Join-Path $root 'build.ps1')
-$exe = Join-Path $root 'dist\ScanPilotes.exe'
+$exe = Join-Path $root 'dist\PCTiptop.exe'
 & $tool sign $private $exe "$exe.sig"
 if ($LASTEXITCODE -ne 0) { throw "Signature impossible" }
 Remove-Item $tool -ErrorAction SilentlyContinue

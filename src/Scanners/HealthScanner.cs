@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Management;
-using Microsoft.Win32;
 using ScanPilotes.Services;
 
 namespace ScanPilotes.Scanners
@@ -23,6 +22,7 @@ namespace ScanPilotes.Scanners
             Collect(items, "santé des disques", DiskHealth);
             if (Settings.BackupReminder) Collect(items, "sauvegarde", Backup);
             if (Settings.StartupAdvice) Collect(items, "démarrage", Startup);
+            Collect(items, "batterie", BatteryScanner.Check);
             return items;
         }
 
@@ -84,7 +84,9 @@ namespace ScanPilotes.Scanners
                 return item;
             }
             if (disks.All(d => d.Value == DiskState.Unknown)) return null;
-            return UpdateItem.Tip(L.T("Santé du disque"), disks.Count > 1 ? L.F("Les {0} disques sont en bon état", disks.Count) : L.T("Bon état"), null, null);
+            UpdateItem good = UpdateItem.Tip(L.T("Santé du disque"), disks.Count > 1 ? L.F("Les {0} disques sont en bon état", disks.Count) : L.T("Bon état"), null, null);
+            good.Good = L.T("Disque en bon état");
+            return good;
         }
 
         // ── Sauvegarde des fichiers personnels ─────────────────────────────
@@ -108,7 +110,11 @@ namespace ScanPilotes.Scanners
             Log.Write("Sauvegarde : " + (missing.Count == 0 ? "Bureau, Documents et Images sur OneDrive" : "pas sur OneDrive : " + string.Join(", ", missing)));
 
             if (missing.Count == 0)
-                return UpdateItem.Tip(L.T("Sauvegarde de vos fichiers"), L.T("Bureau, Documents et Images sauvegardés sur OneDrive"), null, null);
+            {
+                UpdateItem saved = UpdateItem.Tip(L.T("Sauvegarde de vos fichiers"), L.T("Bureau, Documents et Images sauvegardés sur OneDrive"), null, null);
+                saved.Good = L.T("Fichiers sauvegardés");
+                return saved;
+            }
 
             string list = JoinFrench(missing);
             UpdateItem item = UpdateItem.Todo(
@@ -140,66 +146,28 @@ namespace ScanPilotes.Scanners
 
         // ── Programmes au démarrage ────────────────────────────────────────
 
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string RunKey32 = @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
-        const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
-
-        static UpdateItem Startup()
+        /// <summary>Compte ce qui est vraiment activé (sans Windows, l'antivirus ni les pilotes : voir StartupApps).</summary>
+        internal static UpdateItem Startup()
         {
-            int count = 0;
-            count += CountRun(Registry.CurrentUser, RunKey, "Run");
-            count += CountRun(Registry.LocalMachine, RunKey, "Run");
-            count += CountRun(Registry.LocalMachine, RunKey32, "Run32");
-            count += CountFolder(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Registry.CurrentUser);
-            count += CountFolder(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), Registry.LocalMachine);
+            int count = StartupApps.All().Count(a => a.On);
             Log.Write("Démarrage : " + count + " programme(s)");
-
-            const string link = "ms-settings:startupapps";
             string text = L.Plural(count, "programme se lance avec Windows", "programmes se lancent avec Windows");
+            UpdateItem item;
             if (count < TooManyStartupApps)
-                return UpdateItem.Tip(L.T("Démarrage du PC"), text, L.T("Choisir"), link);
-
-            UpdateItem item = UpdateItem.Todo(
-                L.T("Beaucoup de programmes se lancent au démarrage"),
-                L.F("{0} : ça ralentit le démarrage et le PC. Coupez ceux dont vous ne vous servez pas tous les jours (ils marcheront toujours quand vous les ouvrirez).", text),
-                30, ActionKind.OpenLink, L.T("Choisir les programmes"), link);
-            item.ShortTitle = L.T("Démarrage du PC");
-            item.ShortText = text;
-            item.ShortAction = L.T("Choisir");
-            return item;
-        }
-
-        static int CountRun(RegistryKey root, string path, string approvedName)
-        {
-            using (RegistryKey k = root.OpenSubKey(path))
             {
-                if (k == null) return 0;
-                using (RegistryKey approved = root.OpenSubKey(Approved + approvedName))
-                    return k.GetValueNames().Count(n => n.Length > 0 && !IsDisabled(approved, n));
+                item = UpdateItem.Tip(L.T("Démarrage du PC"), text, null, null);
+                item.ActionText = L.T("Voir");
+                item.Good = L.T("Démarrage léger");
             }
-        }
-
-        static int CountFolder(string folder, RegistryKey root)
-        {
-            if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return 0;
-            using (RegistryKey approved = root.OpenSubKey(Approved + "StartupFolder"))
-                return Directory.GetFiles(folder)
-                    .Select(Path.GetFileName)
-                    .Count(n => !n.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase) && !IsDisabled(approved, n));
-        }
-
-        static bool IsDisabled(RegistryKey approved, string name)
-        {
-            return approved != null && IsDisabledFlag(approved.GetValue(name) as byte[]);
-        }
-
-        /// <summary>
-        /// Valeur de StartupApproved (case « Activé » du Gestionnaire des tâches) :
-        /// premier octet pair = activé (02, 06), impair = désactivé (03, 07).
-        /// </summary>
-        internal static bool IsDisabledFlag(byte[] value)
-        {
-            return value != null && value.Length > 0 && (value[0] & 1) == 1;
+            else
+            {
+                item = UpdateItem.Todo(text, L.T("C’est beaucoup : le démarrage peut être plus long. Coupez ceux dont vous ne vous servez pas tous les jours."),
+                                       30, ActionKind.StartupApps, L.T("Voir"), null);
+                item.ShortTitle = L.T("Démarrage du PC");
+                item.ShortText = text;
+            }
+            item.Action = ActionKind.StartupApps;
+            return item;
         }
     }
 }

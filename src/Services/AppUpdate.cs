@@ -14,14 +14,14 @@ namespace ScanPilotes.Services
     {
         public Version Version;
         public string DownloadUrl;
-        /// <summary>Signature de l'exe (fichier « ScanPilotes.exe.sig » de la release).</summary>
+        /// <summary>Signature de l'exe (fichier « PCTiptop.exe.sig » de la release).</summary>
         public string SignatureUrl;
     }
 
     /// <summary>
     /// Mise à jour de l'app elle-même, à partir des « releases » d'un dépôt GitHub.
     /// Pour publier une version : changer AssemblyVersion, compiler, puis créer sur GitHub une release
-    /// nommée « v1.2.0 » (par exemple) avec les fichiers ScanPilotes.exe et ScanPilotes.exe.sig (créés par tools\publish.ps1).
+    /// nommée « v1.2.0 » (par exemple) avec les fichiers PCTiptop.exe et PCTiptop.exe.sig (créés par tools\publish.ps1).
     /// L'exe téléchargé n'est installé que si sa signature correspond à la clé publique contenue dans l'app :
     /// même avec un accès au dépôt GitHub, personne ne peut faire installer un autre programme sans la clé privée.
     /// </summary>
@@ -69,7 +69,7 @@ namespace ScanPilotes.Services
                     Log.Write("Version " + version + " sur GitHub ignorée : l'exe ou sa signature (.sig) manque");
                     return null;
                 }
-                Log.Write("Nouvelle version de Scan Pilotes disponible : " + version);
+                Log.Write("Nouvelle version de PC Tiptop disponible : " + version);
                 return info;
             }
             catch (Exception ex)
@@ -137,9 +137,7 @@ namespace ScanPilotes.Services
                 throw new InvalidDataException(L.T("Le fichier téléchargé n’est pas une version plus récente, il n’a pas été installé."));
             }
 
-            if (File.Exists(old)) File.Delete(old);
-            File.Move(exe, old);
-            File.Move(downloaded, exe);
+            Replace(exe, downloaded, old);
 
             // Si le rappel est installé, sa copie est mise à jour aussi.
             try
@@ -154,7 +152,24 @@ namespace ScanPilotes.Services
             }
 
             Log.Write("Mise à jour de l'app installée : " + info.Version);
-            if (restart) Process.Start(exe);
+            if (restart) Process.Start(exe, SingleInstance.ArgReplace);
+        }
+
+        /// <summary>Met le nouvel exe à la place de l'ancien ; si ça échoue, l'ancien est remis : l'app reste utilisable.</summary>
+        internal static void Replace(string exe, string downloaded, string old)
+        {
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(exe, old);
+            try
+            {
+                File.Move(downloaded, exe);
+            }
+            catch
+            {
+                Log.Write("Mise à jour de l'app : remplacement impossible, l'ancienne version est remise");
+                if (!File.Exists(exe)) File.Move(old, exe);
+                throw;
+            }
         }
 
         static Version FileVersion(string path)

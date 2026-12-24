@@ -1,10 +1,14 @@
-# Scan Pilotes
+<img src="assets/logo.png" alt="" width="96">
+
+# PC Tiptop
 
 Petite app Windows qui vérifie si un PC est à jour (Windows, pilotes, applications) et installe ce qui manque en un clic.
 
+> L'app s'appelait « Scan Pilotes » jusqu'à la 1.8. Seul le nom visible a changé : le dossier d'installation, le registre, les tâches planifiées et le journal gardent l'ancien nom, pour que les personnes qui l'ont déjà ne perdent rien.
+
 ## Le fichier à envoyer
 
-**`dist\ScanPilotes.exe`** (environ 430 Ko, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
+**`dist\PCTiptop.exe`** (environ 1,2 Mo, créé par `.\build.ps1`). C'est le seul fichier nécessaire : il contient l'installateur et l'app, et marche sur n'importe quel Windows 10 ou 11 avec Internet.
 
 **L'installateur.** Quand on ouvre le fichier reçu, un installateur en 3 étapes (Bienvenue → Installation → Terminé) installe l'app pour le compte de l'utilisateur, sans autorisation administrateur :
 - l'app est copiée dans `%LOCALAPPDATA%\Programs\Scan Pilotes` ;
@@ -17,18 +21,18 @@ Tu peux l'envoyer par Discord, clé USB, Google Drive… Si Discord ou Gmail blo
 
 **Avant de l'envoyer, vérifie-le sur [VirusTotal](https://www.virustotal.com)** : glisse l'exe sur la page. L'app n'est pas signée par un éditeur reconnu, ce qui peut faire réagir certains antivirus. Si un antivirus connu le signale, préviens ton ami qu'il s'agit d'un faux positif.
 
-Dans l'app, la barre de gauche montre toujours l'étape en cours (Analyse → Résultat → Installation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
+Dans l'app, la barre de gauche montre toujours l'étape en cours (Vérification → Bilan → Réparation → Terminé), et le lien **« Comment ça marche ? »** ouvre un petit tutoriel illustré en 6 étapes (« Suivant », « Précédent », « Passer »).
 
 **Tutoriel en images** : envoie aussi `tutoriel\tutoriel-complet.png` (tout sur une image), ou les images `tutoriel\etape-1.png` à `etape-9.png` une par une. Elles se redessinent avec `.\tools\tutorial\tutoriel.ps1`, qui refait aussi les dessins de l'app (`assets\tuto`, à recompiler ensuite).
 
 ## Ce que ton ami doit faire
 
-1. Double-cliquer sur `ScanPilotes.exe`.
+1. Double-cliquer sur `PCTiptop.exe`.
 2. **Au premier lancement**, Windows affiche « Windows a protégé votre ordinateur » (l'app n'est pas signée, c'est normal) :
    cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Cliquer sur **Installer**, puis **Ouvrir Scan Pilotes**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
-4. Cliquer sur **Analyser mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
-5. Cliquer sur **Tout mettre à jour**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
+3. Cliquer sur **Installer**, puis **Ouvrir PC Tiptop**. Ensuite, l'app se trouve dans le menu Démarrer et sur le Bureau.
+4. Cliquer sur **Vérifier mon PC**, attendre 1 à 3 minutes (l'analyse ne demande aucune autorisation).
+5. Cliquer sur **Tout mettre à jour**, puis **Installer**. Windows demande « Voulez-vous autoriser cette application à apporter des modifications ? » → **Oui**.
    La fenêtre se rouvre aussitôt avec les droits nécessaires et l'installation démarre, sans refaire l'analyse.
 6. Redémarrer si l'app le demande.
 
@@ -80,7 +84,7 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - **Couleur d'accentuation de Windows** pour les boutons et les liens, seulement si elle reste lisible (désactivable dans Paramètres → Apparence).
 - **Icône près de l'horloge** (`--icone`, lancée avec Windows quand l'app est installée) : verte si tout est à jour, orange s'il y a quelque chose à faire, grise si jamais vérifié ; un clic ouvre l'app. Désactivable dans Paramètres ou par clic droit.
 - **Mode jeu** : pendant un jeu, une vidéo ou une présentation en plein écran, le mode « tout seul » attend avant d'installer et le rappel attend avant de notifier (2 h au plus).
-- **Quoi de neuf** sur l'accueil après une mise à jour de l'app, et le **bilan du mois** (« Ce mois-ci, Scan Pilotes a installé 14 mises à jour »).
+- **Quoi de neuf** sur l'accueil après une mise à jour de l'app, et le **bilan du mois** (« Ce mois-ci, PC Tiptop a installé 14 mises à jour »).
 - L'icône près de l'horloge lance **une vérification discrète par jour** (`--verifier`, sans fenêtre ni notification) pour que sa couleur reste juste.
 - **Mises à jour de Windows qui échouent à chaque fois** : après 2 échecs, l'app ne les retente plus et propose « Ouvrir Windows Update ».
 - **Envoyer le rapport par e-mail** (Voir le détail) : le rapport est copié et un nouvel e-mail s'ouvre, il suffit de le coller.
@@ -101,9 +105,13 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 - **En français ou en anglais** : l'app suit la langue de Windows (français si Windows est en français, anglais sinon), réglable dans Paramètres → Langue. Tous les textes français sont au « vous ». Le tutoriel a aussi ses dessins en anglais (`assets\tuto\tuto-en-N.png`, images à envoyer dans `tutoriel\en\`).
 - **Signaler un problème** (Paramètres, Voir le détail, écran de fin en cas d'échec) : la personne voit tout le rapport, sans son nom d'utilisateur, le nom du PC ni les adresses e-mail, puis l'ouvre en ticket GitHub (copié-collé), l'enregistre ou l'envoie par e-mail. Rien n'est envoyé tout seul.
 
-**Mode démo** : `ScanPilotes.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
+**Mode démo** : `PCTiptop.exe --demo` montre une fausse analyse et de fausses installations (pause, échecs, « Réessayer », historique) sans rien analyser ni installer. Pratique pour tester les écrans.
 
-**Avant d'installer**, l'app crée un **point de restauration** Windows (Windows n'en garde qu'un par 24 h : le plus récent sert alors). Si une mise à jour pose problème : Démarrer → « Créer un point de restauration » → **Restauration du système**.
+**Écran « Avant d'installer »** (après « Tout mettre à jour ») : taille et durée estimées, place sur le disque, et deux cases. **Créer un point de restauration** (cochée selon Paramètres ; Windows n'en crée qu'un par 24 h, le plus récent sert alors ; si la protection du système est désactivée, l'app explique comment l'activer) et **Éteindre le PC à la fin** (compte à rebours de 60 s, annulable). Le mode « tout seul » suit le réglage de Paramètres.
+
+**Pendant l'installation**, la jauge suit le vrai pourcentage et s'affiche aussi sur l'icône de la barre des tâches. Sans aucun avancement pendant 30 min, l'app propose de passer à la mise à jour suivante, sans couper celle en cours.
+
+**« Quelque chose ne va plus ? »** (Paramètres et écran de fin) : donne la date du dernier point de restauration et ouvre la **Restauration du système** de Windows.
 
 **Choisir ce qu'on installe** : sur l'écran de résultat, « Choisir » affiche une case par mise à jour (toutes cochées par défaut). « Ne plus proposer » cache une appli pour les prochaines fois ; on la fait revenir dans **Voir le détail → Applis ignorées → Réafficher**.
 
@@ -111,13 +119,20 @@ S'il a un souci, il peut cliquer sur **Voir le détail → Enregistrer un rappor
 
 Chaque vérification a un temps maximum (8 min pour Windows Update) : passé ce délai, elle est notée « Non vérifié » au lieu de bloquer l'écran.
 
+**Le bilan (2.0)** : l'écran de résultat donne la note, puis « À régler » (un bouton par point) et « Tout va bien » (seulement ce qui a vraiment été vérifié).
+- **Programmes au démarrage** (`StartupApps.cs`) : des interrupteurs, comme le Gestionnaire des tâches (clé `StartupApproved`). Rien n'est supprimé. Windows, l'antivirus, les pilotes et l'anti-triche ne sont pas montrés. Les programmes déclarés pour tout le PC demandent l'accord de Windows, une seule fois pour tous.
+- **Batterie** (`BatteryScanner.cs`) : capacité restante lue dans le rapport de Windows (`powercfg /batteryreport`). Signalée sous 70 %, sans enlever de points.
+- **Windows 11** (`Windows11Scanner.cs`, seulement sur Windows 10) : la réponse est celle de Windows lui-même. S'il n'a pas encore répondu, l'app ne devine pas et renvoie vers l'outil de Microsoft.
+
+**Ce que l'app retient d'une fois sur l'autre** (`AppMemory.cs`, effacé à la désinstallation) : les applis que winget propose alors qu'elles sont à jour, celles qui ont échoué 2 fois sur la même version (plus cochées d'office) et la taille des téléchargements. Une nouvelle version remet tout à zéro. Avant chaque mise à jour, l'app vérifie la place sur le disque ; après un échec, elle supprime le fichier laissé par winget.
+
 ## Journal
 
 Tout est noté dans `%LOCALAPPDATA%\ScanPilotes\journal.txt` (analyses, installations avec leurs codes d'erreur, erreurs). Il s'ouvre depuis **Voir le détail → Journal**.
 
 ## Mises à jour de l'app (GitHub)
 
-L'app vérifie toute seule s'il existe une nouvelle version sur le dépôt **[Zyonnn13/scan-pilote](https://github.com/Zyonnn13/scan-pilote)** et propose de l'installer. À chaque envoi de code, GitHub compile l'app et lance les tests (`.github/workflows/build.yml`).
+L'app vérifie toute seule s'il existe une nouvelle version sur le dépôt **[Zyonnn13/scan-pilote](https://github.com/Zyonnn13/scan-pilote)** et propose de l'installer. À chaque pull request, GitHub compile l'app et lance les tests (`.github/workflows/build.yml`).
 
 Si tu changes un jour de dépôt :
 
@@ -126,9 +141,9 @@ Si tu changes un jour de dépôt :
 3. Pour chaque nouvelle version :
    - augmente le numéro dans `src\AssemblyInfo.cs` (`AssemblyVersion` et `AssemblyFileVersion`, par exemple `1.3.0.0`) ;
    - lance `.\tools\publish.ps1` : il compile et **signe** l'exe ;
-   - sur GitHub, crée une **release** nommée `v1.3.0` avec **les deux fichiers** `dist\ScanPilotes.exe` et `dist\ScanPilotes.exe.sig`.
+   - sur GitHub, crée une **release** nommée `v1.3.0` avec **les deux fichiers** `dist\PCTiptop.exe` et `dist\PCTiptop.exe.sig`.
 
-Au lancement suivant, ton ami voit « Une nouvelle version de Scan Pilotes est disponible » sur l'accueil.
+Au lancement suivant, ton ami voit « Une nouvelle version de PC Tiptop est disponible » sur l'accueil.
 
 **Signature.** L'app n'installe une nouvelle version que si sa signature correspond à la clé publique qu'elle contient (`src\Services\ReleaseKey.cs`). Même quelqu'un qui piraterait ton compte GitHub ne pourrait pas faire installer un autre programme chez ton ami. La clé privée qui signe est sur ce PC, dans `%APPDATA%\ScanPilotes-signature\cle-privee.xml` :
 - **fais-en une copie de secours** (clé USB, gestionnaire de mots de passe) : sans elle, les versions suivantes ne pourront plus s'installer automatiquement ;
@@ -150,7 +165,7 @@ Rien à installer : le compilateur C# fait partie de Windows.
 .\tools\ui-preview\preview.ps1 detail dark
 ```
 
-- `build.ps1` crée `dist\ScanPilotes.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque).
+- `build.ps1` crée `dist\PCTiptop.exe` (l'icône `assets\app.ico` est générée par `tools\make-icon.ps1` si elle manque). Le logo est dessiné une seule fois, dans `Icons.AppIcon` (`src\Ui\Theme.cs`) : après l'avoir changé, relancer `tools\make-icon.ps1` (icône et `assets\logo.png`) puis `tools\tutorial\tutoriel.ps1`.
 - `test.ps1` lance les tests automatiques (lecture du tableau de winget, versions NVIDIA, identifiants matériels, rappel, numéros de version…).
 - `preview.ps1` affiche un écran avec de fausses données : `home`, `b` (choses à faire), `c` (tout à jour), `d` (non vérifié), `install`, `done`, `detail`, et `dark` pour le mode sombre, `contraste` pour le contraste élevé, `texte150` pour le texte agrandi à 150 %.
 
@@ -196,7 +211,9 @@ src/
 │   ├── GpuScanner.cs             carte graphique + dernière version NVIDIA / AMD
 │   ├── DeviceScanner.cs          périphériques en erreur
 │   ├── SecurityScanner.cs        antivirus, pare-feu, mises à jour automatiques
-│   └── HealthScanner.cs          santé des disques, sauvegarde, programmes au démarrage
+│   ├── HealthScanner.cs          santé des disques, sauvegarde, programmes au démarrage
+│   ├── BatteryScanner.cs         usure de la batterie
+│   └── Windows11Scanner.cs       compatibilité avec Windows 11
 ├── Installers/
 │   ├── InstallEngine.cs          installe un par un et suit l'avancement
 │   ├── WindowsUpdateInstaller.cs téléchargement / installation avec pourcentage
@@ -226,17 +243,28 @@ src/
 │   ├── WhatsNew.cs               « Quoi de neuf »
 │   ├── ManagedPc.cs              PC géré par une entreprise ou une école
 │   ├── Lang.cs / Lang.En.cs      langue (L.T("texte français")) et traductions anglaises
+│   ├── InstallPlan.cs            estimation avant d'installer (taille, durée, place sur le disque)
+│   ├── AppMemory.cs              fausses mises à jour, échecs répétés, tailles connues
+│   ├── AppSizes.cs               vraie taille des applis à télécharger
+│   ├── StartupApps.cs            programmes au démarrage : liste, couper, remettre
+│   ├── RestoreHelp.cs            protection du système et restauration de Windows
 │   └── Demo.cs                   mode démo (--demo)
+├── Wpf/                          la fenêtre principale (WPF, écrite en C# seulement, compilée par le csc de Windows)
+│   ├── Theme.cs                  couleurs (reprises de Ui/Theme.cs), tailles du texte, styles des boutons et de la barre de défilement
+│   ├── Parts.cs                  boutons, liens, cartes, lignes, tuiles, case à cocher, tutoriel
+│   ├── Visuals.cs                animations, bandeau coloré, anneaux (note, avancement), coche avec confettis, barre des étapes
+│   ├── Dialogs.cs                questions « Oui / Non » de Windows
+│   ├── MainWindow.cs             la fenêtre (barre des étapes, écrans qui glissent, défilement)
+│   └── MainWindow.*.cs           un fichier par écran : Accueil, Resultat, Avant, Sante, Detail, Installation, Parametres, Actions
 └── Ui/
-    ├── Theme.cs                  couleurs clair/sombre, polices, icônes redessinées depuis la maquette
-    ├── Controls.cs               boutons, liens, cartes, tuiles, case à cocher, barre de défilement fine…
-    ├── MainForm.cs               la fenêtre (barre des étapes, défilement, agrandissement)
-    ├── MainForm.*.cs             un fichier par écran : Accueil, Resultat, Detail, Installation, Parametres, Actions
-    ├── Visuals.cs                anneau de la note, coche animée, cartes de l'accueil, icônes des applis, fondus
+    ├── Theme.cs                  palette clair/sombre/contraste élevé, polices, icônes dessinées (aussi utilisées par la fenêtre WPF)
+    ├── Controls.cs, Hero.cs      contrôles WinForms de l'installateur et de l'écran de lancement
+    ├── Visuals.cs                icônes des applis (et contrôles WinForms)
     ├── TrayApp.cs                icône près de l'horloge (--icone) et vérification du jour (--verifier)
     ├── InstallerForm.cs          l'installateur (Bienvenue → Installation → Terminé)
     └── SplashForm.cs             l'écran de lancement bleu
 tests/Tests.cs                    tests automatiques
+docs/                             page web de téléchargement (GitHub Pages)
 tools/ui-preview/                 aperçu des écrans avec de fausses données
 tools/publish.ps1                 compile et signe une nouvelle version (avec tools/release/Sign.cs)
 ```

@@ -8,7 +8,7 @@ namespace ScanPilotes.Services
     /// <summary>
     /// Empêche le PC de redémarrer pendant une installation :
     /// - toutes les secondes, annule un redémarrage programmé par un installateur (comme « shutdown /a ») ;
-    /// - la fenêtre de l'app refuse les demandes de redémarrage (MainForm) et Windows affiche la raison
+    /// - la fenêtre de l'app refuse les demandes de redémarrage (MainWindow) et Windows affiche la raison
     ///   « Installation des mises à jour en cours » au lieu de couper.
     /// Un redémarrage forcé sans délai ne peut pas être bloqué par une appli : c'est rare (certains pilotes).
     /// </summary>

@@ -10,7 +10,7 @@ namespace ScanPilotes
     public enum Source { None, WindowsUpdate, Winget }
 
     /// <summary>Ce que fait le bouton d'un élément « à faire toi-même ».</summary>
-    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk, IgnoreApp }
+    public enum ActionKind { None, OpenLink, Restart, InstallWinget, CleanDisk, IgnoreApp, StartupApps, Battery, Windows11, ManualApps }
 
     public enum ItemState { Waiting, Running, Done, Failed }
 
@@ -50,8 +50,18 @@ namespace ScanPilotes
         public bool IsCheckError;
         /// <summary>Problème de sécurité (antivirus, pare-feu…) : compté dans la tuile « Sécurité ».</summary>
         public bool Security;
+        /// <summary>Ce qui va bien, en quelques mots (« Disque en bon état ») : montré dans « Tout va bien ». Null sinon.</summary>
+        public string Good;
+        /// <summary>Rien à réparer, juste à savoir (batterie usée) : n'enlève pas de points à la note.</summary>
+        public bool Unfixable;
+        /// <summary>Pourcentage à montrer (batterie).</summary>
+        public int Percent;
         /// <summary>Coché pour l'installation (écran « Choisir »).</summary>
         public bool Selected = true;
+        /// <summary>Mise à jour du BIOS ou d'un autre micrologiciel : une coupure au milieu peut bloquer le PC. Décochée par défaut.</summary>
+        public bool Firmware;
+        /// <summary>Pourquoi elle n'est pas cochée d'office (« a échoué 2 fois »), ou null.</summary>
+        public string Warning;
         /// <summary>Phrase complète de la note, ex. « Les applications n’ont pas pu être vérifiées : … ».</summary>
         public string Reason;
         /// <summary>Code d'erreur technique, écrit seulement dans le rapport.</summary>
@@ -70,7 +80,13 @@ namespace ScanPilotes
         /// <summary>Échec qui se reproduira à chaque fois : l'appli passe dans « À faire toi-même ».</summary>
         public bool Permanent;
 
+        /// <summary>Taille du téléchargement en octets (0 : inconnue ; seul Windows Update la donne).</summary>
+        public long Bytes;
+
         public ItemState State = ItemState.Waiting;
+        /// <summary>Avancement de l'installation en cours, de 0 à 1 (reste à 0 si l'installateur ne le dit pas).</summary>
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public double Progress;
         public string StateText;
 
         public bool IsAuto { get { return Source != ScanPilotes.Source.None; } }

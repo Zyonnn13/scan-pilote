@@ -46,6 +46,7 @@ namespace ScanPilotes.Installers
 
             uint code = unchecked((uint)r.ExitCode);
             bool ok = Interpret(item, code, out message, out reboot);
+            if (!ok) CleanDownload(item.WingetId);
             if (before != true || NothingChanged(code)) return ok;
 
             status(L.T("Vérification…"));
@@ -90,7 +91,7 @@ namespace ScanPilotes.Installers
             item.Permanent = false;
             if (item.ErrorCode == null) item.ErrorCode = L.T("absente après réinstallation");
             message = (afterUpdate ? L.F("La mise à jour a désinstallé {0} et la réinstallation a échoué.", item.Title) : L.T("La réinstallation a échoué."))
-                    + " " + L.T("Scan Pilotes la proposera à la prochaine analyse ; sinon, installez-la depuis le site de l’éditeur.");
+                    + " " + L.T("PC Tiptop la proposera à la prochaine analyse ; sinon, installez-la depuis le site de l’éditeur.");
             return false;
         }
 
@@ -129,7 +130,7 @@ namespace ScanPilotes.Installers
         static bool TooLong(UpdateItem item, out string message)
         {
             item.ErrorCode = L.T("délai dépassé");
-            message = L.T("L’installation prend beaucoup de temps : elle continue en arrière-plan. Relancez Scan Pilotes plus tard pour vérifier.");
+            message = L.T("L’installation prend beaucoup de temps : elle continue en arrière-plan. Relancez PC Tiptop plus tard pour vérifier.");
             return false;
         }
 
@@ -166,6 +167,41 @@ namespace ScanPilotes.Installers
             return code == NoApplicableUpgrade || code == InUse || code == FileInUse || code == NoNetwork
                 || code == DiskFull || code == TechnologyMismatch || code == UpgradeNotSupported || code == NotFound
                 || code == AnotherInstall;
+        }
+
+        /// <summary>Échec dû au moment (appli ouverte, pas d'Internet, disque plein…) : il ne dit rien sur la mise à jour elle-même.</summary>
+        internal static bool IsPassing(uint code)
+        {
+            return code == InUse || code == FileInUse || code == NoNetwork || code == DiskFull || code == AnotherInstall
+                || code == 0x8A150106 || code == 0x8A150111 || code == 0x8A15010C || code == 0x8A150011;
+        }
+
+        /// <summary>
+        /// Après un échec, winget laisse parfois le fichier téléchargé (des Go) dans le dossier temporaire : on le supprime.
+        /// Seulement le dossier de cette appli, et jamais en suivant un lien.
+        /// </summary>
+        static void CleanDownload(string id)
+        {
+            try
+            {
+                var root = new System.IO.DirectoryInfo(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "WinGet"));
+                if (!root.Exists || (root.Attributes & System.IO.FileAttributes.ReparsePoint) != 0) return;
+                long freed = 0;
+                foreach (System.IO.DirectoryInfo dir in root.GetDirectories())
+                    if (IsDownloadOf(dir.Name, id) && (dir.Attributes & System.IO.FileAttributes.ReparsePoint) == 0)
+                        freed += DiskCleanup.Clean(dir, DateTime.Now.AddMinutes(1), false);
+                if (freed > 0) Log.Write("winget " + id + " : " + (freed / (1024 * 1024)) + " Mo de fichiers laissés, supprimés");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("fichiers laissés par winget", ex);
+            }
+        }
+
+        /// <summary>« VideoLAN.VLC.3.0.24 » est le dossier de « VideoLAN.VLC » (identifiant, puis version) ; pas « VideoLAN.VLC.Nightly.4 ».</summary>
+        internal static bool IsDownloadOf(string folder, string id)
+        {
+            return folder.Length > id.Length + 1 && folder.StartsWith(id + ".", StringComparison.OrdinalIgnoreCase) && char.IsDigit(folder[id.Length + 1]);
         }
 
         static bool IsSuccess(WingetResult r)
@@ -234,7 +270,7 @@ namespace ScanPilotes.Installers
                     return true;
                 case InUse:
                 case FileInUse:
-                    message = L.F("{0} était ouvert : cliquez sur « Réessayer », Scan Pilotes le fermera pour vous.", item.Title);
+                    message = L.F("{0} était ouvert : cliquez sur « Réessayer », PC Tiptop le fermera pour vous.", item.Title);
                     return false;
                 case NoNetwork:
                     message = L.T("Pas de connexion Internet.");

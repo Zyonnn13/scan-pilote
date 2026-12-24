@@ -23,7 +23,7 @@ namespace ScanPilotes.Installers
                 DateTime? before = LatestRestorePoint();
                 var cls = new ManagementClass(new ManagementScope(@"\\.\root\default"), new ManagementPath("SystemRestore"), null);
                 ManagementBaseObject args = cls.GetMethodParameters("CreateRestorePoint");
-                args["Description"] = L.T("Scan Pilotes – avant les mises à jour");
+                args["Description"] = L.T("PC Tiptop – avant les mises à jour");
                 args["RestorePointType"] = 0;     // APPLICATION_INSTALL
                 args["EventType"] = 100;          // BEGIN_SYSTEM_CHANGE
                 ManagementBaseObject result = cls.InvokeMethod("CreateRestorePoint", args, null);
@@ -37,6 +37,7 @@ namespace ScanPilotes.Installers
                         : L.F("Impossible de le créer (code {0}).", code);
                 }
                 DateTime? after = LatestRestorePoint();
+                Settings.LastRestorePoint = after ?? DateTime.Now;
                 if (after.HasValue && (!before.HasValue || after.Value > before.Value)) return L.T("Créé");
                 if (after.HasValue) return L.F("Un point de restauration récent existe déjà ({0})", After(after.Value));
                 return L.T("Créé");
